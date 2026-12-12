@@ -102,6 +102,7 @@ pub struct Store {
     catalog: Catalog,
     current: Option<(Entry, Hash)>,
     book: Option<(PathBuf, Book, Hash)>,
+    counts: std::collections::HashMap<Id, (Hash, usize)>,
 }
 impl Store {
     pub fn catalog(&self) -> &Catalog {
@@ -155,7 +156,7 @@ impl Store {
             .open(root.join("profile.lock"))?;
         lock.try_lock()
             .map_err(|_| Error::Invalid("perfil ocupado. Cierra la otra instancia"))?;
-        let db = redb::Database::create(root.join("activity.redb")).map_err(data)?;
+        let db = db::open(&root)?;
         let catalog = db::initialize(&db)?;
         Ok(Self {
             root,
@@ -164,6 +165,7 @@ impl Store {
             catalog,
             current: None,
             book: None,
+            counts: Default::default(),
         })
     }
     fn recovery(&self, id: Id) -> PathBuf {
@@ -284,7 +286,7 @@ impl Store {
                     fs::create_dir_all(&dir)?;
                     let name = format!(
                         "{}-{}.md",
-                        chrono::Utc::now().format("%Y%m%d-%H%M%S%.3f"),
+                        jiff::Timestamp::now().strftime("%Y%m%d-%H%M%S%.3f"),
                         Id::fresh().0
                     );
                     create_file(&dir.join(name), &original)?;

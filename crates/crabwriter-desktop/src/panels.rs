@@ -16,13 +16,12 @@ impl Writer {
         let w = (ui.available_width() - 56.).clamp(220., 680.);
         let margin = ((ui.available_width() - w) / 2.).max(12.);
         egui::ScrollArea::vertical().id_salt(title).show(ui,|ui|{
-            ui.add_space(36.);
+            ui.add_space(20.);
             ui.horizontal_top(|ui|{
                 ui.add_space(margin-8.);
                 ui.vertical(|ui|{
                     ui.set_width(w);ui.spacing_mut().item_spacing=egui::vec2(12.,12.);
-                    if ui.button("Volver al texto").clicked(){self.dismiss();return;}
-                    ui.add_space(15.);
+
                     ui.label(RichText::new(title).font(theme::serif(34.)));
                     ui.add_space(14.);
                     match self.sheet{
@@ -72,10 +71,15 @@ impl Writer {
             .collapsible(false)
             .default_height(if sheet == Sheet::Goal { 402. } else { 208. })
             .default_width(405.)
-            .max_height((ctx.content_rect().height() - 110.).max(155.))
+            .constrain_to({
+                let mut r = ctx.content_rect();
+                r.min.y += titlebar::HEIGHT;
+                r
+            })
+            .max_height((ctx.content_rect().height() - 110.).max(110.))
             .vscroll(true);
         if sheet == Sheet::Search {
-            win = win.anchor(egui::Align2::RIGHT_TOP, [-24., 55.]);
+            win = win.anchor(egui::Align2::RIGHT_TOP, [-10., 8.]);
         } else {
             win = win.anchor(egui::Align2::CENTER_CENTER, [0., 0.]);
         }
@@ -206,6 +210,11 @@ impl Writer {
         ui.add(egui::Slider::new(&mut self.view.center, 0.25..=0.75).text("Altura del cursor"));
         ui.add(egui::Slider::new(&mut self.view.idle, 5..=300).text("Inactividad (s)"));
         ui.checkbox(&mut self.view.pinned, "Fijar barra de formato");
+        ui.checkbox(
+            &mut self.view.hide_in_focus,
+            "Ocultar cabecera en concentración",
+        );
+        ui.label("Para recuperarla, acerca el puntero al borde superior o pulsa Tab.");
     }
     pub(super) fn bindings(&mut self, ui: &mut Ui) {
         ui.label("Para reasignar, selecciona el atajo y pulsa Ctrl o Cmd con una letra.");
@@ -525,8 +534,45 @@ impl Writer {
         }
     }
     fn progress(&mut self, ui: &mut Ui) {
-        let today = chrono::Local::now().date_naive();
-        let stats = crabwriter_core::stats::Summary::calculate(&self.records, today);
+        let today = jiff::Zoned::now().date();
+        if self.book.is_none() && self.fields.scope == 2 {
+            self.fields.scope = 0;
+        }
+        ui.horizontal_wrapped(|ui| {
+            ui.selectable_value(&mut self.fields.scope, 0, "Todo");
+            ui.selectable_value(&mut self.fields.scope, 1, "Este documento");
+            if self.book.is_some() {
+                ui.selectable_value(&mut self.fields.scope, 2, "Proyecto abierto");
+            }
+        });
+        let mut documents = std::collections::HashSet::new();
+        if self.fields.scope == 2
+            && let Some(book) = &self.book
+        {
+            let chapters: std::collections::HashSet<_> =
+                book.chapters.iter().map(|ch| ch.id.0.to_string()).collect();
+            for e in &self.catalog.entries {
+                if e.path
+                    .file_stem()
+                    .and_then(|s| s.to_str())
+                    .is_some_and(|s| chapters.contains(s))
+                {
+                    documents.insert(e.id);
+                }
+            }
+        }
+        let mut records: Vec<_> = self
+            .records
+            .iter()
+            .filter(|r| match self.fields.scope {
+                1 => r.document == self.stamp().document,
+                2 => documents.contains(&r.document),
+                _ => true,
+            })
+            .cloned()
+            .collect();
+        records.sort_by_key(|r| r.date);
+        let stats = crabwriter_core::stats::Summary::calculate(&records, today);
         let days = &stats.days;
         ui.label(RichText::new(format!("{} palabras", stats.total)).font(theme::serif(27.)));
         ui.label(format!(
@@ -553,6 +599,38 @@ impl Writer {
                 stats.total as f64 * 60. / stats.seconds as f64
             ));
         }
+        if self.fields.scope == 0 {
+            ui.collapsing("Metas de escritura", |ui| {
+                for (name, goal, current) in [
+                    (
+                        "Diaria",
+                        &mut self.view.daily,
+                        days.get(&today).copied().unwrap_or(0),
+                    ),
+                    ("Semanal", &mut self.view.weekly, stats.week),
+                ] {
+                    ui.horizontal_wrapped(|ui| {
+                        ui.label(name);
+                        ui.add(egui::DragValue::new(goal).range(0..=1000000).speed(50));
+                        ui.label("palabras");
+                    });
+                    if *goal > 0 {
+                        ui.add(
+                            egui::ProgressBar::new(current as f32 / *goal as f32)
+                                .text(format!("{current} de {goal}"))
+                                .fill(theme::quiet(self.view.dark)),
+                        );
+                    }
+                }
+                ui.label("Cero desactiva la meta. La semana empieza el lunes.");
+            });
+        }
+        ui.label(format!(
+            "{} conservadas   ·   {} pegadas   ·   {} recuperadas",
+            stats.retained,
+            records.iter().map(|r| r.pasted).sum::<usize>(),
+            records.iter().map(|r| r.recovered).sum::<usize>()
+        ));
         self.calendar(ui, days);
         ui.label(RichText::new("Hitos").font(theme::serif(21.)));
         for title in stats.milestones() {
@@ -565,15 +643,13 @@ impl Writer {
             ui.label(format!("Próximo · {t} · {n} palabras"));
         }
         ui.label(RichText::new("Sesiones").font(theme::serif(21.)));
-        if !self
-            .records
+        if !records
             .iter()
             .any(|r| self.chosen_day.is_none_or(|d| r.date == d))
         {
             ui.label("Sin sesiones registradas en este periodo.");
         }
-        for r in self
-            .records
+        for r in records
             .iter()
             .rev()
             .filter(|r| self.chosen_day.is_none_or(|d| r.date == d))

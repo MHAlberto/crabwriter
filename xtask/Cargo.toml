@@ -1,5 +1,6 @@
 [package]
 name="xtask"
+default-run="xtask"
 edition.workspace=true
 version.workspace=true
 authors.workspace=true
@@ -10,6 +11,9 @@ rust-version.workspace=true
 workspace=true
 
 [dependencies]
-zip={version="=8.6.0",default-features=false}
+zip={version="=9.9.0",default-features=false}
 sha2="0.10"
 serde_json="1"
+
+tempfile="3.27"
+directories="6"

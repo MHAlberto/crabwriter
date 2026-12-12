@@ -1,6 +1,13 @@
 use super::*;
 use crabwriter_core::{Event, Level, Outcome};
 impl Writer {
+    pub(super) fn roll_day(&mut self, today: jiff::civil::Date) {
+        if self.day != today && !self.session.running() && !self.composing {
+            self.finish_record(None);
+            self.day = today;
+            self.reset_clock();
+        }
+    }
     pub(super) fn reset_clock(&mut self) {
         self.started = Instant::now();
         self.active = Duration::ZERO;
@@ -14,7 +21,11 @@ impl Writer {
         self.send(Task::Activity(Record {
             id: Id::fresh(),
             document: self.stamp().document,
-            date: chrono::Local::now().date_naive(),
+            date: if result.is_some() {
+                jiff::Zoned::now().date()
+            } else {
+                self.day
+            },
             seconds: self.started.elapsed().as_secs(),
             active_seconds: self.active.as_secs(),
             retained: count.retained,

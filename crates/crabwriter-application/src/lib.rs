@@ -8,6 +8,9 @@ use std::path::PathBuf;
 pub struct View {
     pub typography: Typography,
     pub pinned: bool,
+    pub hide_in_focus: bool,
+    pub daily: usize,
+    pub weekly: usize,
     pub cursor: usize,
     pub scroll: f32,
     pub dark: bool,

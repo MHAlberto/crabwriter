@@ -1,10 +1,10 @@
 use super::{Id, Outcome, Record};
-use chrono::{Datelike, NaiveDate};
+use jiff::civil::Date;
 use std::collections::{BTreeMap, HashSet};
 
 #[derive(Default)]
 pub struct Summary {
-    pub days: BTreeMap<NaiveDate, usize>,
+    pub days: BTreeMap<Date, usize>,
     pub total: usize,
     pub best: usize,
     pub streak: usize,
@@ -18,7 +18,7 @@ pub struct Summary {
     pub retained: usize,
 }
 impl Summary {
-    pub fn calculate(rows: &[Record], today: NaiveDate) -> Self {
+    pub fn calculate(rows: &[Record], today: Date) -> Self {
         let mut out = Self::default();
         let mut seen = HashSet::<Id>::new();
         for r in rows {
@@ -32,7 +32,9 @@ impl Summary {
             if r.written > 0 {
                 *out.days.entry(r.date).or_default() += r.written;
             }
-            if r.date.iso_week() == today.iso_week() {
+            if (r.date.iso_week_date().year(), r.date.iso_week_date().week())
+                == (today.iso_week_date().year(), today.iso_week_date().week())
+            {
                 out.week += r.written;
             }
             if (r.date.year(), r.date.month()) == (today.year(), today.month()) {
@@ -47,13 +49,13 @@ impl Summary {
         let mut last = None;
         let mut run = 0;
         for &date in out.days.keys() {
-            run = if last.is_some() && last == date.pred_opt() {
+            run = if last.is_some() && last == date.yesterday().ok() {
                 run + 1
             } else {
                 1
             };
             out.best = out.best.max(run);
-            if date == today || Some(date) == today.pred_opt() {
+            if date == today || Some(date) == today.yesterday().ok() {
                 out.streak = run;
             }
             last = Some(date);
@@ -116,13 +118,13 @@ mod tests {
     use super::*;
     #[test]
     fn replay_and_break() {
-        let today = NaiveDate::from_ymd_opt(2026, 1, 2).unwrap();
+        let today = Date::new(2026, 1, 2).unwrap();
         let mut rows = vec![];
         for day in 0..7 {
             rows.push(Record {
                 id: Id::fresh(),
                 document: Id::fresh(),
-                date: today - chrono::Duration::days(day),
+                date: today - jiff::Span::new().days(day),
                 written: 100,
                 retained: 95,
                 seconds: 100,
@@ -134,7 +136,7 @@ mod tests {
         }
         let a = Summary::calculate(&rows, today);
         rows.push(rows[0].clone());
-        let b = Summary::calculate(&rows, today + chrono::Duration::days(2));
+        let b = Summary::calculate(&rows, today + jiff::Span::new().days(2));
         assert_eq!(a.streak, 7);
         assert_eq!(a.month, 200);
         assert_eq!(b.streak, 0);

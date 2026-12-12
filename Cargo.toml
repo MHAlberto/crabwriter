@@ -17,7 +17,7 @@ unsafe_code="forbid"
 serde={version="1",features=["derive"]}
 uuid={version="1",features=["v4","serde"]}
 unicode-segmentation="1.13"
-chrono={version="0.4",features=["serde"]}
+jiff={version="0.2",features=["serde"]}
 
 [profile.release]
 strip=true

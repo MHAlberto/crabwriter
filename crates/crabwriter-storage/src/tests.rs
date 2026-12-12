@@ -64,7 +64,7 @@ fn activity_is_idempotent() -> Result<()> {
     let r = Record {
         id: Id::fresh(),
         document: Id::fresh(),
-        date: chrono::Local::now().date_naive(),
+        date: jiff::Zoned::now().date(),
         seconds: 10,
         active_seconds: 3,
         retained: 2,
@@ -137,6 +137,26 @@ fn legacy_view_migrates_without_losing_the_cursor() -> Result<()> {
     assert_eq!(v.cursor, 3);
     assert!(v.dark && !v.pinned);
     assert_eq!(v.typography, Default::default());
+    let backup = fs::read_dir(dir.path().join("backups"))?
+        .flatten()
+        .map(|e| e.path())
+        .find(|p| p.extension().is_some_and(|x| x == "redb"))
+        .unwrap();
+    use redb::{ReadableDatabase, ReadableTable};
+    let previous = redb::Database::open(backup).map_err(data)?;
+    let t = previous
+        .begin_read()
+        .map_err(data)?
+        .open_table(redb::TableDefinition::<&str, &str>::new("meta"))
+        .map_err(data)?;
+    assert_eq!(t.get("schema").map_err(data)?.unwrap().value(), "1");
+    assert_eq!(
+        serde_json::from_str::<Catalog>(t.get("catalog").map_err(data)?.unwrap().value())
+            .map_err(data)?
+            .entries[0]
+            .id,
+        id
+    );
     Ok(())
 }
 #[test]
@@ -152,5 +172,40 @@ fn chapter_counts_exclude_titles_and_preserve_unavailable() -> Result<()> {
     assert_eq!(s.chapter_counts(b.id)?, vec![(a, Some(4)), (z, Some(0))]);
     fs::remove_file(s.chapter(z)?)?;
     assert_eq!(s.chapter_counts(b.id)?, vec![(a, Some(4)), (z, None)]);
+    Ok(())
+}
+
+#[test]
+fn historical_date_encoding_is_unchanged() {
+    let date: jiff::civil::Date = serde_json::from_str("\"2024-02-29\"").unwrap();
+    assert_eq!(serde_json::to_string(&date).unwrap(), "\"2024-02-29\"");
+}
+
+#[test]
+fn schema_two_is_backed_up_and_preserves_preferences() -> Result<()> {
+    let dir = tempfile::tempdir()?;
+    let mut s = Store::new(dir.path().into())?;
+    s.blank()?;
+    s.position(View {
+        pinned: true,
+        dark: true,
+        ..View::default()
+    })?;
+    let w = s.db.begin_write().map_err(data)?;
+    w.open_table(redb::TableDefinition::<&str, &str>::new("meta"))
+        .map_err(data)?
+        .insert("schema", "2")
+        .map_err(data)?;
+    w.commit().map_err(data)?;
+    drop(s);
+    let mut s = Store::new(dir.path().into())?;
+    let v = s.resume()?.entry.view;
+    assert!(v.dark && v.pinned && !v.hide_in_focus);
+    assert_eq!((v.daily, v.weekly), (0, 0));
+    assert!(
+        fs::read_dir(dir.path().join("backups"))?
+            .flatten()
+            .any(|e| e.file_name().to_string_lossy().starts_with("activity-v2-"))
+    );
     Ok(())
 }

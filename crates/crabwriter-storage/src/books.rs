@@ -27,6 +27,7 @@ impl Store {
         c.books.push(path.clone());
         c.book_titles.insert(path.clone(), b.title.clone());
         self.commit_catalog(c)?;
+        self.counts.clear();
         self.book = Some((path, b.clone(), hash(&source)));
         Ok(b)
     }
@@ -37,6 +38,7 @@ impl Store {
         if b.version != 1 || b.chapters.iter().any(|c| !seen.insert(c.id)) {
             return Err(Error::Invalid("manifiesto incompatible"));
         }
+        self.counts.clear();
         self.book = Some((path, b.clone(), hash(&source)));
         Ok(b)
     }
@@ -71,7 +73,7 @@ impl Store {
         Ok(chapter_path(p, id))
     }
     /// Lee un capítulo cada vez. Una ausencia nunca cuenta como cero palabras.
-    pub fn chapter_counts(&self, id: Id) -> Result<Vec<(Id, Option<usize>)>> {
+    pub fn chapter_counts(&mut self, id: Id) -> Result<Vec<(Id, Option<usize>)>> {
         let (p, b, h) = self.book.as_ref().ok_or(Error::Invalid("sin libro"))?;
         if b.id != id {
             return Err(Error::Conflict);
@@ -80,9 +82,17 @@ impl Store {
         Ok(b.chapters
             .iter()
             .map(|ch| {
-                let n = read(&chapter_path(p, ch.id))
-                    .ok()
-                    .map(|s| crabwriter_editor::words(&Document::parse(&s).body));
+                let n = read(&chapter_path(p, ch.id)).ok().map(|s| {
+                    let digest = hash(&s);
+                    if let Some((old, n)) = self.counts.get(&ch.id)
+                        && *old == digest
+                    {
+                        return *n;
+                    }
+                    let n = crabwriter_editor::words(&Document::parse(&s).body);
+                    self.counts.insert(ch.id, (digest, n));
+                    n
+                });
                 (ch.id, n)
             })
             .collect())

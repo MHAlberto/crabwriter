@@ -1,6 +1,6 @@
 pub mod stats;
 
-use chrono::NaiveDate;
+use jiff::civil::Date;
 use serde::{Deserialize, Serialize};
 use std::time::Duration;
 use uuid::Uuid;
@@ -207,7 +207,7 @@ impl Session {
 pub struct Record {
     pub id: Id,
     pub document: Id,
-    pub date: NaiveDate,
+    pub date: Date,
     pub seconds: u64,
     pub active_seconds: u64,
     pub retained: usize,

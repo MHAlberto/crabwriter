@@ -12,6 +12,9 @@ mod session;
 #[cfg(feature = "visual-smoke")]
 mod smoke;
 mod theme;
+mod titlebar;
+#[cfg(test)]
+mod window_tests;
 use actions::Action;
 use crabwriter_application::{
     Analysis, Catalog, Dirty, Entry, Format, Problem, Request, Snapshot, Task, Update, View,
@@ -29,6 +32,12 @@ use std::{
 fn main() -> eframe::Result {
     let options = eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default()
+            .with_icon(
+                eframe::icon_data::from_png_bytes(include_bytes!("../../../assets/brand/icon.png"))
+                    .expect("icono de CrabWriter"),
+            )
+            .with_decorations(!titlebar::integrated())
+            .with_resizable(true)
             .with_inner_size([1080., 800.])
             .with_min_inner_size([420., 320.]),
         ..Default::default()
@@ -88,11 +97,13 @@ struct Fields {
     target: usize,
     chapter: String,
     organize: bool,
+    scope: u8,
     selected: Vec<Id>,
     capture: Option<Action>,
     archive: bool,
 }
 struct Writer {
+    integrated: bool,
     worker: Worker,
     entry: Option<Entry>,
     doc: Document,
@@ -110,6 +121,8 @@ struct Writer {
     notice: String,
     error: String,
     heartbeat: Instant,
+    day: jiff::civil::Date,
+    header_interaction: Instant,
     first_dirty: Instant,
     changed: Instant,
     started: Instant,
@@ -130,8 +143,8 @@ struct Writer {
     book: Option<Book>,
     recount: bool,
     chapter_counts: Vec<(Id, Option<usize>)>,
-    month: chrono::NaiveDate,
-    chosen_day: Option<chrono::NaiveDate>,
+    month: jiff::civil::Date,
+    chosen_day: Option<jiff::civil::Date>,
     analysis: Analysis,
     versions: Vec<PathBuf>,
     theme: Option<bool>,
@@ -143,6 +156,7 @@ impl Writer {
         let wake = ctx.clone();
         let worker = Worker::spawn(root, move || wake.request_repaint())?;
         let mut app = Self {
+            integrated: titlebar::integrated(),
             worker,
             entry: None,
             doc: Document::default(),
@@ -160,6 +174,8 @@ impl Writer {
             notice: String::new(),
             error: String::new(),
             heartbeat: Instant::now(),
+            day: jiff::Zoned::now().date(),
+            header_interaction: Instant::now(),
             first_dirty: Instant::now(),
             changed: Instant::now(),
             started: Instant::now(),
@@ -180,7 +196,7 @@ impl Writer {
             book: None,
             chapter_counts: vec![],
             recount: false,
-            month: calendar::month_start(chrono::Local::now().date_naive()),
+            month: calendar::month_start(jiff::Zoned::now().date()),
             chosen_day: None,
             analysis: Analysis::default(),
             versions: vec![],
@@ -422,6 +438,24 @@ impl Writer {
             }
         }
     }
+    fn request_close(&mut self, ctx: &Context) {
+        if self.allow_close || self.closing {
+            return;
+        }
+        if self.session.running() {
+            self.stop(ctx, crabwriter_core::Event::Emergency);
+        }
+        if self.composing {
+            self.notice = "Termina la composición del texto antes de cerrar.".into();
+            return;
+        }
+        self.next = None;
+        if self.sheet != Sheet::None {
+            self.dismiss();
+        }
+        self.closing = true;
+        ctx.request_repaint();
+    }
     fn frame(&mut self, ui: &mut egui::Ui) {
         let ctx = ui.ctx().clone();
         self.receive();
@@ -432,11 +466,9 @@ impl Writer {
         }
         if ctx.input(|i| i.viewport().close_requested()) && !self.allow_close {
             ctx.send_viewport_cmd(ViewportCommand::CancelClose);
-            if self.session.running() {
-                self.stop(&ctx, crabwriter_core::Event::Emergency);
-            }
-            self.closing = true;
+            self.request_close(&ctx);
         }
+        self.roll_day(jiff::Zoned::now().date());
         self.shortcuts(&ctx);
         self.tick(&ctx);
         self.chrome(ui);
@@ -450,6 +482,7 @@ impl Writer {
         });
         self.drawer(&ctx);
         self.dialog(&ctx);
+        self.window_edges(ui);
         self.drive(&ctx);
     }
 }

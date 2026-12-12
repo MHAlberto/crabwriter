@@ -13,7 +13,7 @@ fn draw(app: &mut Writer, ctx: &Context, events: Vec<Event>) {
     let mut output = ctx.run_ui(input, |ui| app.frame(ui));
     output.textures_delta.clear();
 }
-fn wait(app: &mut Writer, ctx: &Context) {
+pub(super) fn wait(app: &mut Writer, ctx: &Context) {
     let start = Instant::now();
     loop {
         draw(app, ctx, vec![]);
@@ -216,11 +216,11 @@ fn pointer_opens_drawer_and_format_controls() -> Result<(), Box<dyn std::error::
     wait(&mut app, &ctx);
     click(&mut app, &ctx, 820., 330.);
     assert!(app.sheet == Sheet::None);
-    click(&mut app, &ctx, 152., 68.);
+    click(&mut app, &ctx, 70., 24.);
     assert!(app.view.pinned);
     app.set_selection(3..9);
     draw(&mut app, &ctx, vec![]);
-    click(&mut app, &ctx, 152., 71.);
+    click(&mut app, &ctx, 152., 64.);
     assert_eq!(app.body.text(), "La **lluvia**");
     app.action(&ctx, Action::Pin);
     for _ in 0..4 {
@@ -231,7 +231,7 @@ fn pointer_opens_drawer_and_format_controls() -> Result<(), Box<dyn std::error::
         .unwrap();
     click(&mut app, &ctx, rect.left() + 21., rect.center().y);
     assert_eq!(app.body.text(), "La lluvia");
-    click(&mut app, &ctx, 850., 37.);
+    click(&mut app, &ctx, 828., 24.);
     assert!(app.sheet == Sheet::Progress);
     wait(&mut app, &ctx);
     draw(&mut app, &ctx, vec![key(Key::Escape)]);
@@ -257,5 +257,24 @@ fn queued_chapters_get_one_complete_count() -> Result<(), Box<dyn std::error::Er
     wait(&mut app, &ctx);
     assert_eq!(app.chapter_counts.len(), 3);
     assert!(app.chapter_counts.iter().all(|(_, n)| *n == Some(0)));
+    Ok(())
+}
+
+#[test]
+fn midnight_splits_regular_activity() -> Result<(), Box<dyn std::error::Error>> {
+    let dir = tempfile::tempdir()?;
+    let ctx = Context::default();
+    let mut app = Writer::new(&ctx, Some(dir.path().into()))?;
+    wait(&mut app, &ctx);
+    draw(&mut app, &ctx, vec![Event::Text("ayer ".into())]);
+    let today = app.day;
+    app.day = today.yesterday()?;
+    app.roll_day(today);
+    draw(&mut app, &ctx, vec![Event::Text("hoy".into())]);
+    app.action(&ctx, Action::Progress);
+    wait(&mut app, &ctx);
+    let summary = crabwriter_core::stats::Summary::calculate(&app.records, today);
+    assert_eq!(summary.days[&today], 1);
+    assert_eq!(summary.days[&today.yesterday()?], 1);
     Ok(())
 }

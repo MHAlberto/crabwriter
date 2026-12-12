@@ -15,6 +15,6 @@ crabwriter-core={path="../crabwriter-core"}
 crabwriter-storage={path="../crabwriter-storage"}
 rfd="=0.17.2"
 tempfile="3.27"
-zip={version="=8.6.0",default-features=false}
-chrono.workspace=true
+zip={version="=9.9.0",default-features=false}
+jiff.workspace=true
 crabwriter-language={path="../crabwriter-language"}

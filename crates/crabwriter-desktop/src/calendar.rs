@@ -1,9 +1,9 @@
 use super::*;
-use chrono::{Datelike, Months, NaiveDate};
 use egui::{Align2, FontId, RichText, Ui, vec2};
+use jiff::civil::Date;
 use std::collections::BTreeMap;
-pub(super) fn month_start(date: NaiveDate) -> NaiveDate {
-    date.with_day(1).unwrap()
+pub(super) fn month_start(date: Date) -> Date {
+    date.first_of_month()
 }
 const MONTHS: [&str; 12] = [
     "Enero",
@@ -19,27 +19,31 @@ const MONTHS: [&str; 12] = [
     "Noviembre",
     "Diciembre",
 ];
-fn cell(first: NaiveDate, index: u32) -> Option<NaiveDate> {
-    let start = first.weekday().num_days_from_monday();
-    first.with_day(index.checked_sub(start)? + 1)
+fn cell(first: Date, index: u32) -> Option<Date> {
+    let start = first.weekday().to_monday_zero_offset() as u32;
+    first
+        .with()
+        .day((index.checked_sub(start)? + 1) as i8)
+        .build()
+        .ok()
 }
 impl Writer {
-    pub(super) fn calendar(&mut self, ui: &mut Ui, days: &BTreeMap<NaiveDate, usize>) {
-        let today = chrono::Local::now().date_naive();
+    pub(super) fn calendar(&mut self, ui: &mut Ui, days: &BTreeMap<Date, usize>) {
+        let today = jiff::Zoned::now().date();
         ui.add_space(9.);
         ui.horizontal_wrapped(|ui| {
             let m = self.month;
             if ui.button("‹").on_hover_text("Mes anterior").clicked()
-                && let Some(d) = m.checked_sub_months(Months::new(1))
+                && let Ok(d) = m.checked_sub(jiff::Span::new().months(1))
             {
                 self.month = d;
             }
             ui.label(
-                RichText::new(format!("{} {}", MONTHS[m.month0() as usize], m.year()))
+                RichText::new(format!("{} {}", MONTHS[m.month() as usize - 1], m.year()))
                     .font(theme::serif(21.)),
             );
             if ui.button("›").on_hover_text("Mes siguiente").clicked()
-                && let Some(d) = m.checked_add_months(Months::new(1))
+                && let Ok(d) = m.checked_add(jiff::Span::new().months(1))
             {
                 self.month = d;
             }
@@ -119,7 +123,7 @@ impl Writer {
             ui.horizontal_wrapped(|ui| {
                 ui.label(format!(
                     "{}   ·   {} palabras",
-                    d.format("%d/%m/%Y"),
+                    d.strftime("%d/%m/%Y"),
                     days.get(&d).copied().unwrap_or(0)
                 ));
                 if ui.button("Ver todas las sesiones").clicked() {
@@ -134,9 +138,9 @@ impl Writer {
 #[cfg(test)]
 #[test]
 fn leap_month_starts_on_thursday() {
-    let feb = month_start(NaiveDate::from_ymd_opt(2024, 2, 29).unwrap());
+    let feb = month_start(Date::new(2024, 2, 29).unwrap());
     assert_eq!(cell(feb, 2), None);
     assert_eq!(cell(feb, 3), Some(feb));
-    assert_eq!(cell(feb, 31), feb.with_day(29));
+    assert_eq!(cell(feb, 31), feb.with().day(29).build().ok());
     assert_eq!(cell(feb, 32), None);
 }

@@ -24,9 +24,11 @@ Runtime aloja diálogos, publicación y la coordinación de lenguaje y almacenam
 ## Dependencias
 
 - eframe y egui 0.36.2, MIT o Apache-2.0. Ventana, entrada, portapapeles, IME y dibujo con Glow. Se usan controladores gráficos y APIs nativas. rfd 0.17.2 utiliza los diálogos del sistema y en Linux el portal de escritorio. El runtime de la aplicación usa hilos de std.
-- unicode-segmentation, uuid, chrono y serde cubren segmentación, identidad, tiempo civil y esquemas. Instantes monotónicos para duraciones. serde_json y toml para valores y manifiestos.
+- unicode-segmentation, uuid, Jiff y serde cubren segmentación, identidad, tiempo civil y esquemas. Instantes monotónicos para duraciones. serde_json y toml para valores y manifiestos.
 - redb 5.0.1 como único motor local. tempfile aporta creación exclusiva y persistencia. sha2 comprueba el contenido. directories resuelve el perfil y thiserror describe fallos.
-- zip 8.6.0 escribe contenedores almacenados sin compresión. Typst es un proceso opcional para PDF. NSIS se usa sólo al empaquetar. proptest genera casos de prueba e image se activa para capturas.
+- zip 9.9.0 escribe contenedores almacenados sin compresión. Typst es un proceso opcional para PDF. NSIS se usa sólo al empaquetar. proptest genera casos de prueba e image se activa para capturas.
 - [Lora](https://github.com/google/fonts/tree/main/ofl/lora), [Literata](https://github.com/google/fonts/tree/main/ofl/literata), [EB Garamond](https://github.com/google/fonts/tree/main/ofl/ebgaramond) e [IBM Plex Mono](https://github.com/google/fonts/tree/main/ofl/ibmplexmono) se incluyen bajo SIL OFL. Mantener los avisos junto a cada recurso.
+
+El binario descargar de xtask es independiente y sólo se distribuye vinculado a la huella del instalador. Usa curl del sistema con HTTPS para descargar un archivo temporal y lo conserva si la huella coincide y el destino es nuevo. El editor no lo arranca. El icono de marca se creó con ImageGen para CrabWriter y se empaqueta como PNG, ICO e ICNS.
 
 Véanse [informe inicial](INFORME_INICIAL.md), [decisiones](adr/0001-interfaz.md), [contrato del editor](EDITOR.md) y [persistencia](STORAGE.md).

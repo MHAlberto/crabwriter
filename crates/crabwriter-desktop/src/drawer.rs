@@ -1,6 +1,6 @@
 use super::*;
 use Action::*;
-use egui::{Align, Color32, Rect, RichText, Ui, vec2};
+use egui::{Color32, Rect, RichText, Ui, vec2};
 const TABS: &[(Sheet, &str, Option<Action>)] = &[
     (Sheet::Menu, "Archivo", Some(Menu)),
     (Sheet::Library, "Biblioteca", Some(Library)),
@@ -21,13 +21,15 @@ impl Writer {
         ) {
             return;
         }
-        let screen = ctx.content_rect();
+        let mut screen = ctx.content_rect();
+        screen.min.y += titlebar::HEIGHT;
         let dark = self.view.dark;
         let w = screen.width().min(548.);
         let rail = (w * 0.29).clamp(114., 154.);
         egui::Area::new(egui::Id::new("drawer"))
             .order(egui::Order::Foreground)
             .fixed_pos(screen.min)
+            .constrain_to(screen)
             .movable(false)
             .fade_in(false)
             .show(ctx, |ui| {
@@ -105,18 +107,7 @@ impl Writer {
                 let right = right.shrink2(vec2(pad, 17.));
                 ui.scope_builder(egui::UiBuilder::new().max_rect(right), |ui| {
                     let title = TABS.iter().find(|(s, _, _)| *s == tab).unwrap().1;
-                    ui.horizontal(|ui| {
-                        ui.label(RichText::new(title).font(theme::serif(24.)));
-                        ui.with_layout(egui::Layout::right_to_left(Align::Center), |ui| {
-                            if ui
-                                .button(RichText::new("×").size(23.))
-                                .on_hover_text("Cerrar   Esc")
-                                .clicked()
-                            {
-                                self.dismiss();
-                            }
-                        });
-                    });
+                    ui.label(RichText::new(title).font(theme::serif(24.)));
                     ui.add_space(22.);
                     egui::ScrollArea::vertical()
                         .id_salt(title)

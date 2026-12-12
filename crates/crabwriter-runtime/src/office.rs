@@ -40,7 +40,9 @@ pub(super) fn archive(docs: &[Document], path: &Path, epub: bool) -> io::Result<
             .map(|d| xml(&d.title))
             .filter(|t| !t.is_empty())
             .unwrap_or_else(|| "Sin título".into());
-        let date = chrono::Utc::now().format("%Y-%m-%dT%H:%M:%SZ").to_string();
+        let date = jiff::Timestamp::now()
+            .strftime("%Y-%m-%dT%H:%M:%SZ")
+            .to_string();
         add(
             "book.opf",
             &format!(
@@ -113,7 +115,7 @@ mod tests {
             archive(&[Document::parse("# Índice\n\n<x> & ñ")], &p, epub)?;
             let mut zip = zip::ZipArchive::new(std::fs::File::open(&p)?)?;
             if epub {
-                assert_eq!(zip.by_index(0)?.name(), "mimetype");
+                assert_eq!(zip.by_index(0)?.name()?, "mimetype");
             }
             let mut s = String::new();
             zip.by_name(if epub {

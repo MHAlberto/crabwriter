@@ -4,17 +4,46 @@ use redb::{Database, ReadableDatabase, ReadableTable, TableDefinition};
 
 const META: TableDefinition<&str, &str> = TableDefinition::new("meta");
 const SESSIONS: TableDefinition<&str, &str> = TableDefinition::new("sessions");
+pub(super) fn open(root: &Path) -> Result<Database> {
+    let path = root.join("activity.redb");
+    let db = Database::create(&path).map_err(data)?;
+    let previous = {
+        let tx = db.begin_read().map_err(data)?;
+        match tx.open_table(META) {
+            Ok(t) => t.get("schema").map_err(data)?.map(|s| s.value().to_owned()),
+            Err(redb::TableError::TableDoesNotExist(_)) => None,
+            Err(e) => return Err(data(e)),
+        }
+    };
+    if let Some(version) = previous.as_deref()
+        && matches!(version, "0" | "1" | "2")
+    {
+        // El bloqueo exclusivo del perfil se mantiene durante la copia y la reapertura.
+        drop(db);
+        let backups = root.join("backups");
+        let mut temp = NamedTempFile::new_in(&backups)?;
+        io::copy(&mut fs::File::open(&path)?, &mut temp)?;
+        temp.as_file().sync_all()?;
+        let name = format!("activity-v{version}-{}.redb", Id::fresh().0);
+        temp.persist_noclobber(backups.join(name))
+            .map_err(|e| e.error)?;
+        #[cfg(unix)]
+        fs::File::open(backups)?.sync_all()?;
+        return Database::open(path).map_err(data);
+    }
+    Ok(db)
+}
 pub(super) fn initialize(db: &Database) -> Result<Catalog> {
     let w = db.begin_write().map_err(data)?;
     let catalog = {
         let mut t = w.open_table(META).map_err(data)?;
         let schema = t.get("schema").map_err(data)?.map(|s| s.value().to_owned());
         match schema.as_deref() {
-            None | Some("0" | "1") => {
+            None | Some("0" | "1" | "2") => {
                 w.open_table(SESSIONS).map_err(data)?;
-                t.insert("schema", "2").map_err(data)?;
+                t.insert("schema", "3").map_err(data)?;
             }
-            Some("2") => (),
+            Some("3") => (),
             _ => return Err(Error::Invalid("versión de perfil desconocida")),
         }
         match t.get("catalog").map_err(data)? {

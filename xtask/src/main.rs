@@ -117,6 +117,7 @@ fn package(setup: bool) -> Result<()> {
     notices(&dest.join("THIRD_PARTY.txt"))?;
     let mut files = vec![
         (bin, exe, 0o755),
+        (PathBuf::from("LICENSE"), "LICENSE".into(), 0o644),
         (PathBuf::from("README.md"), "README.md".into(), 0o644),
         (
             dest.join("THIRD_PARTY.txt"),

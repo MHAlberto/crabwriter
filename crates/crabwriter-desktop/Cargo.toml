@@ -15,7 +15,7 @@ crabwriter-application={path="../crabwriter-application"}
 crabwriter-runtime={path="../crabwriter-runtime"}
 crabwriter-editor={path="../crabwriter-editor"}
 eframe={version="=0.36.2",default-features=false,features=["default_fonts","glow","wayland","x11"]}
-chrono.workspace=true
+jiff.workspace=true
 image={version="0.25",default-features=false,features=["png"],optional=true}
 tempfile={version="3.27",optional=true}
 [features]

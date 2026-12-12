@@ -51,6 +51,9 @@ impl eframe::App for Walk {
             "capitulo-escrito",
             "capitulos",
             "proyecto",
+            "maximizada",
+            "compacta",
+            "restaurada",
         ];
         if self.step >= names.len() {
             self.app.allow_close = true;
@@ -163,6 +166,16 @@ impl eframe::App for Walk {
                 21 => {
                     a.sheet = Sheet::Books;
                     a.send(Task::AddChapter("Los naranjos".into()));
+                }
+                22 => ctx.send_viewport_cmd(ViewportCommand::Maximized(true)),
+                23 => {
+                    ctx.send_viewport_cmd(ViewportCommand::Maximized(false));
+                    ctx.send_viewport_cmd(ViewportCommand::InnerSize(egui::vec2(430., 480.)));
+                    a.doc.title = "Una historia larguísima en un pequeño cuaderno de viaje".into();
+                }
+                24 => {
+                    ctx.send_viewport_cmd(ViewportCommand::InnerSize(egui::vec2(1080., 800.)));
+                    a.doc.title = "El regreso".into();
                 }
                 _ => (),
             }

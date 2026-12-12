@@ -1,6 +1,6 @@
 use super::*;
 use Action::*;
-use egui::{Align2, Button, Color32, Frame, Rect, RichText, Stroke, Ui, vec2};
+use egui::{Align2, Color32, Frame, Rect, RichText, Stroke, Ui, vec2};
 
 impl Writer {
     pub(super) fn column(&self, available: f32) -> f32 {
@@ -11,153 +11,7 @@ impl Writer {
         let ctx = ui.ctx().clone();
         let paper = theme::paper(self.view.dark);
         let muted = theme::quiet(self.view.dark);
-        let ink = theme::ink(self.view.dark);
-        if !self.modes.minimal
-            && !matches!(
-                self.sheet,
-                Sheet::Library | Sheet::Progress | Sheet::Review | Sheet::Versions
-            )
-        {
-            let show_format = !self.modes.read && !self.modes.draft;
-            let pinned = self.view.pinned && show_format;
-            egui::Panel::top("top")
-                .show_separator_line(false)
-                .exact_size(if pinned { 98. } else { 82. })
-                .frame(Frame::NONE.fill(paper))
-                .show(ui, |ui| {
-                    let rect = ui.max_rect();
-                    let width = self.column(rect.width());
-                    let x = rect.center().x - width / 2.;
-                    let y = rect.top() + 21.;
-                    let menu =
-                        Rect::from_min_size(egui::pos2(rect.left() + 13., y), vec2(34., 34.));
-                    let res = ui
-                        .put(menu, Button::new(" ").frame(false))
-                        .on_hover_text(format!("Menú   {}", self.shortcut_label(Menu)));
-                    res.widget_info(|| {
-                        egui::WidgetInfo::labeled(egui::WidgetType::Button, true, "Menú")
-                    });
-                    for d in [-5., 0., 5.] {
-                        let c = menu.center() + vec2(0., d);
-                        ui.painter().line_segment(
-                            [c - vec2(9., 0.), c + vec2(9., 0.)],
-                            Stroke::new(1.6, ink),
-                        );
-                    }
-                    if res.clicked() {
-                        if self.sheet == Sheet::None {
-                            self.action(&ctx, Menu)
-                        } else {
-                            self.dismiss()
-                        }
-                    }
-                    if self.entry.is_none() {
-                        return;
-                    }
-                    let enabled = !self.loading
-                        && !self.closing
-                        && self.next.is_none()
-                        && self.sheet == Sheet::None;
-                    ui.add_enabled_ui(enabled, |ui| {
-                        let title = ui.put(
-                            Rect::from_min_size(egui::pos2(x, y), vec2(width - 112., 34.)),
-                            egui::TextEdit::singleline(&mut self.doc.title)
-                                .id(egui::Id::new(("title", self.generation)))
-                                .interactive(!self.modes.read)
-                                .frame(Frame::NONE)
-                                .hint_text(
-                                    RichText::new("Sin título")
-                                        .font(theme::face(self.view.font, 22.)),
-                                )
-                                .font(theme::face(self.view.font, 22.))
-                                .text_color(ink)
-                                .desired_width(width - 112.),
-                        );
-                        if title.changed() {
-                            self.touch();
-                        }
-                        if title.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter)) {
-                            ui.memory_mut(|m| {
-                                m.request_focus(egui::Id::new(("body", self.generation)))
-                            });
-                        }
-                        let n = self.body.counts().total;
-                        let words = if n == 1 {
-                            "1 palabra".to_owned()
-                        } else {
-                            format!("{n} palabras")
-                        };
-                        let state = if self.blocked {
-                            "Sin guardar"
-                        } else if self.saving {
-                            "Guardando…"
-                        } else if self.dirty.pending() {
-                            "Editado"
-                        } else if self.modes.read {
-                            "Lectura"
-                        } else if self.modes.draft {
-                            "Borrador"
-                        } else {
-                            "Guardado"
-                        };
-                        let count = Rect::from_min_size(
-                            egui::pos2(x + width - 109., y + 3.),
-                            vec2(109., 39.),
-                        );
-                        let r = ui
-                            .interact(count, ui.id().with("words"), egui::Sense::click())
-                            .on_hover_cursor(egui::CursorIcon::PointingHand);
-                        ui.painter().text(
-                            count.right_top(),
-                            Align2::RIGHT_TOP,
-                            words,
-                            egui::FontId::proportional(15.),
-                            ink,
-                        );
-                        ui.painter().text(
-                            count.right_bottom(),
-                            Align2::RIGHT_BOTTOM,
-                            state,
-                            egui::FontId::proportional(12.),
-                            muted,
-                        );
-                        if r.clicked() {
-                            self.action(&ctx, Progress);
-                        }
-                        if let Some(e) = &self.entry {
-                            r.on_hover_text(format!(
-                                "Ver calendario y progreso\n{}",
-                                e.path.display()
-                            ));
-                        }
-                        if show_format {
-                            let bar = Rect::from_min_size(
-                                egui::pos2(x - 3., y + 35.),
-                                vec2(width - 10., 34.),
-                            );
-                            if pinned {
-                                self.toolbar(
-                                    ui,
-                                    if width < 550. {
-                                        bar.translate(vec2(0., 9.))
-                                    } else {
-                                        bar
-                                    },
-                                    false,
-                                );
-                            } else {
-                                let r = Rect::from_min_size(bar.min, vec2(31., 23.));
-                                if glyph(ui, r, Pin, false, muted)
-                                    .on_hover_text("Fijar barra de formato")
-                                    .clicked()
-                                {
-                                    self.action(&ctx, Pin);
-                                }
-                            }
-                        }
-                    });
-                });
-        }
+        self.header(ui);
         let progress = self.session.running() && self.goal.show_progress;
         if progress
             || !self.error.is_empty()
@@ -198,7 +52,7 @@ impl Writer {
                 });
         }
     }
-    fn toolbar(&mut self, ui: &mut Ui, rect: Rect, floating: bool) {
+    pub(super) fn toolbar(&mut self, ui: &mut Ui, rect: Rect, floating: bool) {
         let actions = [
             Bold, Italic, Strike, H1, H2, H3, Bullets, Numbers, Undo, Redo, Goal, Full, Find, Pin,
         ];
@@ -249,7 +103,7 @@ impl Writer {
                 screen.left() + 6.,
                 (screen.right() - w - 6.).max(screen.left() + 6.),
             ),
-            if caret.top() - 41. > screen.top() {
+            if caret.top() - 41. > screen.top() + titlebar::HEIGHT {
                 caret.top() - 41.
             } else {
                 caret.bottom() + 6.
