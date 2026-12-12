@@ -1,0 +1,32 @@
+# Arquitectura de CrabWriter
+
+Monolito modular, siete crates de aplicación y una herramienta xtask. Grafo interno verificado mediante cargo metadata. Los enlaces a bibliotecas de terceros se omiten.
+
+```text
+desktop     -> application, core, editor, runtime
+runtime     -> application, core, language, storage
+language    -> application
+storage     -> application, core, editor
+application -> core, editor
+editor      -> sin dependencias internas
+core        -> sin dependencias internas
+xtask       -> sin dependencias internas
+```
+
+## Responsabilidades
+
+El dominio conserva identificadores, título, convenciones de Markdown, capítulos, compromisos y resúmenes de actividad. El motor de edición posee el cuerpo y los deltas reversibles. La capa de aplicación define el estado de sincronización, las instantáneas y los mensajes. Los mensajes llevan documento, revisión y generación. Una confirmación anterior sólo avanza hasta la revisión persistida.
+
+Desktop transforma eventos en acciones y dibuja el estado. Una selección está en escalares. El adaptador TextBuffer entrega las modificaciones al motor. Las acciones de archivo producen tareas que runtime recibe mediante sync_channel con cuatro posiciones en cada dirección. El trabajador serializa operaciones sobre Store y solicita un repintado al responder. El cierre normal espera el guardado, el registro de actividad y la posición. Las respuestas de aperturas anteriores se descartan por generación. El análisis se aplica sólo a la revisión actual.
+
+Runtime aloja diálogos, publicación y la coordinación de lenguaje y almacenamiento. El análisis, las exportaciones y los diálogos comparten por ahora un trabajador. Una operación larga puede demorar el autoguardado. Faltan cancelación intermedia y presupuestos de trabajo independientes. Los adaptadores de ventana son llamadas de escritorio sobre ViewportCommand. Estos dos límites aún no requieren un SDK de plataforma ni complementos.
+
+## Dependencias
+
+- eframe y egui 0.36.2, MIT o Apache-2.0. Ventana, entrada, portapapeles, IME y dibujo con Glow. Se usan controladores gráficos y APIs nativas. rfd 0.17.2 utiliza los diálogos del sistema y en Linux el portal de escritorio. El runtime de la aplicación usa hilos de std.
+- unicode-segmentation, uuid, chrono y serde cubren segmentación, identidad, tiempo civil y esquemas. Instantes monotónicos para duraciones. serde_json y toml para valores y manifiestos.
+- redb 5.0.1 como único motor local. tempfile aporta creación exclusiva y persistencia. sha2 comprueba el contenido. directories resuelve el perfil y thiserror describe fallos.
+- zip 8.6.0 escribe contenedores almacenados sin compresión. Typst es un proceso opcional para PDF. NSIS se usa sólo al empaquetar. proptest genera casos de prueba e image se activa para capturas.
+- [Lora](https://github.com/google/fonts/tree/main/ofl/lora), [Literata](https://github.com/google/fonts/tree/main/ofl/literata), [EB Garamond](https://github.com/google/fonts/tree/main/ofl/ebgaramond) e [IBM Plex Mono](https://github.com/google/fonts/tree/main/ofl/ibmplexmono) se incluyen bajo SIL OFL. Mantener los avisos junto a cada recurso.
+
+Véanse [informe inicial](INFORME_INICIAL.md), [decisiones](adr/0001-interfaz.md), [contrato del editor](EDITOR.md) y [persistencia](STORAGE.md).

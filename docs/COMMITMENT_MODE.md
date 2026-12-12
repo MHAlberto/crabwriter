@@ -1,0 +1,9 @@
+# Compromisos voluntarios
+
+Ctrl+Shift+Enter muestra la meta y el límite antes de comenzar. Cero omite la meta correspondiente. Al menos una tiene que ser positiva. Una sesión combinada requiere ambos objetivos. El máximo aceptado es 720 minutos y siempre se confirma. **F12 interrumpe de inmediato desde la aplicación**, incluida la confirmación ordinaria. No hay capturas globales de teclado.
+
+El estado pasa por Idle, Configuring, Starting y Active. Esc termina en suave o entra en ExitConfirmation en estricto e inmersivo. Los terminales son Completed, Abandoned, EmergencyExit, TimedOut, Interrupted y FailedToStart. Restoring devuelve al estado anterior y luego a Idle. Las transiciones inválidas no tienen efecto. Se intenta registrar un único resultado y se conservan los cambios en el documento.
+
+La sesión solicita pantalla completa, minimalismo y concentración. En Windows se pide además primer plano para estricto e inmersivo. Ambos comparten ese comportamiento experimental. El gestor de ventanas puede rechazarlo. No se verifica la concesión. La pérdida de foco o un intervalo detectado de más de ocho segundos entre revisiones interrumpe la sesión. El cierre solicita restauración, después intenta completar el guardado normal. El compromiso nunca se reactiva al arrancar. No se bloquean otras aplicaciones.
+
+Se cuentan palabras que permanecen formadas por escritura atribuida a la sesión. Pegar puede desactivarse. El texto anterior y las importaciones no otorgan crédito. Deshacer y rehacer conservan las marcas y registran recuperaciones por separado. Las palabras iniciadas cuentan como palabras. La segmentación, las ediciones parciales y las composiciones IME limitan la precisión. La sesión dura tiempo transcurrido. Las estadísticas sólo acumulan intervalos entre cambios dentro del umbral de inactividad. Una sesión que cruza medianoche se asigna al día de cierre.

@@ -1,0 +1,9 @@
+# Contrato del editor
+
+Document separa el título inicial de nivel 1 cuando empieza por almohadilla y espacio. Conserva la marca UTF-8, el separador inicial y el contenido restante. Un archivo sin ese encabezado abre con el título vacío. Al agregar un título se introduce un encabezado. Las pulsaciones nuevas pueden introducir LF en archivos con CRLF. Un cuerpo que empieza por un encabezado de primer nivel se interpreta como título en la próxima apertura.
+
+Buffer mantiene UTF-8 y una marca de origen por byte. El adaptador transforma índices escalares de egui en límites de bytes. El borrado unitario expande el rango al grafema completo. La navegación visual y la selección son responsabilidad de egui. Cada cambio actualiza el recuento de la región delimitada por espacios que contiene la edición. El contador incluye palabras del Markdown fuente según unicode_words y excluye el título.
+
+La historia conserva eliminaciones, inserciones y origen. Se agrupa por pausas y comandos. Presupuesto objetivo de 500 grupos y 8 MiB salvo el último grupo. El historial del título pertenece al widget. Los eventos de pegado, texto y composición se clasifican por fotograma. Algunos lotes mixtos o IME complejos requieren más pruebas. Las búsquedas son literales, sensibles a mayúsculas y circulares.
+
+La presentación de Markdown resalta encabezados, citas y algunos fragmentos entre asteriscos o acentos graves. No elimina delimitadores ni transforma el texto editable en un segundo documento. No es un analizador CommonMark completo. La fuente se conserva en la exportación Markdown. El análisis TTR divide formas distintas entre palabras y MATTR promedia ventanas de hasta 50 palabras. La puntuación, las formas flexionadas y la longitud influyen. Una lista de palabras sin reglas morfológicas produce falsos positivos. Las sugerencias están a una inserción, eliminación o sustitución.
