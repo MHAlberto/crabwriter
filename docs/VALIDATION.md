@@ -7,11 +7,20 @@ Entorno local Windows x64, toolchain Rust 1.96.0 MSVC y Typst 0.15.1. Compilaci�
 | Comprobación | Evidencia |
 | --- | --- |
 | cargo metadata --format-version 1 --locked --offline | Siete crates de producto y xtask. Grafo en ARCHITECTURE.md |
-| cargo xtask verify | Formato, Clippy con -D warnings, 19 pruebas normales, release y documentación sin dependencias correctos |
+| cargo xtask verify | Formato, Clippy con -D warnings, 25 pruebas normales, release y documentación sin dependencias correctos |
 | cargo clippy --workspace --all-features --all-targets --locked --offline -- -D warnings | Correcto también con recorrido gráfico |
-| cargo test --workspace --offline --locked -- --include-ignored | 20 pruebas correctas, cero fallos, incluida compilación PDF real |
-| cargo run --features visual-smoke --locked -- --visual-smoke | Ventana nativa con perfil temporal. 13 capturas en artifacts/ |
+| cargo test --workspace --offline --locked -- --include-ignored | 26 pruebas correctas, cero fallos, incluida compilación PDF real |
+| cargo run --features visual-smoke --locked -- --visual-smoke | Ventana nativa con perfil temporal. 22 capturas en artifacts/ |
 | cargo xtask installer | ZIP e instalador NSIS 3.12 creados, sumas SHA-256 comprobadas |
+
+## Interfaz inspirada en Poe Writer
+
+[Comparación y fuentes](POE_WRITER.md) · [Plan de mejoras](ROADMAP.md)
+
+- Con eventos de puntero de egui se abrió el menú, se cerró con clic fuera, se fijó la barra, se aplicó negrita y se retiró desde la barra flotante. El contador abrió el calendario y Esc cerró Apariencia. Se comprobó febrero de 2024 con inicio en jueves y 29 días.
+- El historial agrupó cambios de listas y encabezados sobre dos líneas con Unicode descompuesto. Se probó el tachado reversible y el bloqueo en lectura. La prueba de reinicio conservó tema, barra, tamaño, interlineado y ancho. La migración desde el esquema 1 leyó una vista anterior sin esos campos.
+- Una primera captura mostró saturación de la cola al enviar tres altas de capítulos y consultas consecutivas. El recuento ahora espera a que la cola quede libre. La prueba de regresión verifica los tres capítulos. La prueba de almacenamiento distingue cero palabras de un capítulo ausente y excluye los títulos.
+- Se repitió el recorrido gráfico con el control de errores activo. Se inspeccionaron la posición de las herramientas, el menú, la apariencia, el foco, la vista del proyecto de tres capítulos y el calendario de la sesión temporal. Los fotogramas de Poe proceden de vídeos públicos. La validación interactiva sólo corresponde a CrabWriter.
 
 ## Evidencia por área
 
@@ -31,9 +40,9 @@ Se conservó el texto original de los avisos OFL, incluido el espacio final en l
 
 | Archivo | SHA-256 |
 | --- | --- |
-| crabwriter.exe | `1d9606c9e17a38d14cab0f4990c7d377d755dc98f579210c82c3f5015f10ac83` |
-| CrabWriter-0.1.0-dev-windows-x86_64.zip | `4709c93304ace15d69be5192a8ec006c11cabec4a3d50736f4e7bb0b34e98fa9` |
-| CrabWriter-0.1.0-dev-windows-x86_64-setup.exe | `ca9992df158ac2e9ea591198be11e64ab80f1c9b61601a9d65af283d5d340e98` |
+| crabwriter.exe | `5a1424f573654b5a03b0d70197d4ae08f2004f6ecd1733d4627dbaceb873fdf4` |
+| CrabWriter-0.1.0-dev-windows-x86_64.zip | `94feeb56e03a2ebf5f87ed0b974ddba8c508bd0dec6025635ae905b270e59098` |
+| CrabWriter-0.1.0-dev-windows-x86_64-setup.exe | `94df43372aafd5dc7ca9838c76a60c1e7ae3317061062f4f91052789df072756` |
 
 NSIS provino del [archivo de MacPorts](https://distfiles.macports.org/nsis/nsis-3.12.zip), con SHA-256 56581f90db321581c5381193d796fffcf2d24b2f8fed2160a6c6a3baa67f2c4f. Los paquetes están en dist/, fuera de Git.
 
