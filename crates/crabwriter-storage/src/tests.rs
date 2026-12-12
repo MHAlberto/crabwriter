@@ -1,0 +1,96 @@
+use super::*;
+use crabwriter_core::Record;
+fn snapshot(text: &str) -> Snapshot {
+    Snapshot {
+        doc: Document::parse(text),
+        view: View {
+            cursor: 3,
+            dark: true,
+            ..Default::default()
+        },
+        counts: Default::default(),
+    }
+}
+#[test]
+fn restart_conflict_recovery_and_versions() -> Result<()> {
+    let dir = tempfile::tempdir()?;
+    let root = dir.path().to_owned();
+    let mut s = Store::new(root.clone())?;
+    assert!(Store::new(root.clone()).is_err());
+    let p = s.resume()?.entry.path;
+    s.save(snapshot("antes"), None)?;
+    s.save(snapshot("# Texto\n\n¡Después!"), None)?;
+    assert_eq!(s.revision(&s.versions()?[0])?.body, "antes");
+    drop(s);
+    let mut s = Store::new(root.clone())?;
+    let page = s.resume()?;
+    assert_eq!(page.doc.title, "Texto");
+    assert_eq!(page.entry.view.cursor, 3);
+    fs::write(&p, "cambio externo")?;
+    assert!(matches!(
+        s.save(snapshot("mi borrador"), None),
+        Err(Error::Conflict)
+    ));
+    assert!(s.save(snapshot("otra copia"), Some(p.clone())).is_err());
+    drop(s);
+    let mut s = Store::new(root)?;
+    let recovered = s.resume()?;
+    assert!(recovered.recovered);
+    assert_eq!(recovered.doc.body, "mi borrador");
+    assert_eq!(read(&p)?, "cambio externo");
+    Ok(())
+}
+#[test]
+fn book_order_and_identity() -> Result<()> {
+    let dir = tempfile::tempdir()?;
+    let mut s = Store::new(dir.path().into())?;
+    s.create_book("Libro".into(), "Autor".into(), 25000)?;
+    s.add_chapter("Inicio".into())?;
+    let mut b = s.add_chapter("Final".into())?;
+    let id = b.chapters[0].id;
+    assert!(b.reorder(0, 1));
+    assert!(!b.reorder(2, 0));
+    s.update_book(b)?;
+    let path = s.list()?.0.books[0].clone();
+    assert_eq!(s.open_book(path)?.chapters[1].id, id);
+    assert_eq!(s.compile(&[])?[0].title, "Final");
+    assert_eq!(s.compile(&[id])?[0].title, "Inicio");
+    Ok(())
+}
+#[test]
+fn activity_is_idempotent() -> Result<()> {
+    let dir = tempfile::tempdir()?;
+    let s = Store::new(dir.path().into())?;
+    let r = Record {
+        id: Id::fresh(),
+        document: Id::fresh(),
+        date: chrono::Local::now().date_naive(),
+        seconds: 10,
+        active_seconds: 3,
+        retained: 2,
+        written: 2,
+        pasted: 0,
+        recovered: 0,
+        commitment: None,
+    };
+    s.record(&r)?;
+    s.record(&r)?;
+    assert_eq!(s.list()?.1.len(), 1);
+    Ok(())
+}
+#[test]
+fn migrated_schema_preserves_catalog() -> Result<()> {
+    let dir = tempfile::tempdir()?;
+    let mut s = Store::new(dir.path().into())?;
+    let id = s.blank()?.entry.id;
+    let w = s.db.begin_write().map_err(data)?;
+    w.open_table(redb::TableDefinition::<&str, &str>::new("meta"))
+        .map_err(data)?
+        .insert("schema", "0")
+        .map_err(data)?;
+    w.commit().map_err(data)?;
+    drop(s);
+    let mut s = Store::new(dir.path().into())?;
+    assert_eq!(s.resume()?.entry.id, id);
+    Ok(())
+}

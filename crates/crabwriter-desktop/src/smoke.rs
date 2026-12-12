@@ -1,0 +1,105 @@
+//! Recorrido de desarrollo. Se ejecuta exclusivamente en un perfil temporal.
+use super::*;
+pub(super) struct Walk {
+    app: Writer,
+    _dir: tempfile::TempDir,
+    frame: usize,
+    step: usize,
+    waiting: bool,
+}
+impl Walk {
+    pub(super) fn new(ctx: &Context) -> std::io::Result<Self> {
+        let dir = tempfile::tempdir()?;
+        std::fs::create_dir_all("artifacts")?;
+        Ok(Self {
+            app: Writer::new(ctx, Some(dir.path().into()))?,
+            _dir: dir,
+            frame: 0,
+            step: 0,
+            waiting: false,
+        })
+    }
+}
+impl eframe::App for Walk {
+    fn ui(&mut self, ui: &mut egui::Ui, _: &mut eframe::Frame) {
+        let ctx = ui.ctx().clone();
+        self.app.frame(ui);
+        ctx.request_repaint_after(Duration::from_millis(60));
+        if self.app.entry.is_none() {
+            return;
+        }
+        let names = [
+            "vacio",
+            "claro",
+            "oscuro",
+            "foco",
+            "menu",
+            "compromiso",
+            "biblioteca",
+            "progreso",
+            "libro",
+            "dpi",
+        ];
+        if self.step >= names.len() {
+            self.app.allow_close = true;
+            ctx.send_viewport_cmd(ViewportCommand::Close);
+            return;
+        }
+        if self.waiting {
+            if let Some(image) = ctx.input(|i| {
+                i.events.iter().find_map(|e| match e {
+                    egui::Event::Screenshot { image, .. } => Some(image.clone()),
+                    _ => None,
+                })
+            }) {
+                let path = format!("artifacts/{}.png", names[self.step]);
+                let bytes: Vec<_> = image.pixels.iter().flat_map(|p| p.to_array()).collect();
+                image::save_buffer(
+                    path,
+                    &bytes,
+                    image.width() as u32,
+                    image.height() as u32,
+                    image::ColorType::Rgba8,
+                )
+                .unwrap();
+                self.step += 1;
+                self.frame = 0;
+                self.waiting = false;
+            }
+            return;
+        }
+        if self.frame == 0 {
+            let a = &mut self.app;
+            a.dismiss();
+            match self.step {
+                1 => {
+                    a.doc.title = "La casa del viento".into();
+                    a.body=Buffer::new("Al amanecer, la casa parecía flotar sobre el valle. El viento entraba por las rendijas de la puerta y pasaba las hojas de un cuaderno abierto.\n\n¿Quién había dejado aquella página a medias? Inés reconoció la letra de su padre antes de llegar a la firma.\n\n«Volveré cuando florezcan los naranjos».".into());
+                    a.set_selection(170..170);
+                }
+                2 => a.view.dark = true,
+                3 => {
+                    a.modes.minimal = true;
+                    a.modes.focus = true;
+                    a.modes.typewriter = true;
+                }
+                4 => {
+                    a.modes = Modes::default();
+                    a.view.dark = false;
+                    a.action(&ctx, Action::Menu);
+                }
+                5 => a.action(&ctx, Action::Goal),
+                6 => a.action(&ctx, Action::Library),
+                7 => a.action(&ctx, Action::Progress),
+                8 => a.action(&ctx, Action::Books),
+                9 => ctx.set_zoom_factor(1.5),
+                _ => (),
+            }
+        }
+        self.frame += 1;
+        if self.frame >= 6 && self.app.busy == 0 {
+            ctx.send_viewport_cmd(ViewportCommand::Screenshot(egui::UserData::default()));
+            self.waiting = true;
+        }
+    }
+}

@@ -1,0 +1,15 @@
+[package]
+name="crabwriter-application"
+edition.workspace=true
+rust-version.workspace=true
+version.workspace=true
+authors.workspace=true
+publish.workspace=true
+
+[lints]
+workspace=true
+
+[dependencies]
+crabwriter-core={path="../crabwriter-core"}
+crabwriter-editor={path="../crabwriter-editor"}
+serde.workspace=true

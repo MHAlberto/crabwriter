@@ -1,0 +1,171 @@
+use crabwriter_core::{Book, Document, Id, Record, Stamp};
+use crabwriter_editor::Counts;
+use serde::{Deserialize, Serialize};
+use std::path::PathBuf;
+
+#[derive(Default, Clone, Debug, Serialize, Deserialize, PartialEq)]
+#[serde(default)]
+pub struct View {
+    pub cursor: usize,
+    pub scroll: f32,
+    pub dark: bool,
+    pub keys: std::collections::BTreeMap<String, String>,
+    pub idle: u32,
+}
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct Entry {
+    pub id: Id,
+    pub path: PathBuf,
+    pub title: String,
+    pub view: View,
+    #[serde(default)]
+    pub favorite: bool,
+    #[serde(default)]
+    pub archived: bool,
+}
+#[derive(Debug, Default, Clone, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Catalog {
+    pub entries: Vec<Entry>,
+    pub books: Vec<PathBuf>,
+}
+impl Catalog {
+    pub fn remember(&mut self, entry: Entry) {
+        self.entries
+            .retain(|e| e.path != entry.path && e.id != entry.id);
+        self.entries.insert(0, entry);
+    }
+}
+#[derive(Clone, Debug)]
+pub struct Page {
+    pub entry: Entry,
+    pub doc: Document,
+    pub recovered: bool,
+}
+#[derive(Debug, Clone)]
+pub struct Snapshot {
+    pub doc: Document,
+    pub view: View,
+    pub counts: Counts,
+}
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Format {
+    Markdown,
+    Text,
+    Typst,
+}
+#[derive(Debug)]
+pub enum Task {
+    Resume,
+    New,
+    Open(Option<PathBuf>),
+    Save(Snapshot),
+    SaveAs(Snapshot),
+    Position(View),
+    Activity(Record),
+    List,
+    Favorite(Id),
+    Archive(Id),
+    CreateBook(String, String, usize),
+    OpenBook(PathBuf),
+    UpdateBook(Book),
+    AddChapter(String),
+    OpenChapter(Id),
+    Export(Format, Document),
+    ExportBook(Format, Vec<Id>),
+    Inspect(String),
+    Backups,
+    Restore(PathBuf),
+}
+#[derive(Debug)]
+pub enum Update {
+    Loaded(Page),
+    Saved(Entry),
+    Done,
+    Cancelled,
+    Library(Catalog, Vec<Record>),
+    Manuscript(Book),
+    Exported(PathBuf),
+    Analysis(Analysis),
+    Versions(Vec<PathBuf>),
+    Revision(Document),
+}
+#[derive(Debug, Default, Clone)]
+pub struct Analysis {
+    pub tokens: usize,
+    pub unique: usize,
+    pub mattr: f32,
+    pub sentences: usize,
+    pub paragraphs: usize,
+    pub top: Vec<(String, usize)>,
+}
+#[derive(Debug)]
+pub struct Request {
+    pub stamp: Stamp,
+    pub task: Task,
+}
+#[derive(Debug)]
+pub struct Reply {
+    pub stamp: Stamp,
+    pub result: Result<Update, Problem>,
+}
+#[derive(Debug, Clone)]
+pub enum Problem {
+    Conflict,
+    Unavailable(String),
+    Failure(String),
+}
+impl std::fmt::Display for Problem {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::Conflict => write!(
+                f,
+                "El archivo cambió fuera del editor. Guarda una copia con otro nombre."
+            ),
+            Self::Unavailable(s) | Self::Failure(s) => f.write_str(s),
+        }
+    }
+}
+
+#[derive(Default)]
+pub struct Dirty {
+    pub revision: u64,
+    pub saved: u64,
+}
+impl Dirty {
+    pub fn change(&mut self) {
+        self.revision += 1;
+    }
+    pub fn pending(&self) -> bool {
+        self.revision != self.saved
+    }
+    pub fn acknowledge(&mut self, stamp: Stamp, current: Stamp) {
+        if stamp.document == current.document
+            && stamp.generation == current.generation
+            && stamp.revision <= self.revision
+        {
+            self.saved = self.saved.max(stamp.revision);
+        }
+    }
+}
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn old_ack_cannot_clear_new_edits() {
+        let mut d = Dirty::default();
+        d.change();
+        d.change();
+        let s = Stamp {
+            document: Id::fresh(),
+            revision: 2,
+            generation: 1,
+        };
+        d.acknowledge(Stamp { revision: 1, ..s }, s);
+        assert!(d.pending());
+        d.acknowledge(Stamp { generation: 0, ..s }, s);
+        assert!(d.pending());
+        d.acknowledge(s, s);
+        assert!(!d.pending());
+    }
+}

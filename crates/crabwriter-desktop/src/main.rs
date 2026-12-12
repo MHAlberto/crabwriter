@@ -1,0 +1,417 @@
+#![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
+mod actions;
+mod page;
+mod panels;
+mod session;
+#[cfg(feature = "visual-smoke")]
+mod smoke;
+mod theme;
+use actions::Action;
+use crabwriter_application::{
+    Analysis, Catalog, Dirty, Entry, Format, Problem, Request, Snapshot, Task, Update, View,
+};
+use crabwriter_core::{Book, Document, Goal, Id, Phase, Record, Session, Stamp};
+use crabwriter_editor::{Buffer, Origin};
+use crabwriter_runtime::Worker;
+use eframe::egui::{self, Context, ViewportCommand};
+use std::{
+    ops::Range,
+    path::PathBuf,
+    time::{Duration, Instant},
+};
+
+fn main() -> eframe::Result {
+    let options = eframe::NativeOptions {
+        viewport: egui::ViewportBuilder::default()
+            .with_inner_size([1080., 800.])
+            .with_min_inner_size([420., 320.]),
+        ..Default::default()
+    };
+    #[cfg(feature = "visual-smoke")]
+    if std::env::args_os().any(|a| a == "--visual-smoke") {
+        return eframe::run_native(
+            "CrabWriter · Pruebas",
+            options,
+            Box::new(|cc| Ok(Box::new(smoke::Walk::new(&cc.egui_ctx)?))),
+        );
+    }
+    eframe::run_native(
+        "CrabWriter",
+        options,
+        Box::new(|cc| Ok(Box::new(Writer::new(&cc.egui_ctx, None)?))),
+    )
+}
+#[derive(Default, PartialEq, Eq, Clone, Copy)]
+enum Sheet {
+    #[default]
+    None,
+    Menu,
+    Palette,
+    Settings,
+    Search,
+    Library,
+    Books,
+    Progress,
+    Goal,
+    Exit,
+    Review,
+    Versions,
+    Export,
+}
+#[derive(Clone, Copy, Default)]
+struct Modes {
+    minimal: bool,
+    focus: bool,
+    typewriter: bool,
+    draft: bool,
+    read: bool,
+    full: bool,
+    styled: bool,
+}
+#[derive(Default)]
+struct Fields {
+    query: String,
+    replacement: String,
+    filter: String,
+    book: String,
+    author: String,
+    target: usize,
+    chapter: String,
+    selected: Vec<Id>,
+    capture: Option<Action>,
+    archive: bool,
+}
+struct Writer {
+    worker: Worker,
+    entry: Option<Entry>,
+    doc: Document,
+    body: Buffer,
+    view: View,
+    generation: u64,
+    dirty: Dirty,
+    busy: usize,
+    loading: bool,
+    saving: bool,
+    blocked: bool,
+    closing: bool,
+    allow_close: bool,
+    next: Option<Task>,
+    notice: String,
+    error: String,
+    changed: Instant,
+    started: Instant,
+    active: Duration,
+    last_edit: Option<Instant>,
+    sheet: Sheet,
+    modes: Modes,
+    fields: Fields,
+    restore: bool,
+    selection: Range<usize>,
+    select: bool,
+    composing: bool,
+    goal: Goal,
+    session: Session,
+    previous: Modes,
+    catalog: Catalog,
+    records: Vec<Record>,
+    book: Option<Book>,
+    analysis: Analysis,
+    versions: Vec<PathBuf>,
+    focus_kind: u8,
+    dim: u8,
+    center: f32,
+    theme: Option<bool>,
+    ask_focus: bool,
+}
+impl Writer {
+    fn new(ctx: &Context, root: Option<PathBuf>) -> std::io::Result<Self> {
+        theme::fonts(ctx);
+        let wake = ctx.clone();
+        let worker = Worker::spawn(root, move || wake.request_repaint())?;
+        let mut app = Self {
+            worker,
+            entry: None,
+            doc: Document::default(),
+            body: Buffer::default(),
+            view: View::default(),
+            generation: 0,
+            dirty: Dirty::default(),
+            busy: 0,
+            loading: false,
+            saving: false,
+            blocked: false,
+            closing: false,
+            allow_close: false,
+            next: None,
+            notice: String::new(),
+            error: String::new(),
+            changed: Instant::now(),
+            started: Instant::now(),
+            active: Duration::ZERO,
+            last_edit: None,
+            sheet: Sheet::None,
+            modes: Modes::default(),
+            fields: Fields::default(),
+            restore: false,
+            selection: 0..0,
+            select: false,
+            composing: false,
+            goal: Goal::default(),
+            session: Session::default(),
+            previous: Modes::default(),
+            catalog: Catalog::default(),
+            records: vec![],
+            book: None,
+            analysis: Analysis::default(),
+            versions: vec![],
+            focus_kind: 0,
+            dim: 65,
+            center: 0.5,
+            theme: None,
+            ask_focus: false,
+        };
+        app.send(Task::Resume);
+        Ok(app)
+    }
+    fn stamp(&self) -> Stamp {
+        Stamp {
+            document: self.entry.as_ref().map_or(Id::EMPTY, |e| e.id),
+            revision: self.dirty.revision,
+            generation: self.generation,
+        }
+    }
+    fn snapshot(&self) -> Snapshot {
+        let mut doc = self.doc.clone();
+        doc.body = self.body.text().into();
+        Snapshot {
+            doc,
+            view: self.view.clone(),
+            counts: self.body.counts(),
+        }
+    }
+    fn touch(&mut self) {
+        let now = Instant::now();
+        if let Some(last) = self.last_edit {
+            let gap = now.duration_since(last);
+            if gap.as_secs() <= u64::from(self.view.idle.max(1)) {
+                self.active += gap;
+            }
+        }
+        self.last_edit = Some(now);
+        self.changed = now;
+        self.dirty.change();
+        self.notice.clear();
+    }
+    fn send(&mut self, t: Task) {
+        let load = matches!(
+            t,
+            Task::Resume | Task::Open(_) | Task::OpenChapter(_) | Task::New
+        );
+        let save = matches!(t, Task::Save(_) | Task::SaveAs(_));
+        match self.worker.submit(Request {
+            stamp: self.stamp(),
+            task: t,
+        }) {
+            Ok(()) => {
+                self.busy += 1;
+                self.loading |= load;
+                self.saving |= save;
+            }
+            Err(p) => self.fail(p),
+        }
+    }
+    fn fail(&mut self, p: Problem) {
+        self.error = p.to_string();
+        self.closing = false;
+        self.next = None;
+        if self.saving || matches!(p, Problem::Conflict) {
+            self.blocked = true;
+        }
+        self.saving = false;
+        self.loading = false;
+    }
+    fn receive(&mut self) {
+        while self.busy > 0 {
+            let r = match self.worker.poll() {
+                Ok(Some(r)) => r,
+                Ok(None) => break,
+                Err(e) => {
+                    self.busy = 0;
+                    self.fail(e);
+                    break;
+                }
+            };
+            self.busy -= 1;
+            if r.stamp.generation != self.generation {
+                continue;
+            }
+            let u = match r.result {
+                Ok(u) => u,
+                Err(e) => {
+                    self.fail(e);
+                    continue;
+                }
+            };
+            match u {
+                Update::Loaded(mut page) => {
+                    self.loading = false;
+                    self.generation += 1;
+                    self.dirty = Dirty::default();
+                    self.body = Buffer::new(std::mem::take(&mut page.doc.body));
+                    self.doc = page.doc;
+                    self.view = page.entry.view.clone();
+                    if self.view.idle == 0 {
+                        self.view.idle = 60;
+                    }
+                    self.entry = Some(page.entry);
+                    self.restore = true;
+                    self.composing = false;
+                    self.set_selection(self.view.cursor..self.view.cursor);
+                    self.sheet = Sheet::None;
+                    self.modes.read = false;
+                    self.blocked = false;
+                    self.error.clear();
+                    self.notice = if page.recovered {
+                        "Borrador recuperado en una copia".into()
+                    } else {
+                        String::new()
+                    };
+                    self.reset_clock();
+                }
+                Update::Saved(e) => {
+                    self.saving = false;
+                    self.dirty.acknowledge(r.stamp, self.stamp());
+                    self.entry = Some(e);
+                    self.blocked = false;
+                    self.error.clear();
+                }
+                Update::Done => (),
+                Update::Cancelled => {
+                    self.saving = false;
+                    self.loading = false;
+                    self.closing = false;
+                }
+                Update::Library(c, r) => {
+                    self.catalog = c;
+                    self.records = r;
+                }
+                Update::Manuscript(b) => {
+                    self.book = Some(b);
+                    self.fields.selected.clear();
+                }
+                Update::Exported(p) => {
+                    self.notice = format!(
+                        "Exportado · {}",
+                        p.file_name().unwrap_or_default().to_string_lossy()
+                    )
+                }
+                Update::Analysis(a) => {
+                    if r.stamp == self.stamp() {
+                        self.analysis = a;
+                    }
+                }
+                Update::Versions(v) => self.versions = v,
+                Update::Revision(d) => {
+                    if r.stamp == self.stamp() {
+                        let n = self.body.text().chars().count();
+                        self.body.boundary();
+                        self.body.replace(0..n, &d.body, Origin::Existing);
+                        self.doc.title = d.title;
+                        self.body.boundary();
+                        self.touch();
+                        self.sheet = Sheet::None;
+                        self.set_selection(0..0);
+                    }
+                }
+            }
+        }
+    }
+    fn navigate(&mut self, t: Task) {
+        if self.entry.is_none() {
+            self.send(t);
+            return;
+        }
+        self.next = Some(t);
+        self.sheet = Sheet::None;
+    }
+    fn drive(&mut self, ctx: &Context) {
+        if self.busy != 0 {
+            return;
+        }
+        if self.closing && self.entry.is_none() {
+            self.allow_close = true;
+            ctx.send_viewport_cmd(ViewportCommand::Close);
+            return;
+        }
+        if self.composing {
+            return;
+        }
+        let leaving = self.closing || self.next.is_some();
+        if self.dirty.pending() {
+            if self.blocked {
+                self.closing = false;
+                self.next = None;
+                return;
+            }
+            let due = Duration::from_millis(850).saturating_sub(self.changed.elapsed());
+            if leaving || due.is_zero() {
+                self.send(Task::Save(self.snapshot()));
+            } else {
+                ctx.request_repaint_after(due);
+            }
+        } else if leaving {
+            if self.last_edit.is_some() {
+                self.finish_record(None);
+                return;
+            }
+            if self.entry.as_ref().is_some_and(|e| e.view != self.view) {
+                if let Some(e) = &mut self.entry {
+                    e.view = self.view.clone();
+                }
+                self.send(Task::Position(self.view.clone()));
+                return;
+            }
+            if self.closing {
+                self.allow_close = true;
+                ctx.send_viewport_cmd(ViewportCommand::Close);
+            } else if let Some(t) = self.next.take() {
+                self.send(t);
+            }
+        }
+    }
+    fn frame(&mut self, ui: &mut egui::Ui) {
+        let ctx = ui.ctx().clone();
+        self.receive();
+        if self.theme != Some(self.view.dark) {
+            theme::apply(&ctx, self.view.dark);
+            self.theme = Some(self.view.dark);
+            ctx.request_repaint();
+        }
+        if ctx.input(|i| i.viewport().close_requested()) && !self.allow_close {
+            ctx.send_viewport_cmd(ViewportCommand::CancelClose);
+            if self.session.running() {
+                self.stop(&ctx, crabwriter_core::Event::Emergency);
+            }
+            self.closing = true;
+        }
+        self.shortcuts(&ctx);
+        self.tick(&ctx);
+        self.chrome(ui);
+        egui::CentralPanel::default().frame(egui::Frame::NONE.fill(theme::paper(self.view.dark))).show(ui,|ui|{
+            if self.entry.is_some(){
+                ui.add_enabled_ui(!self.loading && !self.closing && self.next.is_none(),|ui|self.page(ui));
+            }else if !self.loading{
+                ui.centered_and_justified(|ui|{ui.label("No se pudo restaurar el documento. Usa el menú para abrir otro archivo.");});
+            }
+        });
+        self.dialog(&ctx);
+        self.drive(&ctx);
+    }
+}
+impl eframe::App for Writer {
+    fn ui(&mut self, ui: &mut egui::Ui, _: &mut eframe::Frame) {
+        self.frame(ui);
+    }
+}
+#[cfg(test)]
+mod tests;

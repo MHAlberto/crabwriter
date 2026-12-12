@@ -1,0 +1,123 @@
+mod output;
+use crabwriter_application::{Format, Problem, Reply, Request, Task, Update};
+use crabwriter_storage::{Store, create_file};
+use std::{
+    path::PathBuf,
+    sync::mpsc::{self, Receiver, SyncSender, TryRecvError},
+};
+
+pub struct Worker {
+    tx: SyncSender<Request>,
+    rx: Receiver<Reply>,
+}
+impl Worker {
+    pub fn spawn(root: Option<PathBuf>, wake: impl Fn() + Send + 'static) -> std::io::Result<Self> {
+        let (tx, work) = mpsc::sync_channel::<Request>(4);
+        let (results, rx) = mpsc::sync_channel(4);
+        std::thread::Builder::new()
+            .name("crabwriter-io".into())
+            .spawn(move || {
+                let mut store = root.map_or_else(Store::profile, Ok).and_then(Store::new);
+                while let Ok(req) = work.recv() {
+                    let result = match &mut store {
+                        Ok(s) => execute(s, req.task),
+                        Err(e) => Err(Problem::Unavailable(e.to_string())),
+                    };
+                    if results
+                        .send(Reply {
+                            stamp: req.stamp,
+                            result,
+                        })
+                        .is_err()
+                    {
+                        break;
+                    }
+                    wake();
+                }
+            })?;
+        Ok(Self { tx, rx })
+    }
+    pub fn submit(&self, r: Request) -> Result<(), Problem> {
+        self.tx
+            .try_send(r)
+            .map_err(|_| Problem::Unavailable("El almacenamiento no responde".into()))
+    }
+    pub fn poll(&self) -> Result<Option<Reply>, Problem> {
+        match self.rx.try_recv() {
+            Ok(r) => Ok(Some(r)),
+            Err(TryRecvError::Empty) => Ok(None),
+            Err(_) => Err(Problem::Unavailable(
+                "Se interrumpió el almacenamiento".into(),
+            )),
+        }
+    }
+}
+
+fn destination(format: Format) -> Option<PathBuf> {
+    let ext = match format {
+        Format::Markdown => "md",
+        Format::Text => "txt",
+        Format::Typst => "typ",
+    };
+    rfd::FileDialog::new()
+        .set_title("Crear un archivo nuevo")
+        .add_filter("Texto", &[ext])
+        .set_file_name(format!("Escrito.{ext}"))
+        .save_file()
+}
+fn execute(store: &mut Store, t: Task) -> Result<Update, Problem> {
+    Ok(match t {
+        Task::Resume => Update::Loaded(store.resume()?),
+        Task::New => Update::Loaded(store.blank()?),
+        Task::Open(p) => {
+            let Some(path) = p.or_else(|| {
+                rfd::FileDialog::new()
+                    .add_filter("Texto UTF-8", &["md", "markdown", "txt"])
+                    .pick_file()
+            }) else {
+                return Ok(Update::Cancelled);
+            };
+            Update::Loaded(store.open(path)?)
+        }
+        Task::Save(s) => Update::Saved(store.save(s, None)?),
+        Task::SaveAs(s) => match destination(Format::Markdown) {
+            Some(p) => Update::Saved(store.save(s, Some(p))?),
+            None => Update::Cancelled,
+        },
+        Task::Position(v) => {
+            store.position(v)?;
+            Update::Done
+        }
+        Task::Activity(r) => {
+            store.record(&r)?;
+            Update::Done
+        }
+        Task::List | Task::Archive(_) | Task::Favorite(_) => {
+            if let Task::Archive(id) | Task::Favorite(id) = t {
+                store.toggle(id, matches!(t, Task::Favorite(_)))?;
+            }
+            let (c, r) = store.list()?;
+            Update::Library(c, r)
+        }
+        Task::CreateBook(t, a, n) => Update::Manuscript(store.create_book(t, a, n)?),
+        Task::OpenBook(p) => Update::Manuscript(store.open_book(p)?),
+        Task::UpdateBook(b) => Update::Manuscript(store.update_book(b)?),
+        Task::AddChapter(title) => Update::Manuscript(store.add_chapter(title)?),
+        Task::OpenChapter(id) => Update::Loaded(store.open(store.chapter(id)?)?),
+        Task::Export(fmt, _) | Task::ExportBook(fmt, _) => {
+            let Some(p) = destination(fmt) else {
+                return Ok(Update::Cancelled);
+            };
+            let docs = match t {
+                Task::Export(_, d) => vec![d],
+                Task::ExportBook(_, ids) => store.compile(&ids)?,
+                _ => unreachable!(),
+            };
+            create_file(&p, &output::render(&docs, fmt))?;
+            Update::Exported(p)
+        }
+        Task::Inspect(text) => Update::Analysis(output::analyze(&text)),
+        Task::Backups => Update::Versions(store.versions()?),
+        Task::Restore(path) => Update::Revision(store.revision(&path)?),
+    })
+}

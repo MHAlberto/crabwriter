@@ -1,0 +1,304 @@
+use super::*;
+use crabwriter_editor::{byte, grapheme};
+use egui::{
+    TextBuffer, TextEdit,
+    text::{CCursor, CCursorRange, CharIndex, LayoutJob, TextFormat},
+};
+struct Adapter<'a> {
+    buffer: &'a mut Buffer,
+    source: Origin,
+}
+impl TextBuffer for Adapter<'_> {
+    fn type_id(&self) -> std::any::TypeId {
+        std::any::TypeId::of::<Adapter<'static>>()
+    }
+    fn as_str(&self) -> &str {
+        self.buffer.text()
+    }
+    fn is_mutable(&self) -> bool {
+        true
+    }
+    fn insert_text(&mut self, s: &str, i: CharIndex) -> usize {
+        self.buffer.replace(i.0..i.0, s, self.source);
+        s.chars().count()
+    }
+    fn delete_char_range(&mut self, r: Range<CharIndex>) {
+        self.buffer.replace(r.start.0..r.end.0, "", self.source);
+    }
+    fn delete_previous_char(&mut self, c: CCursor) -> CCursor {
+        self.delete_cluster(c, true)
+    }
+    fn delete_next_char(&mut self, c: CCursor) -> CCursor {
+        self.delete_cluster(c, false)
+    }
+}
+impl Adapter<'_> {
+    fn delete_cluster(&mut self, c: CCursor, back: bool) -> CCursor {
+        let r = grapheme(self.as_str(), c.index.0, back);
+        let pos = r.start;
+        self.buffer.replace(r, "", self.source);
+        CCursor::new(pos)
+    }
+}
+fn span(text: &str, cursor: usize, kind: u8) -> Range<usize> {
+    let pos = byte(text, cursor);
+    let boundary = |c: char| match kind {
+        1 => matches!(c, '.' | '!' | '?' | '\n'),
+        2 => c == '\n',
+        _ => c == '\n' || c == '\r',
+    };
+    let left = text[..pos].rfind(boundary).map_or(0, |i| i + 1);
+    let right = text[pos..]
+        .find(boundary)
+        .map_or(text.len(), |i| pos + i + 1);
+    left..right
+}
+impl Writer {
+    pub(super) fn set_selection(&mut self, r: Range<usize>) {
+        self.view.cursor = r.end;
+        self.selection = r;
+        self.select = true;
+    }
+    pub(super) fn substitute(&mut self, s: &str) {
+        if self.modes.read {
+            return;
+        }
+        let i = self.selection.start;
+        self.body.boundary();
+        if self
+            .body
+            .replace(self.selection.clone(), s, Origin::Existing)
+        {
+            self.touch();
+        }
+        self.body.boundary();
+        let end = i + s.chars().count();
+        self.set_selection(end..end);
+    }
+    pub(super) fn search(&mut self, back: bool) {
+        let pos = if back {
+            self.selection.start
+        } else {
+            self.selection.end
+        };
+        if let Some(r) = crabwriter_editor::find(self.body.text(), &self.fields.query, pos, back) {
+            self.set_selection(r);
+            self.notice.clear();
+        } else {
+            self.notice = "Sin coincidencias".into();
+        }
+    }
+    pub(super) fn selected(&self) -> &str {
+        let s = self.body.text();
+        &s[byte(s, self.selection.start)..byte(s, self.selection.end)]
+    }
+    pub(super) fn page(&mut self, ui: &mut egui::Ui) {
+        let dark = self.view.dark;
+        let ink = theme::ink(dark);
+        let available = ui.available_width();
+        let width = (available - 54.).clamp(160., 744.);
+        let height = ui.available_height();
+        let mut scroll = egui::ScrollArea::vertical()
+            .id_salt(("page", self.generation))
+            .auto_shrink([false, false])
+            .scroll_bar_visibility(egui::scroll_area::ScrollBarVisibility::AlwaysHidden);
+        if self.restore {
+            scroll = scroll.vertical_scroll_offset(self.view.scroll);
+            self.restore = false;
+        }
+        let output = scroll.show(ui, |ui| {
+            ui.add_space(if self.modes.typewriter {
+                (height * self.center - 82.).max(12.)
+            } else {
+                (height * 0.105).clamp(30., 104.)
+            });
+            let margin = ((available - width) / 2.).max(0.);
+            ui.horizontal_top(|ui| {
+                ui.add_space((margin - ui.spacing().item_spacing.x).max(0.));
+                ui.vertical(|ui| {
+                    ui.set_width(width);
+                    ui.spacing_mut().item_spacing.y = 0.;
+                    let title_id = egui::Id::new(("title", self.generation));
+                    let body_id = egui::Id::new(("body", self.generation));
+                    let title = TextEdit::singleline(&mut self.doc.title)
+                        .id(title_id)
+                        .interactive(!self.modes.read)
+                        .frame(egui::Frame::NONE)
+                        .hint_text(egui::RichText::new("Sin título").font(theme::serif(36.)))
+                        .font(theme::serif(36.))
+                        .text_color(ink)
+                        .desired_width(width)
+                        .show(ui);
+                    if title.response.changed() {
+                        self.touch();
+                    }
+                    if title.response.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter))
+                    {
+                        ui.memory_mut(|m| m.request_focus(body_id));
+                    }
+                    ui.add_space(23.);
+                    let selecting = std::mem::take(&mut self.select);
+                    if selecting {
+                        let mut state = TextEdit::load_state(ui.ctx(), body_id).unwrap_or_default();
+                        state.cursor.set_char_range(Some(CCursorRange::two(
+                            CCursor::new(self.selection.start),
+                            CCursor::new(self.selection.end),
+                        )));
+                        state.store(ui.ctx(), body_id);
+                        ui.memory_mut(|m| m.request_focus(body_id));
+                    }
+                    let mut source = Origin::Typed;
+                    let mut separate = false;
+                    if ui.memory(|m| m.has_focus(body_id)) {
+                        ui.input(|i| {
+                            for ev in &i.events {
+                                match ev {
+                                    egui::Event::Paste(_) => {
+                                        source = Origin::Paste;
+                                        separate = true;
+                                    }
+                                    egui::Event::Ime(egui::ImeEvent::Preedit { text, .. }) => {
+                                        self.composing = !text.is_empty();
+                                        source = Origin::Composition;
+                                    }
+                                    egui::Event::Ime(egui::ImeEvent::Commit(_)) => {
+                                        self.composing = false;
+                                        source = Origin::Typed;
+                                    }
+                                    egui::Event::PointerButton { .. } | egui::Event::Cut => {
+                                        separate = true
+                                    }
+                                    egui::Event::Key {
+                                        key:
+                                            egui::Key::Enter
+                                            | egui::Key::ArrowLeft
+                                            | egui::Key::ArrowRight
+                                            | egui::Key::ArrowUp
+                                            | egui::Key::ArrowDown,
+                                        pressed: true,
+                                        ..
+                                    } => separate = true,
+                                    _ => (),
+                                }
+                            }
+                        });
+                    }
+                    if separate || self.changed.elapsed() > Duration::from_millis(750) {
+                        self.body.boundary();
+                    }
+                    let modes = self.modes;
+                    let cursor = self.view.cursor;
+                    let mut layout = |ui: &egui::Ui, t: &dyn TextBuffer, max: f32| {
+                        let mut job = LayoutJob::default();
+                        job.wrap.max_width = max;
+                        let text = t.as_str();
+                        let active = if modes.focus {
+                            span(text, cursor, self.focus_kind)
+                        } else {
+                            0..text.len()
+                        };
+                        let gray = egui::Color32::from_gray(if dark {
+                            238 - self.dim * 2
+                        } else {
+                            23 + self.dim * 2
+                        });
+                        let format = |color| TextFormat {
+                            font_id: theme::serif(20.),
+                            color,
+                            line_height: Some(33.),
+                            ..Default::default()
+                        };
+                        let mut pos = 0;
+                        for line in text.split_inclusive('\n') {
+                            let end = pos + line.len();
+                            let mut a = pos;
+                            for b in [active.start, active.end, end] {
+                                if b <= a || b > end {
+                                    continue;
+                                }
+                                let mut f = format(if active.contains(&a) { ink } else { gray });
+                                if modes.styled && !modes.draft {
+                                    if line.starts_with('#') {
+                                        f.font_id = theme::serif(26.);
+                                        f.line_height = Some(42.);
+                                    }
+                                    if line.starts_with('>') {
+                                        f.italics = true;
+                                    }
+                                }
+                                job.append(&text[a..b], 0., f);
+                                a = b;
+                            }
+                            pos = end;
+                        }
+                        if text.is_empty() {
+                            job.append("", 0., format(ink));
+                        }
+                        ui.fonts_mut(|fonts| fonts.layout_job(job))
+                    };
+                    let editor = |b: &mut dyn TextBuffer| {
+                        TextEdit::multiline(b)
+                            .id(body_id)
+                            .frame(egui::Frame::NONE)
+                            .desired_width(width)
+                            .font(theme::serif(20.))
+                            .text_color(ink)
+                            .desired_rows(2)
+                            .min_size(egui::vec2(width, (height - 175.).max(80.)))
+                            .hint_text(
+                                egui::RichText::new("Empieza a escribir...")
+                                    .font(theme::serif(20.)),
+                            )
+                            .layouter(&mut layout)
+                            .show(ui)
+                    };
+                    let mut editor = editor;
+                    let mut out = if modes.read {
+                        editor(&mut self.body.text())
+                    } else {
+                        editor(&mut Adapter {
+                            buffer: &mut self.body,
+                            source,
+                        })
+                    };
+                    out.state.clear_undoer();
+                    if separate {
+                        self.body.boundary();
+                    }
+                    if out.response.changed() {
+                        self.touch();
+                    }
+                    if out.response.lost_focus() {
+                        self.composing = false;
+                    }
+                    if let Some(range) = out.cursor_range {
+                        let i = range.primary.index.0;
+                        let j = range.secondary.index.0;
+                        let moved = i != self.view.cursor;
+                        self.view.cursor = i;
+                        self.selection = i.min(j)..i.max(j);
+                        if moved && modes.focus {
+                            ui.ctx().request_repaint();
+                        }
+                        if (modes.typewriter && (moved || out.response.changed()))
+                            || (selecting && !self.selection.is_empty())
+                        {
+                            let mut rect = out
+                                .galley
+                                .pos_from_cursor(range.primary)
+                                .translate(out.galley_pos.to_vec2());
+                            rect = rect.translate(egui::vec2(0., height * (0.5 - self.center)));
+                            ui.scroll_to_rect(rect, Some(egui::Align::Center));
+                        }
+                    }
+                    if modes.typewriter {
+                        ui.add_space(height * (1. - self.center));
+                    } else {
+                        ui.add_space(64.);
+                    }
+                });
+            });
+        });
+        self.view.scroll = output.state.offset.y;
+    }
+}

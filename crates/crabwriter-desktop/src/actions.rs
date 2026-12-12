@@ -1,0 +1,302 @@
+use super::*;
+use egui::{Key, Modifiers};
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Action {
+    New,
+    Open,
+    Save,
+    Copy,
+    Undo,
+    Redo,
+    Find,
+    Replace,
+    Bold,
+    Italic,
+    Library,
+    Focus,
+    Typewriter,
+    Minimal,
+    Goal,
+    Palette,
+    Full,
+    Night,
+    Read,
+    Draft,
+    Styled,
+    Review,
+    Progress,
+    Books,
+    Settings,
+    Versions,
+    Export,
+    Menu,
+}
+use Action::*;
+pub(super) const COMMANDS: &[(Action, &str, &str)] = &[
+    (New, "Nuevo documento", "N"),
+    (Open, "Abrir archivo…", "O"),
+    (Save, "Guardar", "S"),
+    (Copy, "Guardar como…", "+S"),
+    (Library, "Biblioteca", "+L"),
+    (Books, "Manuscritos", "+B"),
+    (Export, "Exportar…", "+E"),
+    (Find, "Buscar", "F"),
+    (Replace, "Reemplazar", "H"),
+    (Undo, "Deshacer", "Z"),
+    (Redo, "Rehacer", "Y"),
+    (Bold, "Negrita", "B"),
+    (Italic, "Cursiva", "I"),
+    (Styled, "Estilo Markdown", "+D"),
+    (Minimal, "Minimalista", "+M"),
+    (Focus, "Concentración", "+F"),
+    (Typewriter, "Máquina de escribir", "+T"),
+    (Read, "Lectura", "+R"),
+    (Draft, "Borrador", "+A"),
+    (Night, "Tema oscuro", "+N"),
+    (Full, "Pantalla completa", "F11"),
+    (Goal, "Compromiso", "+Enter"),
+    (Progress, "Progreso e hitos", "+G"),
+    (Review, "Análisis del texto", "+I"),
+    (Versions, "Revisiones", "+V"),
+    (Palette, "Paleta de comandos", "+P"),
+    (Settings, "Preferencias", ","),
+];
+impl Writer {
+    pub(super) fn key(&self, a: Action) -> String {
+        self.view
+            .keys
+            .get(&format!("{a:?}"))
+            .cloned()
+            .unwrap_or_else(|| {
+                COMMANDS
+                    .iter()
+                    .find(|c| c.0 == a)
+                    .map_or("", |c| c.2)
+                    .to_owned()
+            })
+    }
+    pub(super) fn shortcut_label(&self, a: Action) -> String {
+        let k = self.key(a);
+        if k == "F11" {
+            return k;
+        }
+        format!(
+            "{}+{}{}",
+            if cfg!(target_os = "macos") {
+                "⌘"
+            } else {
+                "Ctrl"
+            },
+            if k.starts_with('+') { "Shift+" } else { "" },
+            k.trim_start_matches('+')
+        )
+    }
+    pub(super) fn shortcuts(&mut self, ctx: &Context) {
+        if ctx.input(|i| i.key_pressed(Key::Escape)) {
+            if self.session.running() {
+                self.stop(ctx, crabwriter_core::Event::Exit);
+            } else if self.sheet != Sheet::None {
+                self.dismiss();
+            } else {
+                self.modes = Modes {
+                    styled: self.modes.styled,
+                    ..Default::default()
+                };
+                ctx.send_viewport_cmd(ViewportCommand::Fullscreen(false));
+            }
+            return;
+        }
+        if self.session.running() {
+            if ctx.input(|i| i.key_pressed(Key::F12)) {
+                self.stop(ctx, crabwriter_core::Event::Emergency);
+                return;
+            }
+            if !self.goal.allow_paste {
+                ctx.input_mut(|i| i.events.retain(|ev| !matches!(ev, egui::Event::Paste(_))));
+            }
+        }
+        if self.loading || self.closing || self.next.is_some() {
+            return;
+        }
+        if let Some(a) = self.fields.capture {
+            if let Some(k) = ctx.input(|i| {
+                i.events.iter().find_map(|e| match e {
+                    egui::Event::Key {
+                        key,
+                        pressed: true,
+                        modifiers,
+                        ..
+                    } if modifiers.command
+                        && !modifiers.alt
+                        && (key.name().len() == 1 || *key == Key::Enter) =>
+                    {
+                        Some(format!(
+                            "{}{}",
+                            if modifiers.shift { "+" } else { "" },
+                            key.name()
+                        ))
+                    }
+                    _ => None,
+                })
+            }) {
+                if ["X", "C", "V", "A", "+Z"].contains(&k.as_str())
+                    || COMMANDS
+                        .iter()
+                        .any(|(b, _, _)| a != *b && self.key(*b) == k)
+                {
+                    self.error = "El atajo está reservado o en uso".into();
+                } else {
+                    self.view.keys.insert(format!("{a:?}"), k);
+                }
+                self.fields.capture = None;
+            }
+            return;
+        }
+        let title = ctx.memory(|m| m.has_focus(egui::Id::new(("title", self.generation))));
+        if !ctx.input(|i| {
+            i.events
+                .iter()
+                .any(|e| matches!(e, egui::Event::Key { pressed: true, .. }))
+        }) {
+            return;
+        }
+        for &(a, _, _) in COMMANDS {
+            if self.session.running() && !matches!(a, Undo | Redo | Bold | Italic | Save) {
+                continue;
+            }
+            if (title || self.sheet != Sheet::None) && matches!(a, Undo | Redo | Bold | Italic) {
+                continue;
+            }
+            let key = self.key(a);
+            let Some(k) = Key::from_name(key.trim_start_matches('+')) else {
+                continue;
+            };
+            let mods = if key == "F11" {
+                Modifiers::NONE
+            } else if key.starts_with('+') {
+                Modifiers::COMMAND | Modifiers::SHIFT
+            } else {
+                Modifiers::COMMAND
+            };
+            if ctx.input_mut(|i| {
+                i.modifiers.shift == mods.shift && !i.modifiers.alt && i.consume_key(mods, k)
+            }) {
+                self.action(ctx, a);
+                break;
+            }
+        }
+        if !title
+            && self.sheet == Sheet::None
+            && ctx.input_mut(|i| i.consume_key(Modifiers::COMMAND | Modifiers::SHIFT, Key::Z))
+        {
+            self.action(ctx, Redo);
+        }
+    }
+    pub(super) fn dismiss(&mut self) {
+        if self.session.phase() == Phase::Configuring
+            || self.session.phase() == Phase::ExitConfirmation
+        {
+            self.session.apply(crabwriter_core::Event::Cancel);
+        }
+        self.fields.capture = None;
+        self.sheet = Sheet::None;
+        if self.entry.is_some() {
+            self.select = true;
+        }
+    }
+    pub(super) fn action(&mut self, ctx: &Context, a: Action) {
+        if self.session.running() && !matches!(a, Undo | Redo | Bold | Italic | Save) {
+            return;
+        }
+        if self.sheet == Sheet::Goal {
+            self.session.apply(crabwriter_core::Event::Cancel);
+        }
+        self.sheet = Sheet::None;
+        self.fields.filter.clear();
+        self.ask_focus = true;
+        match a {
+            New => self.navigate(Task::New),
+            Open => self.navigate(Task::Open(None)),
+            Save | Copy if self.entry.is_some() && !self.saving && !self.composing => {
+                let snap = self.snapshot();
+                self.send(if a == Copy {
+                    Task::SaveAs(snap)
+                } else {
+                    Task::Save(snap)
+                });
+            }
+            Undo | Redo if !self.modes.read => {
+                if let Some(i) = self.body.history(a == Redo) {
+                    self.set_selection(i..i);
+                    self.touch();
+                }
+            }
+            Bold | Italic if !self.modes.read && !self.modes.draft => {
+                let marker = if a == Bold { "**" } else { "*" };
+                let start = self.selection.start + marker.len();
+                let end = self.selection.end + marker.len();
+                self.body.boundary();
+                self.body.replace(
+                    self.selection.end..self.selection.end,
+                    marker,
+                    Origin::Existing,
+                );
+                self.body.replace(
+                    self.selection.start..self.selection.start,
+                    marker,
+                    Origin::Existing,
+                );
+                self.body.boundary();
+                self.touch();
+                self.set_selection(start..end);
+            }
+            Find | Replace => {
+                self.sheet = Sheet::Search;
+                if !self.selection.is_empty() {
+                    self.fields.query = self.selected().into();
+                }
+            }
+            Menu => self.sheet = Sheet::Menu,
+            Palette => self.sheet = Sheet::Palette,
+            Settings => self.sheet = Sheet::Settings,
+            Library | Progress | Books => {
+                self.sheet = match a {
+                    Library => Sheet::Library,
+                    Books => Sheet::Books,
+                    _ => Sheet::Progress,
+                };
+                self.send(Task::List);
+            }
+            Versions => {
+                self.sheet = Sheet::Versions;
+                self.send(Task::Backups);
+            }
+            Review => {
+                self.sheet = Sheet::Review;
+                self.send(Task::Inspect(self.body.text().into()));
+            }
+            Export => self.sheet = Sheet::Export,
+            Goal if self.entry.is_some() => {
+                if self.session.apply(crabwriter_core::Event::Configure) {
+                    self.sheet = Sheet::Goal;
+                }
+            }
+            Full => {
+                self.modes.full = !self.modes.full;
+                ctx.send_viewport_cmd(ViewportCommand::Fullscreen(self.modes.full));
+            }
+            Focus => self.modes.focus = !self.modes.focus,
+            Typewriter => self.modes.typewriter = !self.modes.typewriter,
+            Minimal => self.modes.minimal = !self.modes.minimal,
+            Night => self.view.dark = !self.view.dark,
+            Read => self.modes.read = !self.modes.read,
+            Draft => self.modes.draft = !self.modes.draft,
+            Styled => self.modes.styled = !self.modes.styled,
+            _ => (),
+        }
+        if self.sheet == Sheet::None && self.entry.is_some() {
+            self.select = true;
+        }
+        ctx.request_repaint();
+    }
+}

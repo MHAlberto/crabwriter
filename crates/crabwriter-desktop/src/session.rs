@@ -1,0 +1,83 @@
+use super::*;
+use crabwriter_core::{Event, Level, Outcome};
+impl Writer {
+    pub(super) fn reset_clock(&mut self) {
+        self.started = Instant::now();
+        self.active = Duration::ZERO;
+        self.last_edit = None;
+    }
+    pub(super) fn finish_record(&mut self, result: Option<Outcome>) {
+        if self.last_edit.is_none() && result.is_none() {
+            return;
+        }
+        let count = self.body.counts();
+        self.send(Task::Activity(Record {
+            id: Id::fresh(),
+            document: self.stamp().document,
+            date: chrono::Local::now().date_naive(),
+            seconds: self.started.elapsed().as_secs(),
+            active_seconds: self.active.as_secs(),
+            retained: count.retained,
+            written: count.written,
+            pasted: count.pasted,
+            recovered: count.recovered,
+            commitment: result.map(|o| (self.goal, o)),
+        }));
+        self.reset_clock();
+        self.body.reset_session();
+    }
+    pub(super) fn begin(&mut self, ctx: &Context) {
+        if !self.session.apply(Event::Start(self.goal)) {
+            return;
+        }
+        self.finish_record(None);
+        self.reset_clock();
+        self.body.reset_session();
+        self.previous = self.modes;
+        self.modes.full = true;
+        self.modes.minimal = true;
+        self.modes.focus = true;
+        self.modes.read = false;
+        ctx.send_viewport_cmd(ViewportCommand::Fullscreen(true));
+        if self.goal.level != Level::Soft && cfg!(target_os = "windows") {
+            ctx.send_viewport_cmd(ViewportCommand::WindowLevel(egui::WindowLevel::AlwaysOnTop));
+        }
+        self.sheet = Sheet::None;
+        self.select = true;
+        self.session.apply(Event::Ready);
+        ctx.request_repaint();
+    }
+    pub(super) fn stop(&mut self, ctx: &Context, event: Event) {
+        self.session.apply(event);
+        if self.session.phase() == Phase::ExitConfirmation {
+            self.sheet = Sheet::Exit;
+        }
+        if let Phase::Terminal(outcome) = self.session.phase() {
+            self.session.apply(Event::Restore);
+            self.modes = self.previous;
+            self.sheet = Sheet::None;
+            ctx.send_viewport_cmd(ViewportCommand::WindowLevel(egui::WindowLevel::Normal));
+            ctx.send_viewport_cmd(ViewportCommand::Fullscreen(self.modes.full));
+            let written = self.body.counts().retained;
+            self.notice = match outcome {
+                Outcome::Completed => format!("Compromiso cumplido. {written} palabras escritas."),
+                Outcome::TimedOut => "Se alcanzó el límite de tiempo".into(),
+                _ => "Sesión finalizada".into(),
+            };
+            self.finish_record(Some(outcome));
+            self.session.apply(Event::Restored);
+            ctx.request_repaint();
+        }
+    }
+    pub(super) fn tick(&mut self, ctx: &Context) {
+        if self.session.running() {
+            let event = if !ctx.input(|i| i.focused) {
+                Event::Interrupt
+            } else {
+                Event::Progress(self.started.elapsed(), self.body.counts().retained)
+            };
+            self.stop(ctx, event);
+            ctx.request_repaint_after(Duration::from_millis(500));
+        }
+    }
+}
