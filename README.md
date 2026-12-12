@@ -32,6 +32,6 @@ Markdown conserva las marcas. TXT, EPUB y DOCX tienen una presentación básica 
 
 ## Estado de la entrega
 
-[Comparación visual con Poe](docs/POE_WRITER.md) · [Validación](docs/VALIDATION.md) · [Arquitectura](docs/ARCHITECTURE.md) · [Plan y límites](docs/ROADMAP.md) · [Desarrollo](CONTRIBUTING.md) · [Privacidad](docs/PRIVACY.md)
+[Análisis de la cabecera](docs/CABECERA.md) · [Comparación visual con Poe](docs/POE_WRITER.md) · [Validación](docs/VALIDATION.md) · [Arquitectura](docs/ARCHITECTURE.md) · [Plan y límites](docs/ROADMAP.md) · [Desarrollo](CONTRIBUTING.md) · [Privacidad](docs/PRIVACY.md)
 
 Esta versión preliminar carece de firma de distribución y notarización. Conserva copias independientes de manuscritos importantes. Las fuentes incluidas se distribuyen con sus licencias OFL. La licencia de distribución del código propio queda a decisión del titular.

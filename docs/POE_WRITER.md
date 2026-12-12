@@ -1,6 +1,6 @@
 # De Poe Writer a CrabWriter
 
-**12 de diciembre de 2026** · [Roadmap de mejoras](ROADMAP.md) · [Resultados de las pruebas](VALIDATION.md)
+**12 de diciembre de 2026** · [Cabecera y ventana](CABECERA.md) · [Ruta de mejoras](ROADMAP.md) · [Resultados de las pruebas](VALIDATION.md)
 
 Se examinaron ocho vídeos de la [página oficial de Poe](https://www.getpoe.com/#features). Poe Writer no estaba instalado en el equipo. Los quince fotogramas son referencias de esas demostraciones. Trece muestran la interfaz y dos son escenas promocionales. El tiempo de cada enlace permite localizar la toma en su fuente. Las capturas de CrabWriter proceden del recorrido visual nativo en Windows con un perfil temporal.
 
@@ -14,7 +14,7 @@ La hoja conserva Lora y los grises de CrabWriter. El título y el recuento compa
 | --- | --- | --- |
 | [Editor oscuro · 0.5 s](https://www.getpoe.com/images/mp4/poe-themes.mp4#t=0.5) | [Ver captura](screenshots/oscuro.png) | Tema nocturno de tinta clara con la misma columna. |
 | [Editor claro · 2.5 s](https://www.getpoe.com/images/mp4/poe-themes.mp4#t=2.5) | [Ver captura](screenshots/claro.png) | Título editable, contador y estado de guardado en el encabezado. |
-| [Barra fija · 3.6 s](https://www.getpoe.com/images/mp4/poe-toolbar.mp4#t=3.6) | [Ver captura](screenshots/barra-fija.png) | La flecha o Ctrl+Shift+K alternan la posición de las herramientas. |
+| [Barra fija · 3.6 s](https://www.getpoe.com/images/mp4/poe-toolbar.mp4#t=3.6) | [Ver captura](screenshots/barra-fija.png) | Aa o Ctrl+Shift+K alternan la posición de las herramientas. |
 | [Selección · 11 s](https://www.getpoe.com/images/mp4/poe-toolbar.mp4#t=11) | [Ver captura](screenshots/seleccion.png) | Barra de contraste invertido con los mismos comandos y atajos. |
 | [Ajustes y foco · 4.8 s](https://www.getpoe.com/images/mp4/poe-focus-mode-crop.mp4#t=4.8) | [Ver captura](screenshots/apariencia.png) | Apariencia reúne tipografía, ancho, interlineado y atenuación. |
 | [Concentración · 19.1 s](https://www.getpoe.com/images/mp4/poe-focus-mode-crop.mp4#t=19.1) | [Ver captura](screenshots/foco.png) | El párrafo activo destaca. En la captura se combinan foco, minimalismo y centrado. |

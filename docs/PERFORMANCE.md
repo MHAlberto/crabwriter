@@ -6,11 +6,11 @@ El ejemplo genera párrafos de cinco palabras. Hace 101 repeticiones de cada ope
 
 | Palabras | Inserción | Selección | Negrita |
 | ---: | ---: | ---: | ---: |
-| 1 000 | 0.0036 / 0.0038 | 0.0031 / 0.0031 | 0.0073 / 0.0078 |
-| 10 000 | 0.0329 / 0.0411 | 0.0310 / 0.0385 | 0.0646 / 0.0678 |
-| 100 000 | 0.3327 / 0.4645 | 0.3045 / 0.3800 | 0.6554 / 0.8639 |
-| 1 000 000 | 4.2462 / 5.3134 | 3.1677 / 3.6903 | 7.2571 / 8.6162 |
+| 1 000 | 0.0041 / 0.0045 | 0.0031 / 0.0040 | 0.0102 / 0.0309 |
+| 10 000 | 0.0337 / 0.0387 | 0.0306 / 0.0322 | 0.0668 / 0.0860 |
+| 100 000 | 0.3292 / 0.4507 | 0.3054 / 0.3853 | 0.6565 / 0.8615 |
+| 1 000 000 | 3.8054 / 4.4820 | 3.0463 / 3.7856 | 7.3352 / 8.5855 |
 
-El percentil 95 de negrita sube de 0.0678 a 0.8639 ms al multiplicar por diez la extensión de 10 000 palabras. Así se puede aislar el coste del búfer respecto del dibujo. La prueba sólo cubre el motor. Quedan por medir la latencia desde la pulsación hasta la pantalla, memoria, CPU en reposo y desplazamiento.
+El percentil 95 de negrita sube de 0.0860 a 0.8615 ms al multiplicar por diez la extensión de 10 000 palabras. Así se puede aislar el coste del búfer respecto del dibujo. La prueba sólo cubre el motor. Quedan por medir la latencia desde la pulsación hasta la pantalla, memoria, CPU en reposo y desplazamiento.
 
-Un String contiguo desplaza la cola al insertar. Se mantiene una marca por byte. La búsqueda y disposición visual pueden recorrer el documento entero. TextEdit 0.36.2 toma copias para el historial interno aun cuando el adaptador limpia la historia del cuerpo. La optimización prioritaria es virtualizar por bloques sin romper navegación, marcas ni composición IME. Medir por separado la generación de instantáneas para guardado, la cola y el recorrido gráfico.
+Un String contiguo desplaza la cola al insertar. Se mantiene una marca por byte. El recuento vuelve a segmentar las líneas afectadas. Con texto muy largo sin saltos de línea ese coste puede superar el de esta muestra. La búsqueda y disposición visual pueden recorrer el documento entero. TextEdit 0.36.2 toma copias para el historial interno aun cuando el adaptador limpia la historia del cuerpo. La optimización prioritaria es virtualizar por bloques sin romper navegación, marcas ni composición IME. Medir por separado la generación de instantáneas para guardado, la cola y el recorrido gráfico.

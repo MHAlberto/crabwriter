@@ -1,9 +1,11 @@
 # Modos de escritura
 
-Minimalista oculta la cabecera y el contador. Los avisos de pérdida de datos tienen prioridad. Concentración usa el párrafo, la oración delimitada por puntuación sencilla o una fila calculada sobre la composición del cuerpo. Las filas estilizadas pueden variar. Máquina de escribir centra el cursor mientras cambia la posición y deja margen para desplazarlo. Apariencia permite graduar el foco y la altura.
+Minimalista oculta la cabecera y el contador. Los avisos de pérdida de datos tienen prioridad. Concentración usa el párrafo, la oración delimitada por puntuación sencilla o una fila calculada sobre la composición del cuerpo. Las filas estilizadas pueden variar. Máquina de escribir centra el cursor mientras cambia la posición y deja margen para desplazarlo. Apariencia permite graduar el foco y la altura. También permite ocultar la cabecera en concentración y mostrarla con Tab o al acercar el puntero al borde superior.
 
 Los modos de lectura, borrador, apariencia, pantalla completa y sesión tienen controles independientes. Lectura impide editar la página. Borrador apaga la presentación de marcas y oculta la revisión por lista. No existe aún una restricción de escritura hacia adelante. Los atajos usan Ctrl o Command más tecla, con Shift opcional. Hay combinaciones reservadas y la reasignación no abarca todas las distribuciones de teclado.
 
-La barra de formato aparece en una selección del cuerpo y se puede fijar desde la flecha de la cabecera. Se oculta en lectura, borrador, minimalista y durante los compromisos. Ctrl+Shift+D cambia la presentación de las marcas sin convertir el documento.
+La barra de formato aparece en una selección del cuerpo y se puede fijar desde Aa en la cabecera. Se oculta en lectura, borrador, minimalista y durante los compromisos. Ctrl+Shift+D cambia la presentación de las marcas sin convertir el documento.
 
 El contador abre el calendario mensual. Las flechas cambian de mes y Hoy regresa a la fecha local. Pulsar un día filtra la lista de hasta 20 sesiones. Los totales superiores siguen mostrando el periodo actual. La pantalla de progreso registra el tramo de actividad abierto antes de consultar el historial. Los hitos de palabras, días y compromisos se reconstruyen desde sesiones únicas. El mejor registro histórico se mantiene aunque termine la racha actual. Los hitos literarios aún requieren eventos de finalización persistentes.
+
+El calendario ofrece filtros del documento y del proyecto abierto según las entradas del catálogo. La vista Todo permite configurar metas diaria y semanal. Cero desactiva cada meta. El recuento por proyecto del calendario depende de las sesiones registradas. La extensión en Proyectos se calcula sobre los capítulos presentes en disco y el cuerpo abierto.
