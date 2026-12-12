@@ -124,9 +124,11 @@ impl Buffer {
         self.group = false;
     }
     fn local(&self, r: Range<usize>) -> (usize, usize) {
-        let start = self.text[..r.start].rfind(char::is_whitespace).unwrap_or(0);
+        // Unicode puede unir varios espacios con una marca alfabética. Cortar
+        // ahí cambiaría el origen de esa palabra. LF sí delimita el contexto.
+        let start = self.text[..r.start].rfind('\n').map_or(0, |i| i + 1);
         let end = self.text[r.end..]
-            .find(char::is_whitespace)
+            .find('\n')
             .map_or(self.text.len(), |i| r.end + i);
         let mut total = 0;
         let mut retained = 0;
@@ -250,17 +252,44 @@ mod tests {
         b.history(true);
         assert_eq!(b.counts().retained, 0);
     }
+    #[test]
+    fn combining_mark_after_mixed_origin_spaces() {
+        let mut b = Buffer::new(" ".into());
+        b.replace(1..1, " \u{5bf}", Origin::Typed);
+        b.boundary();
+        b.replace(2..3, "", Origin::Typed);
+        assert_eq!(b.counts().total, 0);
+        assert_eq!(b.counts().retained, 0);
+        b.history(false);
+        assert_eq!(b.counts().total, words(b.text()));
+        b.history(true);
+        assert_eq!(b.counts().retained, 0);
+    }
+    fn check_counts(b: &Buffer) -> Result<(), TestCaseError> {
+        let typed = b
+            .text()
+            .unicode_word_indices()
+            .filter(|(i, w)| {
+                b.marks[*i..*i + w.len()]
+                    .iter()
+                    .all(|m| *m == Origin::Typed)
+            })
+            .count();
+        prop_assert_eq!(b.counts().total, words(b.text()));
+        prop_assert_eq!(b.counts().retained, typed);
+        Ok(())
+    }
     proptest! {
         #[test]fn reversibility(ops in prop::collection::vec((0usize..50,0usize..6,"[a-záé ñ\\n\\p{M}]{0,6}"),1..60)){
             let mut b=Buffer::new("¿Quién? ".into());let initial=b.text().to_string();
             for (at,n,s) in ops {
                 b.boundary();let i=at%(1+b.text().chars().count());
                 b.replace(i..i+n,&s,Origin::Typed);
-                prop_assert_eq!(b.counts().total,words(b.text()));
+                check_counts(&b)?;
             }
             let last=b.text().to_string();
-            while b.history(false).is_some(){} prop_assert_eq!(b.text(),initial);
-            while b.history(true).is_some(){} prop_assert_eq!(b.text(),last);
+            while b.history(false).is_some(){ check_counts(&b)?; } prop_assert_eq!(b.text(),initial);
+            while b.history(true).is_some(){ check_counts(&b)?; } prop_assert_eq!(b.text(),last);
         }
     }
 }
