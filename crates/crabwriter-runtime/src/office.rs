@@ -38,7 +38,7 @@ pub(super) fn archive(docs: &[Document], path: &Path, epub: bool) -> io::Result<
         let title = docs
             .first()
             .map(|d| xml(&d.title))
-            .filter(|t| !t.is_empty())
+            .filter(|t| !t.trim().is_empty())
             .unwrap_or_else(|| "Sin título".into());
         let date = jiff::Timestamp::now()
             .strftime("%Y-%m-%dT%H:%M:%SZ")
@@ -52,17 +52,24 @@ pub(super) fn archive(docs: &[Document], path: &Path, epub: bool) -> io::Result<
         let mut body = format!(
             r#"<html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops" xml:lang="es-MX"><head><title>{title}</title></head><body><nav epub:type="toc"><h1>Contenido</h1><ol>"#
         );
-        for (i, d) in docs.iter().enumerate() {
-            let name = if d.title.is_empty() {
-                format!("Capítulo {}", i + 1)
-            } else {
-                xml(&d.title)
-            };
+        let headings: Vec<_> = docs
+            .iter()
+            .enumerate()
+            .map(|(i, d)| {
+                let title = xml(&d.title);
+                if title.trim().is_empty() {
+                    format!("Capítulo {}", i + 1)
+                } else {
+                    title
+                }
+            })
+            .collect();
+        for (i, name) in headings.iter().enumerate() {
             body.push_str(&format!(r##"<li><a href="#c{i}">{name}</a></li>"##));
         }
         body.push_str("</ol></nav>");
         for (i, d) in docs.iter().enumerate() {
-            body.push_str(&format!("<section id=\"c{i}\"><h1>{}</h1>", xml(&d.title)));
+            body.push_str(&format!("<section id=\"c{i}\"><h1>{}</h1>", headings[i]));
             for line in d.body.lines() {
                 body.push_str(&format!("<p>{}</p>", xml(line)));
             }
@@ -107,6 +114,23 @@ pub(super) fn archive(docs: &[Document], path: &Path, epub: bool) -> io::Result<
 mod tests {
     use super::*;
     use std::io::Read;
+    #[test]
+    fn epub_uses_one_nonempty_heading_per_untitled_chapter() -> io::Result<()> {
+        let dir = tempfile::tempdir()?;
+        let p = dir.path().join("libro.epub");
+        let mut second = Document::parse("Otro texto");
+        second.title = "  \u{1} ".into();
+        archive(&[Document::parse("Párrafo"), second], &p, true)?;
+        let mut zip = zip::ZipArchive::new(std::fs::File::open(&p)?)?;
+        let mut body = String::new();
+        zip.by_name("book.xhtml")?.read_to_string(&mut body)?;
+        for n in [1, 2] {
+            assert!(body.contains(&format!(">Capítulo {n}</a>")));
+            assert!(body.contains(&format!("<h1>Capítulo {n}</h1>")));
+        }
+        Ok(())
+    }
+
     #[test]
     fn open_archives() -> io::Result<()> {
         let dir = tempfile::tempdir()?;
