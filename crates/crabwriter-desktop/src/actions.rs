@@ -260,6 +260,9 @@ impl Writer {
             Palette => self.sheet = Sheet::Palette,
             Settings => self.sheet = Sheet::Settings,
             Library | Progress | Books => {
+                if a == Progress {
+                    self.finish_record(None);
+                }
                 self.sheet = match a {
                     Library => Sheet::Library,
                     Books => Sheet::Books,
@@ -273,6 +276,8 @@ impl Writer {
             }
             Review => {
                 self.sheet = Sheet::Review;
+                self.fields.word = self.selected().chars().take(80).collect();
+                self.send(Task::List);
                 self.send(Task::Inspect(self.body.text().into()));
             }
             Export => self.sheet = Sheet::Export,

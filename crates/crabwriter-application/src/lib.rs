@@ -11,6 +11,10 @@ pub struct View {
     pub dark: bool,
     pub keys: std::collections::BTreeMap<String, String>,
     pub idle: u32,
+    pub font: usize,
+    pub focus_kind: u8,
+    pub dim: u8,
+    pub center: f32,
 }
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct Entry {
@@ -26,8 +30,10 @@ pub struct Entry {
 #[derive(Debug, Default, Clone, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Catalog {
+    pub vocabulary: std::collections::BTreeMap<String, Meaning>,
     pub entries: Vec<Entry>,
     pub books: Vec<PathBuf>,
+    pub book_titles: std::collections::BTreeMap<PathBuf, String>,
 }
 impl Catalog {
     pub fn remember(&mut self, entry: Entry) {
@@ -35,6 +41,11 @@ impl Catalog {
             .retain(|e| e.path != entry.path && e.id != entry.id);
         self.entries.insert(0, entry);
     }
+}
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+pub struct Meaning {
+    pub definition: String,
+    pub example: String,
 }
 #[derive(Clone, Debug)]
 pub struct Page {
@@ -53,6 +64,9 @@ pub enum Format {
     Markdown,
     Text,
     Typst,
+    Pdf,
+    Docx,
+    Epub,
 }
 #[derive(Debug)]
 pub enum Task {
@@ -74,6 +88,8 @@ pub enum Task {
     Export(Format, Document),
     ExportBook(Format, Vec<Id>),
     Inspect(String),
+    Learn(String, Meaning),
+    WordList,
     Backups,
     Restore(PathBuf),
 }
@@ -98,6 +114,9 @@ pub struct Analysis {
     pub sentences: usize,
     pub paragraphs: usize,
     pub top: Vec<(String, usize)>,
+    pub unknown: Vec<(String, Vec<String>)>,
+    pub personal: Vec<(String, usize)>,
+    pub loaded: bool,
 }
 #[derive(Debug)]
 pub struct Request {

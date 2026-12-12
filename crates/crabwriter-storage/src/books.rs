@@ -25,6 +25,7 @@ impl Store {
         create_file(&path, &source)?;
         let mut c = self.catalog.clone();
         c.books.push(path.clone());
+        c.book_titles.insert(path.clone(), b.title.clone());
         self.commit_catalog(c)?;
         self.book = Some((path, b.clone(), hash(&source)));
         Ok(b)

@@ -1,3 +1,5 @@
+pub mod stats;
+
 use chrono::NaiveDate;
 use serde::{Deserialize, Serialize};
 use std::time::Duration;

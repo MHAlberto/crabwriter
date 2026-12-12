@@ -122,3 +122,26 @@ fn commitment_in_simulated_viewport() -> Result<(), Box<dyn std::error::Error>> 
     );
     Ok(())
 }
+#[test]
+fn close_saves_latest_edit_and_reopens_profile() -> Result<(), Box<dyn std::error::Error>> {
+    let dir = tempfile::tempdir()?;
+    let ctx = Context::default();
+    let mut app = Writer::new(&ctx, Some(dir.path().into()))?;
+    wait(&mut app, &ctx);
+    draw(&mut app, &ctx, vec![Event::Text("una".into())]);
+    app.action(&ctx, Action::Save);
+    draw(&mut app, &ctx, vec![Event::Text(" más".into())]);
+    app.view.dark = true;
+    app.closing = true;
+    wait(&mut app, &ctx);
+    assert!(app.allow_close);
+    assert!(!app.dirty.pending());
+    drop(app);
+    std::thread::sleep(Duration::from_millis(100));
+    let ctx = Context::default();
+    let mut app = Writer::new(&ctx, Some(dir.path().into()))?;
+    wait(&mut app, &ctx);
+    assert_eq!(app.body.text(), "una más");
+    assert!(app.view.dark);
+    Ok(())
+}

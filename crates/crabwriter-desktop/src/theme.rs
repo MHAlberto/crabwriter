@@ -1,4 +1,11 @@
 use eframe::egui::*;
+pub const FAMILIES: [&str; 4] = ["Lora", "Literata", "EB Garamond", "IBM Plex Mono"];
+pub fn face(f: usize, size: f32) -> FontId {
+    FontId::new(
+        size,
+        FontFamily::Name(FAMILIES.get(f).copied().unwrap_or("Lora").into()),
+    )
+}
 pub fn fonts(ctx: &Context) {
     let mut defs = FontDefinitions::default();
     defs.font_data.insert(
@@ -8,6 +15,26 @@ pub fn fonts(ctx: &Context) {
     let mut list = defs.families[&FontFamily::Proportional].clone();
     list.insert(0, "Lora".into());
     defs.families.insert(FontFamily::Name("Lora".into()), list);
+    for (name, bytes) in [
+        (
+            "Literata",
+            include_bytes!("../../../assets/fonts/literata.ttf").as_slice(),
+        ),
+        (
+            "EB Garamond",
+            include_bytes!("../../../assets/fonts/ebgaramond.ttf").as_slice(),
+        ),
+        (
+            "IBM Plex Mono",
+            include_bytes!("../../../assets/fonts/ibmplexmono.ttf").as_slice(),
+        ),
+    ] {
+        defs.font_data
+            .insert(name.into(), FontData::from_static(bytes).into());
+        let mut list = defs.families[&FontFamily::Proportional].clone();
+        list.insert(0, name.into());
+        defs.families.insert(FontFamily::Name(name.into()), list);
+    }
     ctx.set_fonts(defs);
 }
 pub fn serif(size: f32) -> FontId {

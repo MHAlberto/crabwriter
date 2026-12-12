@@ -1,4 +1,6 @@
+mod office;
 mod output;
+mod pdf;
 use crabwriter_application::{Format, Problem, Reply, Request, Task, Update};
 use crabwriter_storage::{Store, create_file};
 use std::{
@@ -58,6 +60,9 @@ fn destination(format: Format) -> Option<PathBuf> {
         Format::Markdown => "md",
         Format::Text => "txt",
         Format::Typst => "typ",
+        Format::Pdf => "pdf",
+        Format::Epub => "epub",
+        Format::Docx => "docx",
     };
     rfd::FileDialog::new()
         .set_title("Crear un archivo nuevo")
@@ -113,10 +118,35 @@ fn execute(store: &mut Store, t: Task) -> Result<Update, Problem> {
                 Task::ExportBook(_, ids) => store.compile(&ids)?,
                 _ => unreachable!(),
             };
-            create_file(&p, &output::render(&docs, fmt))?;
+            match fmt {
+                Format::Pdf => pdf::compile(&output::render(&docs, fmt), &p)
+                    .map_err(|e| Problem::Failure(e.to_string()))?,
+                Format::Docx | Format::Epub => office::archive(&docs, &p, fmt == Format::Epub)
+                    .map_err(|e| Problem::Failure(e.to_string()))?,
+                _ => create_file(&p, &output::render(&docs, fmt))?,
+            }
             Update::Exported(p)
         }
-        Task::Inspect(text) => Update::Analysis(output::analyze(&text)),
+        Task::Inspect(text) => Update::Analysis(crabwriter_language::analyze(
+            &text,
+            store.catalog(),
+            &store.lexicon()?,
+        )),
+        Task::Learn(term, meaning) => {
+            store.learn(term, meaning)?;
+            let (c, r) = store.list()?;
+            Update::Library(c, r)
+        }
+        Task::WordList => {
+            let Some(p) = rfd::FileDialog::new()
+                .add_filter("Una palabra por línea", &["txt"])
+                .pick_file()
+            else {
+                return Ok(Update::Cancelled);
+            };
+            store.import_lexicon(&p)?;
+            Update::Done
+        }
         Task::Backups => Update::Versions(store.versions()?),
         Task::Restore(path) => Update::Revision(store.revision(&path)?),
     })

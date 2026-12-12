@@ -108,7 +108,7 @@ impl Writer {
         }
         let output = scroll.show(ui, |ui| {
             ui.add_space(if self.modes.typewriter {
-                (height * self.center - 82.).max(12.)
+                (height * self.view.center - 82.).max(12.)
             } else {
                 (height * 0.105).clamp(30., 104.)
             });
@@ -124,8 +124,11 @@ impl Writer {
                         .id(title_id)
                         .interactive(!self.modes.read)
                         .frame(egui::Frame::NONE)
-                        .hint_text(egui::RichText::new("Sin título").font(theme::serif(36.)))
-                        .font(theme::serif(36.))
+                        .hint_text(
+                            egui::RichText::new("Sin título")
+                                .font(theme::face(self.view.font, 36.)),
+                        )
+                        .font(theme::face(self.view.font, 36.))
                         .text_color(ink)
                         .desired_width(width)
                         .show(ui);
@@ -192,18 +195,36 @@ impl Writer {
                         let mut job = LayoutJob::default();
                         job.wrap.max_width = max;
                         let text = t.as_str();
-                        let active = if modes.focus {
-                            span(text, cursor, self.focus_kind)
+                        let mut active = if modes.focus {
+                            span(text, cursor, self.view.focus_kind)
                         } else {
                             0..text.len()
                         };
+                        if modes.focus && self.view.focus_kind == 2 {
+                            let mut row_job = LayoutJob::default();
+                            row_job.wrap.max_width = max;
+                            row_job.append(
+                                text,
+                                0.,
+                                TextFormat {
+                                    font_id: theme::face(self.view.font, 20.),
+                                    color: ink,
+                                    line_height: Some(33.),
+                                    ..Default::default()
+                                },
+                            );
+                            let g = ui.fonts_mut(|fonts| fonts.layout_job(row_job));
+                            let c = CCursor::new(cursor);
+                            active = byte(text, g.cursor_begin_of_row(&c).index.0)
+                                ..byte(text, g.cursor_end_of_row(&c).index.0);
+                        }
                         let gray = egui::Color32::from_gray(if dark {
-                            238 - self.dim * 2
+                            238 - self.view.dim * 2
                         } else {
-                            23 + self.dim * 2
+                            23 + self.view.dim * 2
                         });
                         let format = |color| TextFormat {
-                            font_id: theme::serif(20.),
+                            font_id: theme::face(self.view.font, 20.),
                             color,
                             line_height: Some(33.),
                             ..Default::default()
@@ -219,14 +240,18 @@ impl Writer {
                                 let mut f = format(if active.contains(&a) { ink } else { gray });
                                 if modes.styled && !modes.draft {
                                     if line.starts_with('#') {
-                                        f.font_id = theme::serif(26.);
+                                        f.font_id = theme::face(self.view.font, 26.);
                                         f.line_height = Some(42.);
                                     }
                                     if line.starts_with('>') {
                                         f.italics = true;
                                     }
                                 }
-                                job.append(&text[a..b], 0., f);
+                                if modes.styled && !modes.draft {
+                                    inline(&mut job, &text[a..b], f);
+                                } else {
+                                    job.append(&text[a..b], 0., f);
+                                }
                                 a = b;
                             }
                             pos = end;
@@ -241,13 +266,13 @@ impl Writer {
                             .id(body_id)
                             .frame(egui::Frame::NONE)
                             .desired_width(width)
-                            .font(theme::serif(20.))
+                            .font(theme::face(self.view.font, 20.))
                             .text_color(ink)
                             .desired_rows(2)
                             .min_size(egui::vec2(width, (height - 175.).max(80.)))
                             .hint_text(
                                 egui::RichText::new("Empieza a escribir...")
-                                    .font(theme::serif(20.)),
+                                    .font(theme::face(self.view.font, 20.)),
                             )
                             .layouter(&mut layout)
                             .show(ui)
@@ -287,12 +312,13 @@ impl Writer {
                                 .galley
                                 .pos_from_cursor(range.primary)
                                 .translate(out.galley_pos.to_vec2());
-                            rect = rect.translate(egui::vec2(0., height * (0.5 - self.center)));
+                            rect =
+                                rect.translate(egui::vec2(0., height * (0.5 - self.view.center)));
                             ui.scroll_to_rect(rect, Some(egui::Align::Center));
                         }
                     }
                     if modes.typewriter {
-                        ui.add_space(height * (1. - self.center));
+                        ui.add_space(height * (1. - self.view.center));
                     } else {
                         ui.add_space(64.);
                     }
@@ -300,5 +326,38 @@ impl Writer {
             });
         });
         self.view.scroll = output.state.offset.y;
+    }
+}
+
+/// Sólo cambia la presentación. El cursor sigue contando todos los delimitadores.
+fn inline(job: &mut LayoutJob, mut remaining: &str, base: TextFormat) {
+    while let Some(offset) = remaining.find(['*', '`']) {
+        if offset > 0 {
+            job.append(&remaining[..offset], 0., base.clone());
+        }
+        remaining = &remaining[offset..];
+        let marker = if remaining.starts_with("**") {
+            "**"
+        } else {
+            &remaining[..1]
+        };
+        let n = marker.len();
+        let Some(end) = remaining[n..].find(marker) else {
+            job.append(remaining, 0., base);
+            return;
+        };
+        let mut f = base.clone();
+        if marker == "**" {
+            f.coords.push(b"wght", 700.);
+        } else if marker == "*" {
+            f.italics = true;
+        } else {
+            f.font_id = egui::FontId::monospace(17.);
+        }
+        job.append(&remaining[..end + 2 * n], 0., f);
+        remaining = &remaining[end + 2 * n..];
+    }
+    if !remaining.is_empty() {
+        job.append(remaining, 0., base);
     }
 }

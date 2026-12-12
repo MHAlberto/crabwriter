@@ -13,6 +13,8 @@ workspace=true
 crabwriter-application={path="../crabwriter-application"}
 crabwriter-core={path="../crabwriter-core"}
 crabwriter-storage={path="../crabwriter-storage"}
-crabwriter-editor={path="../crabwriter-editor"}
 rfd="=0.17.2"
-unicode-segmentation.workspace=true
+tempfile="3.27"
+zip={version="=8.6.0",default-features=false}
+chrono.workspace=true
+crabwriter-language={path="../crabwriter-language"}

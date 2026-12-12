@@ -1,0 +1,109 @@
+use crabwriter_application::{Analysis, Catalog};
+use std::collections::HashMap;
+use unicode_segmentation::UnicodeSegmentation;
+
+pub fn analyze(text: &str, library: &Catalog, lexicon: &str) -> Analysis {
+    let mut all = HashMap::new();
+    let mut window = HashMap::new();
+    let tokens: Vec<_> = text.unicode_words().map(str::to_lowercase).collect();
+    let width = tokens.len().clamp(1, 50);
+    let mut sum = 0;
+    for (i, t) in tokens.iter().enumerate() {
+        *all.entry(t.clone()).or_insert(0) += 1;
+        *window.entry(t).or_insert(0) += 1;
+        if i >= width {
+            let old = &tokens[i - width];
+            if let Some(n) = window.get_mut(old) {
+                *n -= 1;
+                if *n == 0 {
+                    window.remove(old);
+                }
+            }
+        }
+        if i + 1 >= width {
+            sum += window.len();
+        }
+    }
+    let mut personal: Vec<_> = library
+        .vocabulary
+        .keys()
+        .map(|w| (w.clone(), all.get(w).copied().unwrap_or_default()))
+        .collect();
+    personal.sort_by_key(|p| std::cmp::Reverse(p.1));
+    let mut unknown = vec![];
+    if !lexicon.is_empty() {
+        let dict: std::collections::BTreeSet<_> = lexicon
+            .lines()
+            .map(|l| l.trim().to_lowercase())
+            .filter(|w| !w.is_empty())
+            .collect();
+        let mut missing: Vec<_> = all
+            .keys()
+            .filter(|w| {
+                w.chars().all(char::is_alphabetic)
+                    && !dict.contains(*w)
+                    && !library.vocabulary.contains_key(*w)
+            })
+            .collect();
+        missing.sort();
+        for w in missing.into_iter().take(20) {
+            let suggestions = dict
+                .iter()
+                .filter(|s| s.len().abs_diff(w.len()) <= 4 && one_edit(s, w))
+                .take(4)
+                .cloned()
+                .collect();
+            unknown.push((w.clone(), suggestions));
+        }
+    }
+    let mut top: Vec<_> = all.into_iter().collect();
+    let unique = top.len();
+    top.sort_by(|a, b| b.1.cmp(&a.1).then_with(|| a.0.cmp(&b.0)));
+    top.truncate(20);
+    Analysis {
+        unknown,
+        loaded: !lexicon.is_empty(),
+        personal,
+        tokens: tokens.len(),
+        unique,
+        mattr: sum as f32 / (width * (tokens.len() + 1 - width).max(1)) as f32,
+        sentences: text.unicode_sentences().count(),
+        paragraphs: text.lines().filter(|l| !l.trim().is_empty()).count(),
+        top,
+    }
+}
+
+fn one_edit(a: &str, b: &str) -> bool {
+    let mut x = a.chars().peekable();
+    let mut y = b.chars().peekable();
+    while let (Some(l), Some(r)) = (x.peek(), y.peek()) {
+        if l != r {
+            let mut next_x = x.clone();
+            next_x.next();
+            let mut next_y = y.clone();
+            next_y.next();
+            return next_x.clone().eq(y) || next_y.clone().eq(x) || next_x.eq(next_y);
+        }
+        x.next();
+        y.next();
+    }
+    x.count() + y.count() == 1
+}
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn diversity() {
+        let a = analyze("Sol, sol, luna. ¿Sol?", &Catalog::default(), "");
+        assert_eq!((a.tokens, a.unique), (4, 2));
+        assert_eq!(a.mattr, 0.5);
+    }
+    #[test]
+    fn personal_and_spelling() {
+        let mut c = Catalog::default();
+        c.vocabulary.insert("ximena".into(), Default::default());
+        let a = analyze("Ximena vive en Méxco", &c, "vive\nen\nMéxico");
+        assert_eq!(a.unknown, vec![("méxco".into(), vec!["méxico".into()])]);
+        assert_eq!(a.personal[0].1, 1);
+    }
+}

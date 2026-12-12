@@ -34,6 +34,7 @@ impl Writer {
         self.reset_clock();
         self.body.reset_session();
         self.previous = self.modes;
+        self.heartbeat = Instant::now();
         self.modes.full = true;
         self.modes.minimal = true;
         self.modes.focus = true;
@@ -71,7 +72,9 @@ impl Writer {
     }
     pub(super) fn tick(&mut self, ctx: &Context) {
         if self.session.running() {
-            let event = if !ctx.input(|i| i.focused) {
+            let paused = self.heartbeat.elapsed() > Duration::from_secs(8);
+            self.heartbeat = Instant::now();
+            let event = if paused || !ctx.input(|i| i.focused) {
                 Event::Interrupt
             } else {
                 Event::Progress(self.started.elapsed(), self.body.counts().retained)

@@ -1,4 +1,6 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
+mod vocabulary;
+
 mod actions;
 mod page;
 mod panels;
@@ -70,6 +72,8 @@ struct Modes {
 }
 #[derive(Default)]
 struct Fields {
+    word: String,
+    meaning: crabwriter_application::Meaning,
     query: String,
     replacement: String,
     filter: String,
@@ -98,6 +102,8 @@ struct Writer {
     next: Option<Task>,
     notice: String,
     error: String,
+    heartbeat: Instant,
+    first_dirty: Instant,
     changed: Instant,
     started: Instant,
     active: Duration,
@@ -117,9 +123,6 @@ struct Writer {
     book: Option<Book>,
     analysis: Analysis,
     versions: Vec<PathBuf>,
-    focus_kind: u8,
-    dim: u8,
-    center: f32,
     theme: Option<bool>,
     ask_focus: bool,
 }
@@ -145,6 +148,8 @@ impl Writer {
             next: None,
             notice: String::new(),
             error: String::new(),
+            heartbeat: Instant::now(),
+            first_dirty: Instant::now(),
             changed: Instant::now(),
             started: Instant::now(),
             active: Duration::ZERO,
@@ -164,9 +169,6 @@ impl Writer {
             book: None,
             analysis: Analysis::default(),
             versions: vec![],
-            focus_kind: 0,
-            dim: 65,
-            center: 0.5,
             theme: None,
             ask_focus: false,
         };
@@ -196,6 +198,9 @@ impl Writer {
             if gap.as_secs() <= u64::from(self.view.idle.max(1)) {
                 self.active += gap;
             }
+        }
+        if !self.dirty.pending() {
+            self.first_dirty = now;
         }
         self.last_edit = Some(now);
         self.changed = now;
@@ -263,6 +268,13 @@ impl Writer {
                     if self.view.idle == 0 {
                         self.view.idle = 60;
                     }
+                    if self.view.dim == 0 {
+                        self.view.dim = 65;
+                    }
+                    self.view.dim = self.view.dim.min(100);
+                    if !(0.25..=0.75).contains(&self.view.center) {
+                        self.view.center = 0.5;
+                    }
                     self.entry = Some(page.entry);
                     self.restore = true;
                     self.composing = false;
@@ -280,6 +292,7 @@ impl Writer {
                 }
                 Update::Saved(e) => {
                     self.saving = false;
+                    self.first_dirty = Instant::now();
                     self.dirty.acknowledge(r.stamp, self.stamp());
                     self.entry = Some(e);
                     self.blocked = false;
@@ -354,7 +367,7 @@ impl Writer {
                 return;
             }
             let due = Duration::from_millis(850).saturating_sub(self.changed.elapsed());
-            if leaving || due.is_zero() {
+            if leaving || due.is_zero() || self.first_dirty.elapsed() >= Duration::from_secs(8) {
                 self.send(Task::Save(self.snapshot()));
             } else {
                 ctx.request_repaint_after(due);
@@ -398,8 +411,9 @@ impl Writer {
         self.tick(&ctx);
         self.chrome(ui);
         egui::CentralPanel::default().frame(egui::Frame::NONE.fill(theme::paper(self.view.dark))).show(ui,|ui|{
+            if self.standalone(ui){return;}
             if self.entry.is_some(){
-                ui.add_enabled_ui(!self.loading && !self.closing && self.next.is_none(),|ui|self.page(ui));
+                ui.add_enabled_ui(!self.loading && !self.closing && self.next.is_none() && matches!(self.sheet,Sheet::None|Sheet::Search),|ui|self.page(ui));
             }else if !self.loading{
                 ui.centered_and_justified(|ui|{ui.label("No se pudo restaurar el documento. Usa el menú para abrir otro archivo.");});
             }

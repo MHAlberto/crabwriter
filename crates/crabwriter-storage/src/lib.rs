@@ -104,6 +104,37 @@ pub struct Store {
     book: Option<(PathBuf, Book, Hash)>,
 }
 impl Store {
+    pub fn catalog(&self) -> &Catalog {
+        &self.catalog
+    }
+    pub fn learn(&mut self, term: String, meaning: crabwriter_application::Meaning) -> Result<()> {
+        let mut c = self.catalog.clone();
+        c.vocabulary.insert(term.trim().to_lowercase(), meaning);
+        self.commit_catalog(c)
+    }
+    pub fn lexicon(&self) -> Result<String> {
+        let p = self.root.join("lexicon.txt");
+        if p.try_exists()? {
+            read(&p)
+        } else {
+            Ok(String::new())
+        }
+    }
+    pub fn import_lexicon(&self, p: &Path) -> Result<()> {
+        let text = read(p)?;
+        if text.lines().count() > 250000 || text.lines().any(|w| w.len() > 160) {
+            return Err(Error::Invalid(
+                "lista de hasta 250 000 palabras, una por línea",
+            ));
+        }
+        let dest = self.root.join("lexicon.txt");
+        let previous = if dest.try_exists()? {
+            Some(hash(&read(&dest)?))
+        } else {
+            None
+        };
+        atomic(&dest, &text, previous)
+    }
     pub fn profile() -> Result<PathBuf> {
         if let Some(p) = std::env::var_os("CRABWRITER_DATA_DIR") {
             return Ok(PathBuf::from(p));
@@ -211,9 +242,11 @@ impl Store {
             .cloned()
             .unwrap_or_else(|| self.entry(path, Id::fresh()));
         if let Some(last) = self.catalog.entries.first() {
-            entry.view.dark = last.view.dark;
-            entry.view.keys.clone_from(&last.view.keys);
-            entry.view.idle = last.view.idle;
+            entry.view = View {
+                cursor: entry.view.cursor,
+                scroll: entry.view.scroll,
+                ..last.view.clone()
+            };
         }
         self.select(entry, &text, false)
     }

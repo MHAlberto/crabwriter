@@ -94,3 +94,19 @@ fn migrated_schema_preserves_catalog() -> Result<()> {
     assert_eq!(s.resume()?.entry.id, id);
     Ok(())
 }
+#[test]
+fn failed_write_preserves_original_and_detects_deleted_source() -> Result<()> {
+    let dir = tempfile::tempdir()?;
+    let mut s = Store::new(dir.path().into())?;
+    let path = s.blank()?.entry.path;
+    s.save(snapshot("texto intacto"), None)?;
+    assert!(s.save(snapshot("archivo inválido\0"), None).is_err());
+    assert_eq!(read(&path)?, "texto intacto");
+    fs::remove_file(&path)?;
+    assert!(matches!(
+        s.save(snapshot("borrador"), None),
+        Err(Error::Conflict)
+    ));
+    assert!(!path.exists());
+    Ok(())
+}

@@ -1,15 +1,25 @@
 use super::*;
 use actions::COMMANDS;
-use crabwriter_core::{Event, Level, Outcome};
+use crabwriter_core::{Event, Level};
 use egui::{Align, Frame, Layout, RichText, Ui};
 impl Writer {
     pub(super) fn chrome(&mut self, ui: &mut Ui) {
         let ctx = ui.ctx().clone();
         let muted = theme::quiet(self.view.dark);
-        let normal = !self.modes.minimal;
+        let normal = !self.modes.minimal
+            && !matches!(
+                self.sheet,
+                Sheet::Library
+                    | Sheet::Books
+                    | Sheet::Progress
+                    | Sheet::Review
+                    | Sheet::Settings
+                    | Sheet::Versions
+            );
         let progress = self.session.running() && self.goal.show_progress;
         if normal {
             egui::Panel::top("top")
+                .show_separator_line(false)
                 .exact_size(56.)
                 .frame(
                     Frame::NONE
@@ -50,6 +60,7 @@ impl Writer {
             || (!self.notice.is_empty() && !self.session.running())
         {
             egui::Panel::bottom("bottom")
+                .show_separator_line(false)
                 .frame(
                     Frame::NONE
                         .fill(theme::paper(self.view.dark))
@@ -112,8 +123,68 @@ impl Writer {
                 });
         }
     }
+    pub(super) fn standalone(&mut self, ui: &mut Ui) -> bool {
+        let title = match self.sheet {
+            Sheet::Library => "Biblioteca",
+            Sheet::Books => "Manuscritos",
+            Sheet::Progress => "Progreso e hitos",
+            Sheet::Review => "Análisis del texto",
+            Sheet::Settings => "Preferencias",
+            Sheet::Versions => "Revisiones",
+            _ => return false,
+        };
+        let w = (ui.available_width() - 56.).clamp(220., 680.);
+        let margin = ((ui.available_width() - w) / 2.).max(12.);
+        egui::ScrollArea::vertical().id_salt(title).show(ui,|ui|{
+            ui.add_space(36.);
+            ui.horizontal_top(|ui|{
+                ui.add_space(margin-8.);
+                ui.vertical(|ui|{
+                    ui.set_width(w);ui.spacing_mut().item_spacing=egui::vec2(12.,12.);
+                    if ui.button("Volver al texto").clicked(){self.dismiss();return;}
+                    ui.add_space(15.);
+                    ui.label(RichText::new(title).font(theme::serif(34.)));
+                    ui.add_space(14.);
+                    match self.sheet{
+                        Sheet::Library=>self.library(ui),Sheet::Books=>self.books(ui),Sheet::Progress=>self.progress(ui),Sheet::Settings=>self.settings(ui),
+                        Sheet::Review=>{
+                    let a=&self.analysis;
+                    ui.label(format!("{} palabras · {} distintas",a.tokens,a.unique));
+                    ui.label(format!("{} oraciones · {} líneas con texto",a.sentences,a.paragraphs));
+                    ui.label(format!("TTR {:.2}    MATTR {:.2}",a.unique as f32/a.tokens.max(1) as f32,a.mattr));
+                    ui.label("TTR compara palabras distintas y totales. MATTR promedia ventanas de hasta 50 palabras. Ninguna cifra mide la calidad literaria.");
+                    ui.collapsing("Frecuencias",|ui|{for (w,n) in &a.top{ui.label(format!("{w}   {n}"));}});
+                    self.vocabulary(ui);
+                }
+                Sheet::Versions=>{
+                    ui.label("Elige una versión para recuperar su texto. Las fechas están en UTC.");
+                    if self.versions.is_empty(){ui.label("Aún no hay versiones anteriores.");}
+                    for p in self.versions.clone(){
+                        let file=p.file_name().unwrap_or_default().to_string_lossy();
+                        if ui.button(file.chars().take(19).collect::<String>()).clicked(){self.send(Task::Restore(p));}
+                    }
+                }
+
+                        _=>()
+                    }
+                });
+            });
+        });
+        true
+    }
     pub(super) fn dialog(&mut self, ctx: &Context) {
         let sheet = self.sheet;
+        if matches!(
+            sheet,
+            Sheet::Library
+                | Sheet::Books
+                | Sheet::Progress
+                | Sheet::Review
+                | Sheet::Settings
+                | Sheet::Versions
+        ) {
+            return;
+        }
         let heading = match sheet {
             Sheet::None => return,
             Sheet::Menu => "CrabWriter",
@@ -131,9 +202,18 @@ impl Writer {
         };
         let mut open = true;
         let mut win = egui::Window::new(heading)
+            .fade_in(false)
+            .fade_out(false)
             .open(&mut open)
             .resizable(false)
             .collapsible(false)
+            .default_height(if sheet == Sheet::Menu {
+                ctx.content_rect().height() - 120.
+            } else if sheet == Sheet::Goal {
+                402.
+            } else {
+                208.
+            })
             .default_width(if sheet == Sheet::Menu { 270. } else { 405. })
             .max_height((ctx.content_rect().height() - 110.).max(155.))
             .vscroll(true);
@@ -142,40 +222,25 @@ impl Writer {
         } else {
             win = win.anchor(egui::Align2::CENTER_CENTER, [0., 0.]);
         }
-        win.show(ctx,|ui|{
-            ui.spacing_mut().item_spacing=egui::vec2(8.,8.);
+        win.show(ctx, |ui| {
+            ui.spacing_mut().item_spacing = egui::vec2(8., 8.);
             ui.add_space(5.);
-            match sheet{
-                Sheet::Menu|Sheet::Palette=>self.commands(ui,sheet==Sheet::Palette),
-                Sheet::Search=>self.search_panel(ui),
-                Sheet::Settings=>self.settings(ui),
-                Sheet::Library=>self.library(ui),
-                Sheet::Goal=>self.goal_panel(ui),
-                Sheet::Exit=>{
+            match sheet {
+                Sheet::Menu | Sheet::Palette => self.commands(ui, sheet == Sheet::Palette),
+                Sheet::Search => self.search_panel(ui),
+
+                Sheet::Goal => self.goal_panel(ui),
+                Sheet::Exit => {
                     ui.label("Lo escrito se conserva.");
-                    if ui.button("Seguir escribiendo").clicked(){self.dismiss();}
-                    if ui.button("Terminar ahora · F12").clicked(){self.stop(ctx,Event::Confirm);}
-                }
-                Sheet::Review=>{
-                    let a=&self.analysis;
-                    ui.label(format!("{} palabras · {} distintas",a.tokens,a.unique));
-                    ui.label(format!("{} oraciones · {} líneas con texto",a.sentences,a.paragraphs));
-                    ui.label(format!("TTR {:.2}    MATTR {:.2}",a.unique as f32/a.tokens.max(1) as f32,a.mattr));
-                    ui.label("TTR compara palabras distintas y totales. MATTR promedia ventanas de hasta 50 palabras. Ninguna cifra mide la calidad literaria.");
-                    for (w,n) in &a.top{ui.label(format!("{w}   {n}"));}
-                }
-                Sheet::Versions=>{
-                    ui.label("Elige una versión para recuperar su texto. Las fechas están en UTC.");
-                    if self.versions.is_empty(){ui.label("Aún no hay versiones anteriores.");}
-                    for p in self.versions.clone(){
-                        let file=p.file_name().unwrap_or_default().to_string_lossy();
-                        if ui.button(file.chars().take(19).collect::<String>()).clicked(){self.send(Task::Restore(p));}
+                    if ui.button("Seguir escribiendo").clicked() {
+                        self.dismiss();
+                    }
+                    if ui.button("Terminar ahora · F12").clicked() {
+                        self.stop(ctx, Event::Confirm);
                     }
                 }
-                Sheet::Export=>self.export_panel(ui,false),
-                Sheet::Books=>self.books(ui),
-                Sheet::Progress=>self.progress(ui),
-                Sheet::None=>()
+                Sheet::Export => self.export_panel(ui, false),
+                _ => (),
             }
         });
         if !open {
@@ -250,13 +315,18 @@ impl Writer {
     }
     fn settings(&mut self, ui: &mut Ui) {
         ui.checkbox(&mut self.view.dark, "Tema oscuro");
-        ui.horizontal(|ui| {
-            ui.selectable_value(&mut self.focus_kind, 0, "Párrafo");
-            ui.selectable_value(&mut self.focus_kind, 1, "Oración");
-            ui.selectable_value(&mut self.focus_kind, 2, "Línea de texto");
+        ui.horizontal_wrapped(|ui| {
+            for (i, font) in theme::FAMILIES.iter().enumerate() {
+                ui.selectable_value(&mut self.view.font, i, *font);
+            }
         });
-        ui.add(egui::Slider::new(&mut self.dim, 10..=100).text("Atenuación"));
-        ui.add(egui::Slider::new(&mut self.center, 0.25..=0.75).text("Altura del cursor"));
+        ui.horizontal(|ui| {
+            ui.selectable_value(&mut self.view.focus_kind, 0, "Párrafo");
+            ui.selectable_value(&mut self.view.focus_kind, 1, "Oración");
+            ui.selectable_value(&mut self.view.focus_kind, 2, "Línea visual");
+        });
+        ui.add(egui::Slider::new(&mut self.view.dim, 10..=100).text("Atenuación"));
+        ui.add(egui::Slider::new(&mut self.view.center, 0.25..=0.75).text("Altura del cursor"));
         ui.add(egui::Slider::new(&mut self.view.idle, 5..=300).text("Inactividad (s)"));
         ui.label("Para reasignar, selecciona el atajo y pulsa Ctrl o Cmd con una letra.");
         if ui.button("Restablecer atajos").clicked() {
@@ -318,12 +388,17 @@ impl Writer {
                 {
                     self.send(Task::Favorite(e.id));
                 }
-                if ui
-                    .button(if e.title.is_empty() {
-                        filename.as_ref()
+                let title = if e.title.is_empty() {
+                    if filename.starts_with(&e.id.0.to_string()) {
+                        "Sin título"
                     } else {
-                        &e.title
-                    })
+                        filename.as_ref()
+                    }
+                } else {
+                    &e.title
+                };
+                if ui
+                    .button(title)
                     .on_hover_text(e.path.display().to_string())
                     .clicked()
                 {
@@ -373,12 +448,15 @@ impl Writer {
         }
     }
     fn export_panel(&mut self, ui: &mut Ui, book: bool) {
-        ui.label("Elige un nombre nuevo para mantener intactos los archivos existentes.");
+        ui.label("Usa un nombre nuevo. Para PDF se requiere Typst instalado.");
         ui.horizontal(|ui| {
             for (fmt, label) in [
                 (Format::Markdown, "Markdown"),
                 (Format::Text, "TXT"),
                 (Format::Typst, "Typst"),
+                (Format::Pdf, "PDF"),
+                (Format::Epub, "EPUB"),
+                (Format::Docx, "DOCX"),
             ] {
                 if ui.button(label).clicked() {
                     if book {
@@ -414,7 +492,7 @@ impl Writer {
                     if ui.button(&ch.title).clicked() {
                         self.navigate(Task::OpenChapter(ch.id));
                     }
-                    for (key, j) in [("↑", i.wrapping_sub(1)), ("↓", i + 1)] {
+                    for (key, j) in [("Subir", i.wrapping_sub(1)), ("Bajar", i + 1)] {
                         if ui
                             .add_enabled(j < b.chapters.len(), egui::Button::new(key))
                             .clicked()
@@ -449,7 +527,13 @@ impl Writer {
         } else {
             for (i, p) in self.catalog.books.clone().into_iter().enumerate() {
                 if ui
-                    .button(format!("Libro {}", i + 1))
+                    .button(
+                        self.catalog
+                            .book_titles
+                            .get(&p)
+                            .cloned()
+                            .unwrap_or_else(|| format!("Libro {}", i + 1)),
+                    )
                     .on_hover_text(p.display().to_string())
                     .clicked()
                 {
@@ -472,25 +556,33 @@ impl Writer {
         }
     }
     fn progress(&self, ui: &mut Ui) {
-        let mut days = std::collections::BTreeMap::new();
-        let mut done = 0;
-        let mut seconds = 0;
-        for r in &self.records {
-            if r.written > 0 {
-                *days.entry(r.date).or_insert(0usize) += r.written;
-            }
-            if matches!(r.commitment, Some((_, Outcome::Completed))) {
-                done += 1;
-            }
-            seconds += r.active_seconds;
-        }
-        let total = days.values().sum::<usize>();
-        ui.label(RichText::new(format!("{total} palabras")).font(theme::serif(27.)));
+        let today = chrono::Local::now().date_naive();
+        let stats = crabwriter_core::stats::Summary::calculate(&self.records, today);
+        let days = &stats.days;
+        ui.label(RichText::new(format!("{} palabras", stats.total)).font(theme::serif(27.)));
         ui.label(format!(
-            "{} días · {} min activos · {done} compromisos cumplidos",
-            days.len(),
-            seconds / 60
+            "{} hoy   ·   {} esta semana   ·   {} este mes",
+            days.get(&today).copied().unwrap_or(0),
+            stats.week,
+            stats.month
         ));
+        ui.label(format!(
+            "{} días   ·   Racha actual {}   ·   Mejor racha {}",
+            days.len(),
+            stats.streak,
+            stats.best
+        ));
+        ui.label(format!(
+            "{} min activos   ·   {} compromisos cumplidos",
+            stats.seconds / 60,
+            stats.completed
+        ));
+        if stats.seconds > 0 {
+            ui.label(format!(
+                "{:.1} palabras por minuto activo",
+                stats.total as f64 * 60. / stats.seconds as f64
+            ));
+        }
         ui.label("Últimas 12 semanas · palabras por día");
         let today = chrono::Local::now().date_naive();
         egui::Grid::new("calendar")
@@ -521,26 +613,15 @@ impl Writer {
                     ui.end_row();
                 }
             });
-        ui.label("Hitos de palabras");
-        for (n, t) in [
-            (100, "Las primeras palabras"),
-            (500, "La primera página"),
-            (1000, "El comienzo"),
-            (5000, "El aprendiz"),
-            (10000, "El escritor"),
-            (25000, "El ensayista"),
-            (50000, "El manuscrito"),
-            (100000, "Una vida entre palabras"),
-            (250000, "El oficio"),
-            (500000, "Una obra"),
-            (1000000, "El legado"),
-            (5000000, "Una biblioteca"),
-        ] {
-            if total < n {
-                ui.label(format!("Próximo · {t} · {n}"));
-                break;
-            }
-            ui.label(format!("{t} · {n}"));
+        ui.label(RichText::new("Hitos").font(theme::serif(21.)));
+        for title in stats.milestones() {
+            ui.label(title);
+        }
+        if let Some((n, t)) = crabwriter_core::stats::WORDS
+            .iter()
+            .find(|(n, _)| stats.total < *n)
+        {
+            ui.label(format!("Próximo · {t} · {n} palabras"));
         }
         ui.label("Sesiones registradas al terminar o cambiar de documento");
         for r in self.records.iter().rev().take(20) {

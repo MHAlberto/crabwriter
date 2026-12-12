@@ -39,6 +39,9 @@ impl eframe::App for Walk {
             "progreso",
             "libro",
             "dpi",
+            "minimalista",
+            "markdown",
+            "extenso",
         ];
         if self.step >= names.len() {
             self.app.allow_close = true;
@@ -93,6 +96,20 @@ impl eframe::App for Walk {
                 7 => a.action(&ctx, Action::Progress),
                 8 => a.action(&ctx, Action::Books),
                 9 => ctx.set_zoom_factor(1.5),
+                10 => {
+                    ctx.set_zoom_factor(1.);
+                    a.modes.minimal = true;
+                }
+                11 => {
+                    a.modes.minimal = false;
+                    a.modes.styled = true;
+                    a.body=Buffer::new("## La tarde\n\nSobre la mesa, **un cuaderno abierto**. En la primera página, *una advertencia*.\n\n> Nadie debe regresar a esta casa.".into());
+                }
+                12 => {
+                    a.modes.styled = false;
+                    a.body =
+                        Buffer::new(("El río seguía su curso. ".repeat(20) + "\n\n").repeat(100));
+                }
                 _ => (),
             }
         }
