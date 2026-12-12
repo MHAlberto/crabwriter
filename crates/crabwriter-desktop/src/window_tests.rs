@@ -75,7 +75,6 @@ fn native_controls_work_over_drawer_and_close_saves() -> Result<(), Box<dyn std:
     tests::wait(&mut app, &ctx);
     assert!(app.allow_close && !app.dirty.pending());
     drop(app);
-    std::thread::sleep(Duration::from_millis(100));
     let ctx = Context::default();
     let mut restored = Writer::new(&ctx, Some(dir.path().into()))?;
     tests::wait(&mut restored, &ctx);

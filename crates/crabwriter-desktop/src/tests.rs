@@ -141,7 +141,6 @@ fn close_saves_latest_edit_and_reopens_profile() -> Result<(), Box<dyn std::erro
     assert!(app.allow_close);
     assert!(!app.dirty.pending());
     drop(app);
-    std::thread::sleep(Duration::from_millis(100));
     let ctx = Context::default();
     let mut app = Writer::new(&ctx, Some(dir.path().into()))?;
     wait(&mut app, &ctx);

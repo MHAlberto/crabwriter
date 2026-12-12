@@ -97,8 +97,9 @@ pub fn create_file(path: &Path, text: &str) -> Result<()> {
 
 pub struct Store {
     root: PathBuf,
-    _lock: fs::File,
     db: redb::Database,
+    // Conservar el bloqueo del perfil hasta que redb haya cerrado sus archivos.
+    _lock: fs::File,
     catalog: Catalog,
     current: Option<(Entry, Hash)>,
     book: Option<(PathBuf, Book, Hash)>,

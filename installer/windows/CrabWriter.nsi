@@ -12,7 +12,7 @@ UninstPage instfiles
 Section "CrabWriter"
   SetShellVarContext current
   SetOutPath "$INSTDIR"
-  File "..\..\dist\crabwriter.exe"
+  File "${APP_BIN}"
   File "..\..\dist\THIRD_PARTY.txt"
   File "..\..\assets\fonts\*.txt"
   File "..\..\README.md"

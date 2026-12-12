@@ -2,7 +2,9 @@
 set -euo pipefail
 version=$(sed -n 's/^version="\(.*\)"/\1/p' Cargo.toml)
 out="dist/CrabWriter-$version-linux-x86_64"
+debversion=$(printf '%s' "$version" | tr '-' '~')
 pkg=$(mktemp -d)
+chmod 755 "$pkg"
 install -Dm755 dist/crabwriter "$pkg/usr/bin/crabwriter"
 install -Dm644 assets/brand/icon.png "$pkg/usr/share/icons/hicolor/256x256/apps/crabwriter.png"
 mkdir -p "$pkg/DEBIAN" "$pkg/usr/share/doc/crabwriter" "$pkg/usr/share/applications"
@@ -19,7 +21,7 @@ Categories=Office;WordProcessor;
 ENTRY
 cat > "$pkg/DEBIAN/control" <<EOF
 Package: crabwriter
-Version: ${version/-/~}
+Version: $debversion
 Section: editors
 Priority: optional
 Architecture: amd64

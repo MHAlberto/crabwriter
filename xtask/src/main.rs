@@ -109,11 +109,19 @@ fn package(setup: bool) -> Result<()> {
         env::consts::OS,
         env::consts::ARCH
     ));
-    let mut zip = ZipWriter::new(fs::File::create(&archive)?);
+    let temp = tempfile::NamedTempFile::new_in(&dest)?;
+    let mut zip = ZipWriter::new(temp);
     let bin = PathBuf::from(env::var_os("CARGO_TARGET_DIR").unwrap_or_else(|| "target".into()))
         .join("release")
         .join(&exe);
-    fs::copy(&bin, dest.join(&exe))?;
+    let staged = if env::var_os("CRABWRITER_SIDE_BY_SIDE").is_some() {
+        dest.join("actual")
+    } else {
+        dest.clone()
+    };
+    fs::create_dir_all(&staged)?;
+    let app = staged.join(&exe);
+    fs::copy(&bin, &app)?;
     notices(&dest.join("THIRD_PARTY.txt"))?;
     let mut files = vec![
         (bin, exe, 0o755),
@@ -144,7 +152,9 @@ fn package(setup: bool) -> Result<()> {
         )?;
         io::copy(&mut fs::File::open(source)?, &mut zip)?;
     }
-    zip.finish()?.sync_all()?;
+    let completed = zip.finish()?;
+    completed.as_file().sync_all()?;
+    completed.persist(&archive)?;
     checksum(&archive)?;
     if setup {
         if !cfg!(windows) {
@@ -152,6 +162,10 @@ fn package(setup: bool) -> Result<()> {
         }
         let compiler = env::var_os("MAKENSIS").unwrap_or_else(|| "makensis".into());
         if !Command::new(compiler)
+            .arg(format!(
+                "/DAPP_BIN={}",
+                env::current_dir()?.join(&app).display()
+            ))
             .arg("installer/windows/CrabWriter.nsi")
             .status()?
             .success()

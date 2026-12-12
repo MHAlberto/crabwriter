@@ -11,12 +11,23 @@ use std::{
 pub struct Worker {
     tx: SyncSender<Request>,
     rx: Receiver<Reply>,
+    // Rust suelta los campos en orden. Cerrar ambos canales antes de esperar
+    // evita bloquear el hilo si estaba esperando trabajo o enviando una respuesta.
+    _join: JoinOnDrop,
+}
+struct JoinOnDrop(Option<std::thread::JoinHandle<()>>);
+impl Drop for JoinOnDrop {
+    fn drop(&mut self) {
+        if let Some(thread) = self.0.take() {
+            let _ = thread.join();
+        }
+    }
 }
 impl Worker {
     pub fn spawn(root: Option<PathBuf>, wake: impl Fn() + Send + 'static) -> std::io::Result<Self> {
         let (tx, work) = mpsc::sync_channel::<Request>(4);
         let (results, rx) = mpsc::sync_channel(4);
-        std::thread::Builder::new()
+        let handle = std::thread::Builder::new()
             .name("crabwriter-io".into())
             .spawn(move || {
                 let mut store = root.map_or_else(Store::profile, Ok).and_then(Store::new);
@@ -37,7 +48,11 @@ impl Worker {
                     wake();
                 }
             })?;
-        Ok(Self { tx, rx })
+        Ok(Self {
+            tx,
+            rx,
+            _join: JoinOnDrop(Some(handle)),
+        })
     }
     pub fn submit(&self, r: Request) -> Result<(), Problem> {
         self.tx
