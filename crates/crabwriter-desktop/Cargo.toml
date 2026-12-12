@@ -25,4 +25,3 @@ tempfile="3.27"
 [[bin]]
 name="crabwriter"
 path="src/main.rs"
-

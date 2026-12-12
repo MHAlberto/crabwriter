@@ -23,6 +23,10 @@ Entorno local Windows x64, toolchain Rust 1.96.0 MSVC y Typst 0.15.1. Compilaci�
 - Se inspeccionó la ventana en blanco, claro, oscuro, minimalista, foco con máquina de escribir, menú, configuración del compromiso, biblioteca, manuscritos, progreso, zoom 150 %, Markdown y cuerpo de 10 000 palabras. Se corrigieron divisores, transiciones y altura del diálogo. Para repetir, usa los comandos de CONTRIBUTING.md.
 - Se extrajo el ZIP y se ejecutó el instalador en modo silencioso en una ruta única de artifacts/, sin crear acceso directo personal. El contenido de ambos incluyó binario, README, licencias de las cuatro fuentes e inventario de dependencias. El instalador también produjo Uninstall.exe. Los dos ejecutables de la aplicación coincidieron por SHA-256 con el binario release.
 
+El ejecutable release de dist/ también arrancó con un perfil nuevo en artifacts/. Se comprobó la ventana CrabWriter, la creación de activity.redb, profile.lock y un Markdown vacío y la salida 0 tras solicitar un cierre normal al gestor de ventanas.
+
+Se conservó el texto original de los avisos OFL, incluido el espacio final en la línea 21 de cada archivo.
+
 ## Artefactos locales
 
 | Archivo | SHA-256 |
