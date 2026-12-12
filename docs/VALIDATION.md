@@ -1,17 +1,25 @@
 # Validación · 12 de diciembre de 2026
 
-Entorno local Windows x64, toolchain Rust 1.96.0 MSVC y Typst 0.15.1. Compilación 0.1.0-dev sin publicar. Los números corresponden a esta entrega.
+Entorno local Windows x64, toolchain Rust 1.96.0 MSVC y Typst 0.15.1. Compilación 0.1.0-dev. Los números corresponden a esta entrega.
 
 ## Resultados
 
 | Comprobación | Evidencia |
 | --- | --- |
 | cargo metadata --format-version 1 --locked --offline | Siete crates de producto y xtask. Grafo en ARCHITECTURE.md |
-| cargo xtask verify | Formato, Clippy con -D warnings, 25 pruebas normales, release y documentación sin dependencias correctos |
+| cargo xtask verify | Formato, Clippy con -D warnings, 36 pruebas normales, release y documentación sin dependencias correctos |
 | cargo clippy --workspace --all-features --all-targets --locked --offline -- -D warnings | Correcto también con recorrido gráfico |
-| cargo test --workspace --offline --locked -- --include-ignored | 26 pruebas correctas, cero fallos, incluida compilación PDF real |
-| cargo run --features visual-smoke --locked -- --visual-smoke | Ventana nativa con perfil temporal. 22 capturas en artifacts/ |
+| cargo test --workspace --offline --locked -- --include-ignored | 37 pruebas correctas, cero fallos, incluida compilación PDF real |
+| cargo run --features visual-smoke --locked -- --visual-smoke | Ventana nativa con perfil temporal. 25 capturas en artifacts/ |
 | cargo xtask installer | ZIP e instalador NSIS 3.12 creados, sumas SHA-256 comprobadas |
+
+## Ventana, datos y volumen
+
+- [Cabecera de 48 puntos](CABECERA.md). Pruebas de egui para botones con el menú abierto, arrastre, doble clic, edición, cierre con guardado y conflicto. Windows UI Automation cambió una ventana real de normal a maximizada, restaurada, minimizada y restaurada. Se leyó el estado del sistema en cada paso y se solicitó un cierre normal. La prueba de los gestos de ratón corresponde al contexto de egui.
+- Migración de esquemas 0, 1 y 2. Se leyó por separado el catálogo de la copia anterior. Al retirar el destino de respaldo de la base 2, la apertura falló sin modificar la versión. Tras restaurarlo, se recuperaron el texto, el identificador y el cursor. Un archivo de sólo lectura rechazó la escritura y se guardó en otra ruta.
+- Un libro temporal de 100 capítulos conservó el orden y la selección de exportación tras mover el último al principio. Cambiar el cuerpo por otro de igual tamaño invalidó su recuento. La prueba de medianoche separó la actividad normal. [Mediciones del motor](PERFORMANCE.md).
+- Se repitió la suite de escritorio cinco veces después de esperar el cierre del trabajador antes de reabrir el perfil. La [validación de la compilación](https://github.com/MHAlberto/crabwriter/actions/runs/49021247257) cubre Windows, Ubuntu y macOS e incluye cargo-deny.
+- Una prueba aleatoria de Linux encontró una resta incorrecta al borrar una marca alfabética unida a espacios de distintos orígenes. Se reprodujo en Windows con U+05BF y dos espacios. La corrección conserva el contexto de línea. Se ejecutó la prueba de regresión y se compararon los totales y la atribución con el cálculo completo tras editar, deshacer y rehacer en 8 192 secuencias aleatorias adicionales.
 
 ## Interfaz inspirada en Poe Writer
 
@@ -22,6 +30,10 @@ Entorno local Windows x64, toolchain Rust 1.96.0 MSVC y Typst 0.15.1. Compilaci�
 - Una primera captura mostró saturación de la cola al enviar tres altas de capítulos y consultas consecutivas. El recuento ahora espera a que la cola quede libre. La prueba de regresión verifica los tres capítulos. La prueba de almacenamiento distingue cero palabras de un capítulo ausente y excluye los títulos.
 - Se repitió el recorrido gráfico con el control de errores activo. Se inspeccionaron la posición de las herramientas, el menú, la apariencia, el foco, la vista del proyecto de tres capítulos y el calendario de la sesión temporal. Los fotogramas de Poe proceden de vídeos públicos. La validación interactiva sólo corresponde a CrabWriter.
 
+## Publicación de manuscritos
+
+Se ejecutó el exportador de office.rs con dos capítulos de prueba y con un documento sin título. La primera comprobación de este último detectó un encabezado vacío. El índice y el encabezado ahora comparten el nombre «Capítulo 1» cuando falta el título o queda vacío tras filtrar caracteres inválidos. Una prueba cubre también el segundo capítulo. Ambos EPUB corregidos pasaron [EPUBCheck 5.4.0](https://github.com/w3c/epubcheck/releases/tag/v5.4.0) sin errores ni advertencias. Se comprobó la estructura XML del DOCX de dos capítulos. Queda la revisión visual en lectores y procesadores reales.
+
 ## Evidencia por área
 
 - La prueba previa de TextEdit recibió «México, niño. ¡Sí!» y contó tres palabras. El widget completo se probó después con texto descompuesto, retroceso, confirmación IME simulada, pegado, historial, búsqueda, estilo, autoguardado y reapertura.
@@ -30,25 +42,36 @@ Entorno local Windows x64, toolchain Rust 1.96.0 MSVC y Typst 0.15.1. Compilaci�
 - Se simuló una sesión de 1 000 palabras en un Context de egui, la exclusión de pegado, la salida F12 durante confirmación y el registro de dos resultados diferentes. El dominio incluye pruebas de tiempo vencido, interrupción, abandono y restauración. No se activó primer plano en el escritorio personal.
 - Se verificaron orden e identidad de capítulos, selección de exportación y relectura de manifiesto. Se compararon TTR y MATTR, palabras personales, sugerencias, racha rota e idempotencia de sesiones. Se reabrieron DOCX y EPUB como archivos ZIP y se comprobó texto XML escapado. El motor Typst generó un PDF con cadenas que incluían comillas y llamadas a panic y read como contenido literal.
 - Se inspeccionó la ventana en blanco, claro, oscuro, minimalista, foco con máquina de escribir, menú, configuración del compromiso, biblioteca, manuscritos, progreso, zoom 150 %, Markdown y cuerpo de 10 000 palabras. Se corrigieron divisores, transiciones y altura del diálogo. Para repetir, usa los comandos de CONTRIBUTING.md.
-- Se extrajo el ZIP y se ejecutó el instalador en modo silencioso en una ruta única de artifacts/, sin crear acceso directo personal. El contenido de ambos incluyó binario, README, licencias de las cuatro fuentes e inventario de dependencias. El instalador también produjo Uninstall.exe. Los dos ejecutables de la aplicación coincidieron por SHA-256 con el binario release.
+- Se extrajo el ZIP y se ejecutó el instalador en modo silencioso en una ruta única de artifacts/, sin crear acceso directo personal. El contenido de ambos incluyó binario, README, licencias de las cuatro fuentes e inventario de dependencias. El instalador también produjo Uninstall.exe. La desinstalación silenciosa retiró el ejecutable y conservó la base del perfil de prueba. Los dos ejecutables de la aplicación coincidieron por SHA-256 con el binario release.
 
 El ejecutable release de dist/ también arrancó con un perfil nuevo en artifacts/. Se comprobó la ventana CrabWriter, la creación de activity.redb, profile.lock y un Markdown vacío y la salida 0 tras solicitar un cierre normal al gestor de ventanas.
 
 Se conservó el texto original de los avisos OFL, incluido el espacio final en la línea 21 de cada archivo.
 
+## Distribución pública
+
+La [publicación desde Actions](https://github.com/MHAlberto/crabwriter/actions/runs/49021250555) produjo [v0.1.0-dev](https://github.com/MHAlberto/crabwriter/releases/tag/v0.1.0-dev) desde cba2528. Se descargaron los diez archivos y todos coincidieron con SHA256SUMS.txt.
+
+- **Windows x64.** Se verificaron el ejecutable independiente, el portátil y la instalación silenciosa publicada. Se abrió la copia instalada con un perfil temporal, se probaron los cambios de estado de ventana y se desinstaló sin perder el perfil. El descargador obtuvo el mismo instalador. Se comprobó que el icono de 32 × 32 incluye rojo en la aplicación y el instalador.
+- **Ubuntu 24.04 x64.** El flujo instaló el DEB en el agente y comparó el binario con el original. El ZIP y el descargador se verificaron por huella.
+- **macOS.** Se verificaron las arquitecturas arm64 y x86_64 del programa y del descargador, la firma ad hoc de la aplicación, el contenido del PKG y la integridad de la imagen DMG. Estas comprobaciones no sustituyen una prueba de instalación interactiva ni la notarización.
+- **Web.** Tras el [despliegue](https://github.com/MHAlberto/crabwriter/actions/runs/49022114706) se comprobó que [GitHub Pages](https://mhalberto.github.io/crabwriter/) responde con HTTP 200 y contiene las once direcciones de descarga de GitHub y diez tamaños. Se revisó en Chrome a 1366 × 870 y 390 × 844. La generación del sitio rechazó un conjunto incompleto de archivos.
+
 ## Artefactos locales
+
+Estas huellas corresponden a la compilación local de Windows. Para verificar los archivos de GitHub usa el archivo SHA256SUMS.txt de la [versión descargada](https://github.com/MHAlberto/crabwriter/releases).
 
 | Archivo | SHA-256 |
 | --- | --- |
-| crabwriter.exe | `5a1424f573654b5a03b0d70197d4ae08f2004f6ecd1733d4627dbaceb873fdf4` |
-| CrabWriter-0.1.0-dev-windows-x86_64.zip | `94feeb56e03a2ebf5f87ed0b974ddba8c508bd0dec6025635ae905b270e59098` |
-| CrabWriter-0.1.0-dev-windows-x86_64-setup.exe | `94df43372aafd5dc7ca9838c76a60c1e7ae3317061062f4f91052789df072756` |
+| crabwriter.exe | `40113202e00573004d95b3d1158bafaed437a5451bc9408142b3589758f4483c` |
+| CrabWriter-0.1.0-dev-windows-x86_64.zip | `32ea534ede2a233458cae388679ebbc2fa0e25474637d077f23c8ba9909eee9e` |
+| CrabWriter-0.1.0-dev-windows-x86_64-setup.exe | `32bf15881d5989a2ba80b7be85f7b46453032bb869571ffd64d330269e453f32` |
 
 NSIS provino del [archivo de MacPorts](https://distfiles.macports.org/nsis/nsis-3.12.zip), con SHA-256 56581f90db321581c5381193d796fffcf2d24b2f8fed2160a6c6a3baa67f2c4f. Los paquetes están en dist/, fuera de Git.
 
 ## Pendientes de verificación
 
-Windows 10 y 11 en equipos limpios, instalación interactiva, desinstalación y actualización, otros sistemas, distribución firmada, auditoría de licencias y vulnerabilidades con cargo-deny, ejecución de GitHub Actions, teclados físicos y lectores de pantalla, IME completo, suspensión y cambio de monitor, fallos reales de energía, permisos y disco lleno, latencia de interfaz y uso prolongado. Los resultados de rendimiento parciales están en PERFORMANCE.md. El alcance por versión se detalla en ROADMAP.md.
+Windows 10 y 11 en equipos limpios, instalación interactiva, desinstalación y actualización, pruebas de escritorio en Linux y macOS, distribución firmada, revisión manual de licencias, teclados físicos y lectores de pantalla, IME completo, suspensión y cambio de monitor, fallos reales de energía, permisos y disco lleno, latencia de interfaz y uso prolongado. Los resultados de rendimiento parciales están en PERFORMANCE.md. El alcance por versión se detalla en ROADMAP.md.
 
 ## Capturas de la ventana nativa
 

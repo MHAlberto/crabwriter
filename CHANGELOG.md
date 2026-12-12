@@ -11,3 +11,4 @@
 - Icono de cangrejo escritor rojo y sitio web con capturas. Distribución preliminar para Windows, Ubuntu y macOS con descargadores separados y sumas de verificación.
 - Actualización a zip 9.9.0 y Jiff 0.2 con prueba de compatibilidad de fechas.
 - Corrección del recuento al editar marcas Unicode junto a varios espacios. Verificación de totales y origen al deshacer y rehacer.
+- Exportación EPUB con encabezados de respaldo para documentos y capítulos sin título.
