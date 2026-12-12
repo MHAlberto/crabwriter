@@ -105,6 +105,7 @@ fn execute(store: &mut Store, t: Task) -> Result<Update, Problem> {
             Update::Library(c, r)
         }
         Task::CreateBook(t, a, n) => Update::Manuscript(store.create_book(t, a, n)?),
+        Task::ChapterCounts(id) => Update::ChapterCounts(id, store.chapter_counts(id)?),
         Task::OpenBook(p) => Update::Manuscript(store.open_book(p)?),
         Task::UpdateBook(b) => Update::Manuscript(store.update_book(b)?),
         Task::AddChapter(title) => Update::Manuscript(store.add_chapter(title)?),

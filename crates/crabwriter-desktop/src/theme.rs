@@ -61,7 +61,7 @@ pub fn apply(ctx: &Context, dark: bool) {
     v.window_fill = v.panel_fill;
     v.extreme_bg_color = Color32::from_gray(if dark { 35 } else { 246 });
     v.override_text_color = Some(ink(dark));
-    v.weak_text_color = Some(Color32::from_gray(if dark { 114 } else { 181 }));
+    v.weak_text_color = Some(Color32::from_gray(if dark { 160 } else { 115 }));
     v.selection.bg_fill = Color32::from_gray(if dark { 81 } else { 203 });
     v.selection.stroke = Stroke::new(1., ink(dark));
     v.text_cursor.stroke = Stroke::new(1.5, ink(dark));

@@ -42,6 +42,15 @@ impl eframe::App for Walk {
             "minimalista",
             "markdown",
             "extenso",
+            "barra-fija",
+            "seleccion",
+            "apariencia",
+            "herramientas",
+            "primer-capitulo",
+            "capitulo",
+            "capitulo-escrito",
+            "capitulos",
+            "proyecto",
         ];
         if self.step >= names.len() {
             self.app.allow_close = true;
@@ -77,8 +86,9 @@ impl eframe::App for Walk {
             match self.step {
                 1 => {
                     a.doc.title = "La casa del viento".into();
-                    a.body=Buffer::new("Al amanecer, la casa parecía flotar sobre el valle. El viento entraba por las rendijas de la puerta y pasaba las hojas de un cuaderno abierto.\n\n¿Quién había dejado aquella página a medias? Inés reconoció la letra de su padre antes de llegar a la firma.\n\n«Volveré cuando florezcan los naranjos».".into());
+                    a.body.replace(0..0,"Al amanecer, la casa parecía flotar sobre el valle. El viento entraba por las rendijas de la puerta y pasaba las hojas de un cuaderno abierto.\n\n¿Quién había dejado aquella página a medias? Inés reconoció la letra de su padre antes de llegar a la firma.\n\n«Volveré cuando florezcan los naranjos».",Origin::Typed);
                     a.set_selection(170..170);
+                    a.touch();
                 }
                 2 => a.view.dark = true,
                 3 => {
@@ -110,11 +120,56 @@ impl eframe::App for Walk {
                     a.body =
                         Buffer::new(("El río seguía su curso. ".repeat(20) + "\n\n").repeat(100));
                 }
+                13 => {
+                    a.body=Buffer::new("Al amanecer, la casa parecía flotar sobre el valle. El viento entraba por las rendijas de la puerta y pasaba las hojas de un cuaderno abierto.\n\n¿Quién había dejado aquella página a medias? Inés reconoció la letra de su padre antes de llegar a la firma.\n\n«Volveré cuando florezcan los naranjos».".into());
+                    a.view.scroll = 0.;
+                    a.restore = true;
+                    a.set_selection(0..0);
+                    a.view.pinned = true;
+                }
+                14 => {
+                    a.view.pinned = false;
+                    let start = a.body.text().chars().position(|c| c == '¿').unwrap();
+                    a.set_selection(start..start + 44);
+                }
+                15 => {
+                    a.set_selection(170..170);
+                    a.action(&ctx, Action::Settings);
+                }
+                16 => {
+                    a.sheet = Sheet::Tools;
+                    a.send(Task::CreateBook(
+                        "La casa del viento".into(),
+                        "Inés Duarte".into(),
+                        35000,
+                    ));
+                }
+                17 => {
+                    a.sheet = Sheet::Books;
+                    a.send(Task::AddChapter("El regreso".into()));
+                }
+                18 => {
+                    a.navigate(Task::OpenChapter(a.book.as_ref().unwrap().chapters[0].id));
+                }
+                19 => {
+                    a.body.replace(0..0,"La casa parecía flotar sobre el valle. El viento entraba por las rendijas de la puerta y pasaba las hojas de un cuaderno abierto.",Origin::Typed);
+                    a.touch();
+                    a.action(&ctx, Action::Save);
+                }
+                20 => {
+                    a.sheet = Sheet::Books;
+                    a.send(Task::AddChapter("Un cuaderno abierto".into()));
+                }
+                21 => {
+                    a.sheet = Sheet::Books;
+                    a.send(Task::AddChapter("Los naranjos".into()));
+                }
                 _ => (),
             }
         }
         self.frame += 1;
-        if self.frame >= 6 && self.app.busy == 0 {
+        assert!(self.app.error.is_empty(), "{}", self.app.error);
+        if self.frame >= 6 && self.app.busy == 0 && self.app.next.is_none() {
             ctx.send_viewport_cmd(ViewportCommand::Screenshot(egui::UserData::default()));
             self.waiting = true;
         }

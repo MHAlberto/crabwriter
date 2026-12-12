@@ -1,6 +1,6 @@
 # Sistema visual
 
-La página es continua. El cuerpo usa 20 puntos lógicos y 33 de interlínea, con ancho máximo de 744. El título usa 36. El texto de estado usa 13. El motor de ventana aplica el escalado físico. El ajuste de 150 % del recorrido es una simulación de zoom de egui.
+La página es continua. El cuerpo usa 20 puntos lógicos y 33 de interlínea, con ancho máximo de 744. En la cabecera, el título de 22 se alinea con el cuerpo. El contador de 15 y el estado de 12 ocupan el extremo derecho. En modo minimalista el título de 36 vuelve al cuerpo desplazable. La apariencia admite tamaños de 14 a 32, interlineado de 120 a 210 % y columna de 440 a 920 puntos, limitada por el espacio disponible. El motor de ventana aplica el escalado físico. El ajuste de 150 % del recorrido es una simulación de zoom de egui.
 
 | Elemento | Día | Noche |
 | --- | --- | --- |
@@ -9,4 +9,4 @@ La página es continua. El cuerpo usa 20 puntos lógicos y 33 de interlínea, co
 | Secundario | #737373 | #A0A0A0 |
 | Selección | #CBCBCB | #515151 |
 
-Lora es la fuente editorial inicial. Las alternativas incluidas se eligen en Preferencias. El menú se abre sobre la página y admite desplazamiento. Las vistas independientes regresan con Esc o Volver al texto. Evita sombras, divisores decorativos y colores de acento. Comprueba los controles con textos largos, teclado y distintas escalas antes de promover una compilación.
+Lora es la fuente editorial inicial. Las alternativas incluidas se eligen en Apariencia. La barra flotante usa tinta y fondo invertidos. Al fijarla, el mismo conjunto de acciones se sitúa debajo del título. La selección conserva los delimitadores Markdown. El menú ocupa hasta 548 puntos a la izquierda y separa navegación y contenido. Ambas columnas se desplazan por separado. Esc, la cruz y un clic fuera del panel devuelven el foco a la hoja. Las vistas independientes regresan con Esc o Volver al texto. Evita sombras, divisores decorativos y colores de acento. Comprueba los controles con textos largos, teclado y distintas escalas antes de promover una compilación.

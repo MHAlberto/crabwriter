@@ -96,7 +96,9 @@ impl Writer {
         let dark = self.view.dark;
         let ink = theme::ink(dark);
         let available = ui.available_width();
-        let width = (available - 54.).clamp(160., 744.);
+        let width = self.column(available);
+        let size = self.view.typography.size as f32;
+        let leading = size * self.view.typography.leading as f32 / 100.;
         let height = ui.available_height();
         let mut scroll = egui::ScrollArea::vertical()
             .id_salt(("page", self.generation))
@@ -109,37 +111,43 @@ impl Writer {
         let output = scroll.show(ui, |ui| {
             ui.add_space(if self.modes.typewriter {
                 (height * self.view.center - 82.).max(12.)
-            } else {
+            } else if self.modes.minimal {
                 (height * 0.105).clamp(30., 104.)
+            } else {
+                16.
             });
             let margin = ((available - width) / 2.).max(0.);
             ui.horizontal_top(|ui| {
-                ui.add_space((margin - ui.spacing().item_spacing.x).max(0.));
+                ui.add_space(margin);
                 ui.vertical(|ui| {
                     ui.set_width(width);
                     ui.spacing_mut().item_spacing.y = 0.;
-                    let title_id = egui::Id::new(("title", self.generation));
+
                     let body_id = egui::Id::new(("body", self.generation));
-                    let title = TextEdit::singleline(&mut self.doc.title)
-                        .id(title_id)
-                        .interactive(!self.modes.read)
-                        .frame(egui::Frame::NONE)
-                        .hint_text(
-                            egui::RichText::new("Sin título")
-                                .font(theme::face(self.view.font, 36.)),
-                        )
-                        .font(theme::face(self.view.font, 36.))
-                        .text_color(ink)
-                        .desired_width(width)
-                        .show(ui);
-                    if title.response.changed() {
-                        self.touch();
+                    if self.modes.minimal {
+                        let title_id = egui::Id::new(("title", self.generation));
+                        let title = TextEdit::singleline(&mut self.doc.title)
+                            .id(title_id)
+                            .interactive(!self.modes.read)
+                            .frame(egui::Frame::NONE)
+                            .hint_text(
+                                egui::RichText::new("Sin título")
+                                    .font(theme::face(self.view.font, 36.)),
+                            )
+                            .font(theme::face(self.view.font, 36.))
+                            .text_color(ink)
+                            .desired_width(width)
+                            .show(ui);
+                        if title.response.changed() {
+                            self.touch();
+                        }
+                        if title.response.lost_focus()
+                            && ui.input(|i| i.key_pressed(egui::Key::Enter))
+                        {
+                            ui.memory_mut(|m| m.request_focus(body_id));
+                        }
+                        ui.add_space(23.);
                     }
-                    if title.response.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter))
-                    {
-                        ui.memory_mut(|m| m.request_focus(body_id));
-                    }
-                    ui.add_space(23.);
                     let selecting = std::mem::take(&mut self.select);
                     if selecting {
                         let mut state = TextEdit::load_state(ui.ctx(), body_id).unwrap_or_default();
@@ -207,9 +215,9 @@ impl Writer {
                                 text,
                                 0.,
                                 TextFormat {
-                                    font_id: theme::face(self.view.font, 20.),
+                                    font_id: theme::face(self.view.font, size),
                                     color: ink,
-                                    line_height: Some(33.),
+                                    line_height: Some(leading),
                                     ..Default::default()
                                 },
                             );
@@ -224,9 +232,9 @@ impl Writer {
                             23 + self.view.dim * 2
                         });
                         let format = |color| TextFormat {
-                            font_id: theme::face(self.view.font, 20.),
+                            font_id: theme::face(self.view.font, size),
                             color,
-                            line_height: Some(33.),
+                            line_height: Some(leading),
                             ..Default::default()
                         };
                         let mut pos = 0;
@@ -240,8 +248,17 @@ impl Writer {
                                 let mut f = format(if active.contains(&a) { ink } else { gray });
                                 if modes.styled && !modes.draft {
                                     if line.starts_with('#') {
-                                        f.font_id = theme::face(self.view.font, 26.);
-                                        f.line_height = Some(42.);
+                                        f.font_id = theme::face(
+                                            self.view.font,
+                                            size * if line.starts_with("### ") {
+                                                1.1
+                                            } else if line.starts_with("## ") {
+                                                1.22
+                                            } else {
+                                                1.4
+                                            },
+                                        );
+                                        f.line_height = Some(leading * 1.35);
                                     }
                                     if line.starts_with('>') {
                                         f.italics = true;
@@ -266,13 +283,13 @@ impl Writer {
                             .id(body_id)
                             .frame(egui::Frame::NONE)
                             .desired_width(width)
-                            .font(theme::face(self.view.font, 20.))
+                            .font(theme::face(self.view.font, size))
                             .text_color(ink)
                             .desired_rows(2)
                             .min_size(egui::vec2(width, (height - 175.).max(80.)))
                             .hint_text(
                                 egui::RichText::new("Empieza a escribir...")
-                                    .font(theme::face(self.view.font, 20.)),
+                                    .font(theme::face(self.view.font, size)),
                             )
                             .layouter(&mut layout)
                             .show(ui)
@@ -305,8 +322,32 @@ impl Writer {
                         if moved && modes.focus {
                             ui.ctx().request_repaint();
                         }
+                        let caret = out
+                            .galley
+                            .pos_from_cursor(range.primary)
+                            .translate(out.galley_pos.to_vec2());
+                        if !self.selection.is_empty() {
+                            let left = out
+                                .galley
+                                .pos_from_cursor(CCursor::new(self.selection.start))
+                                .translate(out.galley_pos.to_vec2());
+                            let right = out
+                                .galley
+                                .pos_from_cursor(CCursor::new(self.selection.end))
+                                .translate(out.galley_pos.to_vec2());
+                            let anchor = if left.top() == right.top() {
+                                left.union(right)
+                            } else if ui.clip_rect().intersects(left) {
+                                left
+                            } else {
+                                caret
+                            };
+                            self.floating(ui, anchor);
+                        }
                         if (modes.typewriter && (moved || out.response.changed()))
-                            || (selecting && !self.selection.is_empty())
+                            || (selecting
+                                && !self.selection.is_empty()
+                                && !ui.clip_rect().intersects(caret))
                         {
                             let mut rect = out
                                 .galley
@@ -331,13 +372,19 @@ impl Writer {
 
 /// Sólo cambia la presentación. El cursor sigue contando todos los delimitadores.
 fn inline(job: &mut LayoutJob, mut remaining: &str, base: TextFormat) {
-    while let Some(offset) = remaining.find(['*', '`']) {
+    while let Some(offset) = remaining.find(['*', '`', '~']) {
         if offset > 0 {
             job.append(&remaining[..offset], 0., base.clone());
         }
         remaining = &remaining[offset..];
         let marker = if remaining.starts_with("**") {
             "**"
+        } else if remaining.starts_with("~~") {
+            "~~"
+        } else if remaining.starts_with('~') {
+            job.append("~", 0., base.clone());
+            remaining = &remaining[1..];
+            continue;
         } else {
             &remaining[..1]
         };
@@ -351,8 +398,10 @@ fn inline(job: &mut LayoutJob, mut remaining: &str, base: TextFormat) {
             f.coords.push(b"wght", 700.);
         } else if marker == "*" {
             f.italics = true;
+        } else if marker == "~~" {
+            f.strikethrough = egui::Stroke::new(1.25, f.color);
         } else {
-            f.font_id = egui::FontId::monospace(17.);
+            f.font_id = egui::FontId::monospace(base.font_id.size * 0.85);
         }
         job.append(&remaining[..end + 2 * n], 0., f);
         remaining = &remaining[end + 2 * n..];

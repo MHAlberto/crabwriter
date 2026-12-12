@@ -1,135 +1,15 @@
 use super::*;
 use actions::COMMANDS;
 use crabwriter_core::{Event, Level};
-use egui::{Align, Frame, Layout, RichText, Ui};
+use egui::{RichText, Ui};
 impl Writer {
-    pub(super) fn chrome(&mut self, ui: &mut Ui) {
-        let ctx = ui.ctx().clone();
-        let muted = theme::quiet(self.view.dark);
-        let normal = !self.modes.minimal
-            && !matches!(
-                self.sheet,
-                Sheet::Library
-                    | Sheet::Books
-                    | Sheet::Progress
-                    | Sheet::Review
-                    | Sheet::Settings
-                    | Sheet::Versions
-            );
-        let progress = self.session.running() && self.goal.show_progress;
-        if normal {
-            egui::Panel::top("top")
-                .show_separator_line(false)
-                .exact_size(56.)
-                .frame(
-                    Frame::NONE
-                        .fill(theme::paper(self.view.dark))
-                        .inner_margin(egui::Margin::symmetric(27, 11)),
-                )
-                .show(ui, |ui| {
-                    ui.horizontal_centered(|ui| {
-                        ui.label(RichText::new("CrabWriter").font(theme::serif(17.)));
-                        ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                            let (r, response) =
-                                ui.allocate_exact_size(egui::vec2(34., 32.), egui::Sense::click());
-                            for dy in [-5., 0., 5.] {
-                                let c = r.center() + egui::vec2(0., dy);
-                                ui.painter().line_segment(
-                                    [c - egui::vec2(9., 0.), c + egui::vec2(9., 0.)],
-                                    egui::Stroke::new(1.5, theme::ink(self.view.dark)),
-                                );
-                            }
-                            if response
-                                .on_hover_cursor(egui::CursorIcon::PointingHand)
-                                .on_hover_text("Menú")
-                                .clicked()
-                            {
-                                if self.sheet == Sheet::None {
-                                    self.action(&ctx, Action::Menu);
-                                } else {
-                                    self.dismiss();
-                                }
-                            }
-                        });
-                    });
-                });
-        }
-        if normal
-            || progress
-            || !self.error.is_empty()
-            || (!self.notice.is_empty() && !self.session.running())
-        {
-            egui::Panel::bottom("bottom")
-                .show_separator_line(false)
-                .frame(
-                    Frame::NONE
-                        .fill(theme::paper(self.view.dark))
-                        .inner_margin(egui::Margin::symmetric(28, 18)),
-                )
-                .show(ui, |ui| {
-                    if !self.error.is_empty() {
-                        ui.horizontal_wrapped(|ui| {
-                            ui.label(&self.error);
-                            if self.blocked && ui.button("Guardar como…").clicked() {
-                                self.action(&ctx, Action::Copy);
-                            }
-                            if ui.button("Cerrar aviso").clicked() {
-                                self.error.clear();
-                            }
-                        });
-                    }
-                    ui.horizontal(|ui| {
-                        let n = self.body.counts().total;
-                        let label = if progress {
-                            format!(
-                                "{} de {} palabras   ·   {} min   ·   F12 para salir",
-                                self.body.counts().retained,
-                                self.goal.words,
-                                self.started.elapsed().as_secs() / 60
-                            )
-                        } else if n == 1 {
-                            "1 palabra".into()
-                        } else {
-                            format!("{n} palabras")
-                        };
-                        ui.label(RichText::new(label).size(13.).color(muted));
-                        if self.modes.read {
-                            ui.label("Lectura");
-                        }
-                        if self.modes.draft {
-                            ui.label("Borrador");
-                        }
-                        ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                            let state = if self.blocked {
-                                "Sin guardar"
-                            } else if self.saving {
-                                "Guardando…"
-                            } else if self.dirty.pending() {
-                                "Editado"
-                            } else if self.entry.is_none() {
-                                "Sin documento"
-                            } else {
-                                "Guardado"
-                            };
-                            let r = ui.label(RichText::new(state).size(13.).color(muted));
-                            if let Some(e) = &self.entry {
-                                r.on_hover_text(e.path.display().to_string());
-                            }
-                            if !self.notice.is_empty() {
-                                ui.label(&self.notice);
-                            }
-                        });
-                    });
-                });
-        }
-    }
     pub(super) fn standalone(&mut self, ui: &mut Ui) -> bool {
         let title = match self.sheet {
             Sheet::Library => "Biblioteca",
-            Sheet::Books => "Manuscritos",
+
             Sheet::Progress => "Progreso e hitos",
             Sheet::Review => "Análisis del texto",
-            Sheet::Settings => "Preferencias",
+
             Sheet::Versions => "Revisiones",
             _ => return false,
         };
@@ -146,7 +26,7 @@ impl Writer {
                     ui.label(RichText::new(title).font(theme::serif(34.)));
                     ui.add_space(14.);
                     match self.sheet{
-                        Sheet::Library=>self.library(ui),Sheet::Books=>self.books(ui),Sheet::Progress=>self.progress(ui),Sheet::Settings=>self.settings(ui),
+                        Sheet::Library=>self.library(ui),Sheet::Progress=>self.progress(ui),
                         Sheet::Review=>{
                     let a=&self.analysis;
                     ui.label(format!("{} palabras · {} distintas",a.tokens,a.unique));
@@ -174,31 +54,14 @@ impl Writer {
     }
     pub(super) fn dialog(&mut self, ctx: &Context) {
         let sheet = self.sheet;
-        if matches!(
-            sheet,
-            Sheet::Library
-                | Sheet::Books
-                | Sheet::Progress
-                | Sheet::Review
-                | Sheet::Settings
-                | Sheet::Versions
-        ) {
-            return;
-        }
         let heading = match sheet {
-            Sheet::None => return,
-            Sheet::Menu => "CrabWriter",
             Sheet::Palette => "Comandos",
             Sheet::Search => "Buscar y reemplazar",
-            Sheet::Library => "Biblioteca",
-            Sheet::Books => "Manuscritos",
-            Sheet::Progress => "Progreso e hitos",
-            Sheet::Versions => "Revisiones",
-            Sheet::Review => "Análisis del texto",
             Sheet::Goal => "Compromiso",
             Sheet::Exit => "¿Terminar la sesión?",
-            Sheet::Settings => "Preferencias",
+
             Sheet::Export => "Exportar documento",
+            _ => return,
         };
         let mut open = true;
         let mut win = egui::Window::new(heading)
@@ -207,17 +70,11 @@ impl Writer {
             .open(&mut open)
             .resizable(false)
             .collapsible(false)
-            .default_height(if sheet == Sheet::Menu {
-                ctx.content_rect().height() - 120.
-            } else if sheet == Sheet::Goal {
-                402.
-            } else {
-                208.
-            })
-            .default_width(if sheet == Sheet::Menu { 270. } else { 405. })
+            .default_height(if sheet == Sheet::Goal { 402. } else { 208. })
+            .default_width(405.)
             .max_height((ctx.content_rect().height() - 110.).max(155.))
             .vscroll(true);
-        if matches!(sheet, Sheet::Menu | Sheet::Search) {
+        if sheet == Sheet::Search {
             win = win.anchor(egui::Align2::RIGHT_TOP, [-24., 55.]);
         } else {
             win = win.anchor(egui::Align2::CENTER_CENTER, [0., 0.]);
@@ -226,7 +83,7 @@ impl Writer {
             ui.spacing_mut().item_spacing = egui::vec2(8., 8.);
             ui.add_space(5.);
             match sheet {
-                Sheet::Menu | Sheet::Palette => self.commands(ui, sheet == Sheet::Palette),
+                Sheet::Palette => self.commands(ui),
                 Sheet::Search => self.search_panel(ui),
 
                 Sheet::Goal => self.goal_panel(ui),
@@ -247,8 +104,8 @@ impl Writer {
             self.dismiss();
         }
     }
-    fn commands(&mut self, ui: &mut Ui, palette: bool) {
-        if palette {
+    fn commands(&mut self, ui: &mut Ui) {
+        {
             let r = ui.text_edit_singleline(&mut self.fields.filter);
             if std::mem::take(&mut self.ask_focus) {
                 r.request_focus();
@@ -267,6 +124,7 @@ impl Writer {
                 Action::Typewriter => self.modes.typewriter,
                 Action::Night => self.view.dark,
                 Action::Read => self.modes.read,
+                Action::Pin => self.view.pinned,
                 Action::Draft => self.modes.draft,
                 Action::Styled => self.modes.styled,
                 _ => false,
@@ -313,14 +171,33 @@ impl Writer {
             }
         }
     }
-    fn settings(&mut self, ui: &mut Ui) {
-        ui.checkbox(&mut self.view.dark, "Tema oscuro");
+    pub(super) fn settings(&mut self, ui: &mut Ui) {
+        ui.horizontal(|ui| {
+            ui.selectable_value(&mut self.view.dark, false, "Claro");
+            ui.selectable_value(&mut self.view.dark, true, "Oscuro");
+        });
+        ui.add_space(8.);
+        ui.label(RichText::new("Tipografía").font(theme::serif(18.)));
         ui.horizontal_wrapped(|ui| {
             for (i, font) in theme::FAMILIES.iter().enumerate() {
                 ui.selectable_value(&mut self.view.font, i, *font);
             }
         });
-        ui.horizontal(|ui| {
+        let t = &mut self.view.typography;
+        ui.add(egui::Slider::new(&mut t.size, 14..=32).text("Tamaño"));
+        ui.add(
+            egui::Slider::new(&mut t.leading, 120..=210)
+                .suffix(" %")
+                .text("Interlineado"),
+        );
+        ui.add(egui::Slider::new(&mut t.column, 440..=920).text("Ancho de columna"));
+        if ui.button("Restablecer tipografía").clicked() {
+            self.view.typography = Default::default();
+            self.view.font = 0;
+        }
+        ui.add_space(8.);
+        ui.label(RichText::new("Concentración").font(theme::serif(18.)));
+        ui.horizontal_wrapped(|ui| {
             ui.selectable_value(&mut self.view.focus_kind, 0, "Párrafo");
             ui.selectable_value(&mut self.view.focus_kind, 1, "Oración");
             ui.selectable_value(&mut self.view.focus_kind, 2, "Línea visual");
@@ -328,6 +205,9 @@ impl Writer {
         ui.add(egui::Slider::new(&mut self.view.dim, 10..=100).text("Atenuación"));
         ui.add(egui::Slider::new(&mut self.view.center, 0.25..=0.75).text("Altura del cursor"));
         ui.add(egui::Slider::new(&mut self.view.idle, 5..=300).text("Inactividad (s)"));
+        ui.checkbox(&mut self.view.pinned, "Fijar barra de formato");
+    }
+    pub(super) fn bindings(&mut self, ui: &mut Ui) {
         ui.label("Para reasignar, selecciona el atajo y pulsa Ctrl o Cmd con una letra.");
         if ui.button("Restablecer atajos").clicked() {
             self.view.keys.clear();
@@ -469,17 +349,97 @@ impl Writer {
             }
         });
     }
-    fn books(&mut self, ui: &mut Ui) {
+    pub(super) fn books(&mut self, ui: &mut Ui) {
         if let Some(b) = self.book.clone() {
             if ui.button("Todos los libros").clicked() {
                 self.book = None;
+                self.fields.organize = false;
                 self.send(Task::List);
                 return;
             }
             ui.label(RichText::new(&b.title).font(theme::serif(22.)));
-            ui.label(format!("{} · Meta de {} palabras", b.author, b.target));
-            ui.label("Selecciona capítulos para exportarlos o deja la selección vacía para incluir todos.");
+            let counts: Vec<_> = b
+                .chapters
+                .iter()
+                .map(|ch| {
+                    if self
+                        .entry
+                        .as_ref()
+                        .and_then(|e| e.path.file_stem())
+                        .is_some_and(|stem| stem == ch.id.0.to_string().as_str())
+                    {
+                        Some(self.body.counts().total)
+                    } else {
+                        self.chapter_counts
+                            .iter()
+                            .find(|(id, _)| *id == ch.id)
+                            .and_then(|(_, n)| *n)
+                    }
+                })
+                .collect();
+            if !b.author.is_empty() {
+                ui.label(&b.author);
+            }
+            let total = counts.iter().copied().sum::<Option<usize>>();
+            let words = match total {
+                Some(n) if b.target > 0 => format!("{n} de {} palabras", b.target),
+                Some(n) => format!("{n} palabras"),
+                None if self.recount || self.busy > 0 => "Contando…".into(),
+                None => "Recuento incompleto".into(),
+            };
+            ui.label(format!(
+                "{} {}   ·   {words}",
+                b.chapters.len(),
+                if b.chapters.len() == 1 {
+                    "capítulo"
+                } else {
+                    "capítulos"
+                }
+            ));
+            if let Some(n) = total
+                && b.target > 0
+            {
+                ui.add(
+                    egui::ProgressBar::new(n as f32 / b.target as f32)
+                        .desired_height(3.)
+                        .fill(theme::ink(self.view.dark)),
+                );
+            }
+
+            ui.add_space(10.);
+            ui.horizontal_wrapped(|ui| {
+                ui.label(RichText::new("Capítulos").font(theme::serif(18.)));
+                ui.toggle_value(&mut self.fields.organize, "Organizar");
+            });
+            if self.fields.organize {
+                ui.label(
+                    "Marca los capítulos que deseas exportar. Sin selección se incluyen todos.",
+                );
+            } else {
+                self.fields.selected.clear();
+            }
             for (i, ch) in b.chapters.iter().enumerate() {
+                if !self.fields.organize {
+                    let title = format!(
+                        "{:02}    {}{}",
+                        i + 1,
+                        ch.title,
+                        if ch.done { "   ·  Listo" } else { "" }
+                    );
+                    let count = counts[i].map_or_else(|| "—".into(), |n| format!("{n} pal."));
+                    let button = egui::Button::new("")
+                        .left_text(RichText::new(title).size(15.))
+                        .right_text(RichText::new(count).color(theme::quiet(self.view.dark)))
+                        .truncate();
+                    if ui
+                        .add_sized([ui.available_width(), 27.], button)
+                        .on_hover_text(&ch.title)
+                        .clicked()
+                    {
+                        self.navigate(Task::OpenChapter(ch.id));
+                    }
+                    continue;
+                }
                 ui.horizontal_wrapped(|ui| {
                     let mut selected = self.fields.selected.contains(&ch.id);
                     if ui.checkbox(&mut selected, "").changed() {
@@ -492,6 +452,14 @@ impl Writer {
                     if ui.button(&ch.title).clicked() {
                         self.navigate(Task::OpenChapter(ch.id));
                     }
+                    ui.label(
+                        RichText::new(
+                            counts[i].map_or_else(|| "—".into(), |n| format!("{n} pal.")),
+                        )
+                        .color(theme::quiet(self.view.dark)),
+                    );
+                });
+                ui.horizontal_wrapped(|ui| {
                     for (key, j) in [("Subir", i.wrapping_sub(1)), ("Bajar", i + 1)] {
                         if ui
                             .add_enabled(j < b.chapters.len(), egui::Button::new(key))
@@ -522,7 +490,8 @@ impl Writer {
                 }
             });
             if !b.chapters.is_empty() {
-                self.export_panel(ui, true);
+                ui.add_space(10.);
+                ui.collapsing("Exportar proyecto", |ui| self.export_panel(ui, true));
             }
         } else {
             for (i, p) in self.catalog.books.clone().into_iter().enumerate() {
@@ -555,7 +524,7 @@ impl Writer {
             }
         }
     }
-    fn progress(&self, ui: &mut Ui) {
+    fn progress(&mut self, ui: &mut Ui) {
         let today = chrono::Local::now().date_naive();
         let stats = crabwriter_core::stats::Summary::calculate(&self.records, today);
         let days = &stats.days;
@@ -567,8 +536,9 @@ impl Writer {
             stats.month
         ));
         ui.label(format!(
-            "{} días   ·   Racha actual {}   ·   Mejor racha {}",
+            "{} {}   ·   Racha actual {}   ·   Mejor racha {}",
             days.len(),
+            if days.len() == 1 { "día" } else { "días" },
             stats.streak,
             stats.best
         ));
@@ -583,36 +553,7 @@ impl Writer {
                 stats.total as f64 * 60. / stats.seconds as f64
             ));
         }
-        ui.label("Últimas 12 semanas · palabras por día");
-        let today = chrono::Local::now().date_naive();
-        egui::Grid::new("calendar")
-            .spacing([3., 3.])
-            .show(ui, |ui| {
-                for d in 0..7 {
-                    for w in 0..12 {
-                        let date = today - chrono::Duration::days(83 - (7 * w + d));
-                        let n = days.get(&date).copied().unwrap_or(0);
-                        let (r, res) =
-                            ui.allocate_exact_size(egui::vec2(14., 14.), egui::Sense::hover());
-                        let gray = if n == 0 {
-                            232
-                        } else {
-                            185 - (n / 6).min(160) as u8
-                        };
-                        ui.painter().rect_filled(
-                            r,
-                            0.,
-                            egui::Color32::from_gray(if self.view.dark {
-                                255 - gray
-                            } else {
-                                gray
-                            }),
-                        );
-                        res.on_hover_text(format!("{date} · {n} palabras"));
-                    }
-                    ui.end_row();
-                }
-            });
+        self.calendar(ui, days);
         ui.label(RichText::new("Hitos").font(theme::serif(21.)));
         for title in stats.milestones() {
             ui.label(title);
@@ -623,8 +564,21 @@ impl Writer {
         {
             ui.label(format!("Próximo · {t} · {n} palabras"));
         }
-        ui.label("Sesiones registradas al terminar o cambiar de documento");
-        for r in self.records.iter().rev().take(20) {
+        ui.label(RichText::new("Sesiones").font(theme::serif(21.)));
+        if !self
+            .records
+            .iter()
+            .any(|r| self.chosen_day.is_none_or(|d| r.date == d))
+        {
+            ui.label("Sin sesiones registradas en este periodo.");
+        }
+        for r in self
+            .records
+            .iter()
+            .rev()
+            .filter(|r| self.chosen_day.is_none_or(|d| r.date == d))
+            .take(20)
+        {
             ui.label(format!(
                 "{}   {} palabras   {} s activos de {} s",
                 r.date, r.written, r.active_seconds, r.seconds

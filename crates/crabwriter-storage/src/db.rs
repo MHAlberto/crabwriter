@@ -10,11 +10,11 @@ pub(super) fn initialize(db: &Database) -> Result<Catalog> {
         let mut t = w.open_table(META).map_err(data)?;
         let schema = t.get("schema").map_err(data)?.map(|s| s.value().to_owned());
         match schema.as_deref() {
-            None | Some("0") => {
+            None | Some("0" | "1") => {
                 w.open_table(SESSIONS).map_err(data)?;
-                t.insert("schema", "1").map_err(data)?;
+                t.insert("schema", "2").map_err(data)?;
             }
-            Some("1") => (),
+            Some("2") => (),
             _ => return Err(Error::Invalid("versión de perfil desconocida")),
         }
         match t.get("catalog").map_err(data)? {

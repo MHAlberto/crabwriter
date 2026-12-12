@@ -6,6 +6,8 @@ use std::path::PathBuf;
 #[derive(Default, Clone, Debug, Serialize, Deserialize, PartialEq)]
 #[serde(default)]
 pub struct View {
+    pub typography: Typography,
+    pub pinned: bool,
     pub cursor: usize,
     pub scroll: f32,
     pub dark: bool,
@@ -15,6 +17,29 @@ pub struct View {
     pub focus_kind: u8,
     pub dim: u8,
     pub center: f32,
+}
+#[derive(Clone, Copy, Debug, Serialize, Deserialize, PartialEq)]
+#[serde(default)]
+pub struct Typography {
+    pub size: u16,
+    pub leading: u16,
+    pub column: u16,
+}
+impl Default for Typography {
+    fn default() -> Self {
+        Self {
+            size: 20,
+            leading: 165,
+            column: 744,
+        }
+    }
+}
+impl Typography {
+    pub fn normalize(&mut self) {
+        self.size = self.size.clamp(14, 32);
+        self.leading = self.leading.clamp(120, 210);
+        self.column = self.column.clamp(440, 920);
+    }
 }
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct Entry {
@@ -82,6 +107,7 @@ pub enum Task {
     Archive(Id),
     CreateBook(String, String, usize),
     OpenBook(PathBuf),
+    ChapterCounts(Id),
     UpdateBook(Book),
     AddChapter(String),
     OpenChapter(Id),
@@ -101,6 +127,7 @@ pub enum Update {
     Cancelled,
     Library(Catalog, Vec<Record>),
     Manuscript(Book),
+    ChapterCounts(Id, Vec<(Id, Option<usize>)>),
     Exported(PathBuf),
     Analysis(Analysis),
     Versions(Vec<PathBuf>),

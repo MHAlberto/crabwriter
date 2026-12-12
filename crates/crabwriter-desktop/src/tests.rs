@@ -132,6 +132,10 @@ fn close_saves_latest_edit_and_reopens_profile() -> Result<(), Box<dyn std::erro
     app.action(&ctx, Action::Save);
     draw(&mut app, &ctx, vec![Event::Text(" más".into())]);
     app.view.dark = true;
+    app.view.typography.size = 25;
+    app.view.typography.column = 640;
+    app.view.typography.leading = 152;
+    app.view.pinned = true;
     app.closing = true;
     wait(&mut app, &ctx);
     assert!(app.allow_close);
@@ -142,6 +146,116 @@ fn close_saves_latest_edit_and_reopens_profile() -> Result<(), Box<dyn std::erro
     let mut app = Writer::new(&ctx, Some(dir.path().into()))?;
     wait(&mut app, &ctx);
     assert_eq!(app.body.text(), "una más");
-    assert!(app.view.dark);
+    assert!(app.view.dark && app.view.pinned);
+    assert_eq!(
+        (
+            app.view.typography.size,
+            app.view.typography.column,
+            app.view.typography.leading
+        ),
+        (25, 640, 152)
+    );
+    Ok(())
+}
+
+#[test]
+fn markdown_blocks_and_inline_keep_unicode_and_undo_groups()
+-> Result<(), Box<dyn std::error::Error>> {
+    let dir = tempfile::tempdir()?;
+    let ctx = Context::default();
+    let mut app = Writer::new(&ctx, Some(dir.path().into()))?;
+    wait(&mut app, &ctx);
+    let s = "Árbol\nnin\u{303}o\nfin";
+    draw(&mut app, &ctx, vec![Event::Text(s.into())]);
+    app.set_selection(0..12);
+    app.action(&ctx, Action::Numbers);
+    assert_eq!(app.body.text(), "1. Árbol\n2. nin\u{303}o\nfin");
+    app.action(&ctx, Action::H2);
+    assert_eq!(app.body.text(), "## Árbol\n## nin\u{303}o\nfin");
+    app.action(&ctx, Action::H2);
+    assert_eq!(app.body.text(), s);
+    app.action(&ctx, Action::Undo);
+    assert_eq!(app.body.text(), "## Árbol\n## nin\u{303}o\nfin");
+    app.action(&ctx, Action::Redo);
+    app.set_selection(6..11);
+    app.action(&ctx, Action::Strike);
+    assert_eq!(app.body.text(), "Árbol\n~~nin\u{303}o~~\nfin");
+    app.action(&ctx, Action::Strike);
+    assert_eq!(app.body.text(), s);
+    app.action(&ctx, Action::Read);
+    app.action(&ctx, Action::Bold);
+    assert_eq!(app.body.text(), s);
+    Ok(())
+}
+fn click(app: &mut Writer, ctx: &Context, x: f32, y: f32) {
+    let pos = egui::pos2(x, y);
+    draw(app, ctx, vec![Event::PointerMoved(pos)]);
+    for pressed in [true, false] {
+        draw(
+            app,
+            ctx,
+            vec![Event::PointerButton {
+                pos,
+                button: egui::PointerButton::Primary,
+                pressed,
+                modifiers: Modifiers::NONE,
+            }],
+        );
+    }
+    draw(app, ctx, vec![]);
+}
+#[test]
+fn pointer_opens_drawer_and_format_controls() -> Result<(), Box<dyn std::error::Error>> {
+    let dir = tempfile::tempdir()?;
+    let ctx = Context::default();
+    let mut app = Writer::new(&ctx, Some(dir.path().into()))?;
+    wait(&mut app, &ctx);
+    draw(&mut app, &ctx, vec![Event::Text("La lluvia".into())]);
+    click(&mut app, &ctx, 30., 38.);
+    assert!(app.sheet == Sheet::Menu);
+    wait(&mut app, &ctx);
+    click(&mut app, &ctx, 820., 330.);
+    assert!(app.sheet == Sheet::None);
+    click(&mut app, &ctx, 152., 68.);
+    assert!(app.view.pinned);
+    app.set_selection(3..9);
+    draw(&mut app, &ctx, vec![]);
+    click(&mut app, &ctx, 152., 71.);
+    assert_eq!(app.body.text(), "La **lluvia**");
+    app.action(&ctx, Action::Pin);
+    for _ in 0..4 {
+        draw(&mut app, &ctx, vec![]);
+    }
+    let rect = ctx
+        .memory(|m| m.area_rect(egui::Id::new("selection-tools")))
+        .unwrap();
+    click(&mut app, &ctx, rect.left() + 21., rect.center().y);
+    assert_eq!(app.body.text(), "La lluvia");
+    click(&mut app, &ctx, 850., 37.);
+    assert!(app.sheet == Sheet::Progress);
+    wait(&mut app, &ctx);
+    draw(&mut app, &ctx, vec![key(Key::Escape)]);
+    app.action(&ctx, Action::Settings);
+    draw(&mut app, &ctx, vec![key(Key::Escape)]);
+    assert!(app.sheet == Sheet::None);
+    Ok(())
+}
+
+#[test]
+fn queued_chapters_get_one_complete_count() -> Result<(), Box<dyn std::error::Error>> {
+    let dir = tempfile::tempdir()?;
+    let ctx = Context::default();
+    let mut app = Writer::new(&ctx, Some(dir.path().into()))?;
+    wait(&mut app, &ctx);
+    app.sheet = Sheet::Books;
+    app.send(Task::CreateBook("Prueba".into(), String::new(), 500));
+    wait(&mut app, &ctx);
+    app.action(&ctx, Action::Books);
+    for chapter in ["Uno", "Dos", "Tres"] {
+        app.send(Task::AddChapter(chapter.into()));
+    }
+    wait(&mut app, &ctx);
+    assert_eq!(app.chapter_counts.len(), 3);
+    assert!(app.chapter_counts.iter().all(|(_, n)| *n == Some(0)));
     Ok(())
 }

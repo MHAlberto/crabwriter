@@ -70,6 +70,23 @@ impl Store {
         }
         Ok(chapter_path(p, id))
     }
+    /// Lee un capítulo cada vez. Una ausencia nunca cuenta como cero palabras.
+    pub fn chapter_counts(&self, id: Id) -> Result<Vec<(Id, Option<usize>)>> {
+        let (p, b, h) = self.book.as_ref().ok_or(Error::Invalid("sin libro"))?;
+        if b.id != id {
+            return Err(Error::Conflict);
+        }
+        verify(p, *h)?;
+        Ok(b.chapters
+            .iter()
+            .map(|ch| {
+                let n = read(&chapter_path(p, ch.id))
+                    .ok()
+                    .map(|s| crabwriter_editor::words(&Document::parse(&s).body));
+                (ch.id, n)
+            })
+            .collect())
+    }
     pub fn compile(&self, ids: &[Id]) -> Result<Vec<Document>> {
         let (p, b, h) = self.book.as_ref().ok_or(Error::Invalid("sin libro"))?;
         verify(p, *h)?;

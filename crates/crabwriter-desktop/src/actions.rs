@@ -12,6 +12,13 @@ pub(super) enum Action {
     Replace,
     Bold,
     Italic,
+    Strike,
+    H1,
+    H2,
+    H3,
+    Bullets,
+    Numbers,
+    Pin,
     Library,
     Focus,
     Typewriter,
@@ -33,12 +40,13 @@ pub(super) enum Action {
 }
 use Action::*;
 pub(super) const COMMANDS: &[(Action, &str, &str)] = &[
+    (Menu, "Menú", "M"),
     (New, "Nuevo documento", "N"),
     (Open, "Abrir archivo…", "O"),
     (Save, "Guardar", "S"),
     (Copy, "Guardar como…", "+S"),
     (Library, "Biblioteca", "+L"),
-    (Books, "Manuscritos", "+B"),
+    (Books, "Proyectos", "+B"),
     (Export, "Exportar…", "+E"),
     (Find, "Buscar", "F"),
     (Replace, "Reemplazar", "H"),
@@ -46,6 +54,13 @@ pub(super) const COMMANDS: &[(Action, &str, &str)] = &[
     (Redo, "Rehacer", "Y"),
     (Bold, "Negrita", "B"),
     (Italic, "Cursiva", "I"),
+    (Strike, "Tachado", "+X"),
+    (H1, "Encabezado 1", "1"),
+    (H2, "Encabezado 2", "2"),
+    (H3, "Encabezado 3", "3"),
+    (Bullets, "Lista con viñetas", "8"),
+    (Numbers, "Lista numerada", "7"),
+    (Pin, "Fijar barra de formato", "+K"),
     (Styled, "Estilo Markdown", "+D"),
     (Minimal, "Minimalista", "+M"),
     (Focus, "Concentración", "+F"),
@@ -59,7 +74,7 @@ pub(super) const COMMANDS: &[(Action, &str, &str)] = &[
     (Review, "Análisis del texto", "+I"),
     (Versions, "Revisiones", "+V"),
     (Palette, "Paleta de comandos", "+P"),
-    (Settings, "Preferencias", ","),
+    (Settings, "Apariencia", ","),
 ];
 impl Writer {
     pub(super) fn key(&self, a: Action) -> String {
@@ -161,10 +176,20 @@ impl Writer {
             return;
         }
         for &(a, _, _) in COMMANDS {
-            if self.session.running() && !matches!(a, Undo | Redo | Bold | Italic | Save) {
+            if self.session.running()
+                && !matches!(
+                    a,
+                    Undo | Redo | Bold | Italic | Strike | H1 | H2 | H3 | Bullets | Numbers | Save
+                )
+            {
                 continue;
             }
-            if (title || self.sheet != Sheet::None) && matches!(a, Undo | Redo | Bold | Italic) {
+            if (title || self.sheet != Sheet::None)
+                && matches!(
+                    a,
+                    Undo | Redo | Bold | Italic | Strike | H1 | H2 | H3 | Bullets | Numbers
+                )
+            {
                 continue;
             }
             let key = self.key(a);
@@ -205,9 +230,15 @@ impl Writer {
         }
     }
     pub(super) fn action(&mut self, ctx: &Context, a: Action) {
-        if self.session.running() && !matches!(a, Undo | Redo | Bold | Italic | Save) {
+        if self.session.running()
+            && !matches!(
+                a,
+                Undo | Redo | Bold | Italic | Strike | H1 | H2 | H3 | Bullets | Numbers | Save
+            )
+        {
             return;
         }
+        self.fields.capture = None;
         if self.sheet == Sheet::Goal {
             self.session.apply(crabwriter_core::Event::Cancel);
         }
@@ -231,35 +262,28 @@ impl Writer {
                     self.touch();
                 }
             }
-            Bold | Italic if !self.modes.read && !self.modes.draft => {
-                let marker = if a == Bold { "**" } else { "*" };
-                let start = self.selection.start + marker.len();
-                let end = self.selection.end + marker.len();
-                self.body.boundary();
-                self.body.replace(
-                    self.selection.end..self.selection.end,
-                    marker,
-                    Origin::Existing,
-                );
-                self.body.replace(
-                    self.selection.start..self.selection.start,
-                    marker,
-                    Origin::Existing,
-                );
-                self.body.boundary();
-                self.touch();
-                self.set_selection(start..end);
+            Bold | Italic | Strike | H1 | H2 | H3 | Bullets | Numbers
+                if !self.modes.read && !self.modes.draft && !self.composing =>
+            {
+                self.format_action(a)
             }
+            Pin => self.view.pinned = !self.view.pinned,
             Find | Replace => {
                 self.sheet = Sheet::Search;
                 if !self.selection.is_empty() {
                     self.fields.query = self.selected().into();
                 }
             }
-            Menu => self.sheet = Sheet::Menu,
+            Menu => {
+                self.sheet = Sheet::Menu;
+                self.send(Task::List);
+            }
             Palette => self.sheet = Sheet::Palette,
             Settings => self.sheet = Sheet::Settings,
             Library | Progress | Books => {
+                if a == Books && self.book.is_some() {
+                    self.recount = true;
+                }
                 if a == Progress {
                     self.finish_record(None);
                 }
@@ -268,7 +292,9 @@ impl Writer {
                     Books => Sheet::Books,
                     _ => Sheet::Progress,
                 };
-                self.send(Task::List);
+                if a != Books || self.book.is_none() {
+                    self.send(Task::List);
+                }
             }
             Versions => {
                 self.sheet = Sheet::Versions;

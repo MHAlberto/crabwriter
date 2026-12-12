@@ -2,6 +2,10 @@
 mod vocabulary;
 
 mod actions;
+mod calendar;
+mod chrome;
+mod drawer;
+mod format;
 mod page;
 mod panels;
 mod session;
@@ -48,6 +52,8 @@ enum Sheet {
     #[default]
     None,
     Menu,
+    Tools,
+    Shortcuts,
     Palette,
     Settings,
     Search,
@@ -81,6 +87,7 @@ struct Fields {
     author: String,
     target: usize,
     chapter: String,
+    organize: bool,
     selected: Vec<Id>,
     capture: Option<Action>,
     archive: bool,
@@ -121,6 +128,10 @@ struct Writer {
     catalog: Catalog,
     records: Vec<Record>,
     book: Option<Book>,
+    recount: bool,
+    chapter_counts: Vec<(Id, Option<usize>)>,
+    month: chrono::NaiveDate,
+    chosen_day: Option<chrono::NaiveDate>,
     analysis: Analysis,
     versions: Vec<PathBuf>,
     theme: Option<bool>,
@@ -167,6 +178,10 @@ impl Writer {
             catalog: Catalog::default(),
             records: vec![],
             book: None,
+            chapter_counts: vec![],
+            recount: false,
+            month: calendar::month_start(chrono::Local::now().date_naive()),
+            chosen_day: None,
             analysis: Analysis::default(),
             versions: vec![],
             theme: None,
@@ -265,6 +280,7 @@ impl Writer {
                     self.body = Buffer::new(std::mem::take(&mut page.doc.body));
                     self.doc = page.doc;
                     self.view = page.entry.view.clone();
+                    self.view.typography.normalize();
                     if self.view.idle == 0 {
                         self.view.idle = 60;
                     }
@@ -309,8 +325,15 @@ impl Writer {
                     self.records = r;
                 }
                 Update::Manuscript(b) => {
+                    self.recount = true;
+                    self.chapter_counts.clear();
                     self.book = Some(b);
                     self.fields.selected.clear();
+                }
+                Update::ChapterCounts(id, counts) => {
+                    if self.book.as_ref().is_some_and(|b| b.id == id) {
+                        self.chapter_counts = counts;
+                    }
                 }
                 Update::Exported(p) => {
                     self.notice = format!(
@@ -349,6 +372,13 @@ impl Writer {
     }
     fn drive(&mut self, ctx: &Context) {
         if self.busy != 0 {
+            return;
+        }
+        if std::mem::take(&mut self.recount)
+            && self.sheet == Sheet::Books
+            && let Some(b) = &self.book
+        {
+            self.send(Task::ChapterCounts(b.id));
             return;
         }
         if self.closing && self.entry.is_none() {
@@ -418,6 +448,7 @@ impl Writer {
                 ui.centered_and_justified(|ui|{ui.label("No se pudo restaurar el documento. Usa el menú para abrir otro archivo.");});
             }
         });
+        self.drawer(&ctx);
         self.dialog(&ctx);
         self.drive(&ctx);
     }
