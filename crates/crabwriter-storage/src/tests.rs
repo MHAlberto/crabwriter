@@ -209,3 +209,87 @@ fn schema_two_is_backed_up_and_preserves_preferences() -> Result<()> {
     );
     Ok(())
 }
+
+#[test]
+fn migration_requires_a_writable_backup_destination() -> Result<()> {
+    use redb::{ReadableDatabase, ReadableTable, TableDefinition};
+    let dir = tempfile::tempdir()?;
+    let root = dir.path();
+    let mut s = Store::new(root.into())?;
+    let id = s.blank()?.entry.id;
+    s.save(snapshot("texto anterior"), None)?;
+    let meta = TableDefinition::<&str, &str>::new("meta");
+    let w = s.db.begin_write().map_err(data)?;
+    w.open_table(meta)
+        .map_err(data)?
+        .insert("schema", "2")
+        .map_err(data)?;
+    w.commit().map_err(data)?;
+    drop(s);
+
+    // El destino deja de estar disponible después de crear el perfil.
+    fs::rename(root.join("backups"), root.join("fuera"))?;
+    assert!(matches!(db::open(root), Err(Error::Io(_))));
+    {
+        let db = redb::Database::open(root.join("activity.redb")).map_err(data)?;
+        let tx = db.begin_read().map_err(data)?;
+        let t = tx.open_table(meta).map_err(data)?;
+        assert_eq!(t.get("schema").map_err(data)?.unwrap().value(), "2");
+    }
+    fs::rename(root.join("fuera"), root.join("backups"))?;
+    let mut s = Store::new(root.into())?;
+    let page = s.resume()?;
+    assert_eq!(page.entry.id, id);
+    assert_eq!(page.doc.body, "texto anterior");
+    assert_eq!(page.entry.view.cursor, 3);
+    Ok(())
+}
+
+#[test]
+fn read_only_document_retains_original_and_can_be_saved_as_a_copy() -> Result<()> {
+    let dir = tempfile::tempdir()?;
+    let mut s = Store::new(dir.path().into())?;
+    let path = s.blank()?.entry.path;
+    s.save(snapshot("original"), None)?;
+    let original = fs::metadata(&path)?.permissions();
+    let mut locked = original.clone();
+    locked.set_readonly(true);
+    fs::set_permissions(&path, locked)?;
+    let result = s.save(snapshot("nuevo contenido"), None);
+    fs::set_permissions(&path, original)?;
+    assert!(matches!(result, Err(Error::Io(e)) if e.kind() == io::ErrorKind::PermissionDenied));
+    let copy = dir.path().join("copia.md");
+    s.save(snapshot("nuevo contenido"), Some(copy.clone()))?;
+    assert_eq!(read(&path)?, "original");
+    assert_eq!(read(&copy)?, "nuevo contenido");
+    Ok(())
+}
+
+#[test]
+fn hundred_chapters_refresh_counts_and_keep_manuscript_order() -> Result<()> {
+    let dir = tempfile::tempdir()?;
+    let mut s = Store::new(dir.path().into())?;
+    let mut b = s.create_book("Manuscrito".into(), "".into(), 1000)?;
+    for n in 1..=100 {
+        b = s.add_chapter(format!("Capítulo {n}"))?;
+    }
+    let first = b.chapters[0].id;
+    let last = b.chapters[99].id;
+    let file = s.chapter(last)?;
+    fs::write(&file, "# Cierre\n\nUna voz")?;
+    let before = s.chapter_counts(b.id)?;
+    assert_eq!(before.len(), 100);
+    assert_eq!(before[99], (last, Some(2)));
+    // Mismo número de bytes. Sólo cambia el contenido.
+    fs::write(&file, "# Cierre\n\nSilente")?;
+    assert!(b.reorder(99, 0));
+    let b = s.update_book(b)?;
+    let after = s.chapter_counts(b.id)?;
+    assert_eq!(after[0], (last, Some(1)));
+    assert_eq!(after[1..], before[..99]);
+    let docs = s.compile(&[first, last])?;
+    assert_eq!(docs.len(), 2);
+    assert_eq!(docs[0].body, "Silente");
+    assert_eq!(docs[1].title, "Capítulo 1");
+    Ok(())
+}
