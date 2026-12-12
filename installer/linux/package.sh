@@ -1,0 +1,38 @@
+#!/usr/bin/env bash
+set -euo pipefail
+version=$(sed -n 's/^version="\(.*\)"/\1/p' Cargo.toml)
+out="dist/CrabWriter-$version-linux-x86_64"
+pkg=$(mktemp -d)
+install -Dm755 dist/crabwriter "$pkg/usr/bin/crabwriter"
+install -Dm644 assets/brand/icon.png "$pkg/usr/share/icons/hicolor/256x256/apps/crabwriter.png"
+mkdir -p "$pkg/DEBIAN" "$pkg/usr/share/doc/crabwriter" "$pkg/usr/share/applications"
+cp README.md LICENSE assets/fonts/*.txt dist/THIRD_PARTY.txt "$pkg/usr/share/doc/crabwriter/"
+cat > "$pkg/usr/share/applications/crabwriter.desktop" <<'ENTRY'
+[Desktop Entry]
+Type=Application
+Name=CrabWriter
+Comment=Escritura y organización de manuscritos
+Icon=crabwriter
+Exec=crabwriter
+Terminal=false
+Categories=Office;WordProcessor;
+ENTRY
+cat > "$pkg/DEBIAN/control" <<EOF
+Package: crabwriter
+Version: ${version/-/~}
+Section: editors
+Priority: optional
+Architecture: amd64
+Maintainer: M. H. Alberto <178853318+MHAlberto@users.noreply.github.com>
+Depends: libc6 (>= 2.39), libgcc-s1, libgl1, libxkbcommon0, libwayland-client0, libx11-6, libxcb1, libxkbcommon-x11-0
+Recommends: xdg-desktop-portal
+Description: Editor local de escritura y desarrollo literario
+EOF
+dpkg-deb --root-owner-group --build "$pkg" "$out.deb"
+dpkg-deb --info "$out.deb"
+sudo apt-get install -y "./$out.deb"
+cmp dist/crabwriter /usr/bin/crabwriter
+CRABWRITER_INSTALLER_SHA256=$(sha256sum "$out.deb"|cut -d' ' -f1) cargo build -p xtask --release --locked --bin descargar
+tar -czf "$out-descargador.tar.gz" -C target/release descargar
+mkdir -p publish
+cp "$out.deb" "$out.zip" "$out-descargador.tar.gz" publish/

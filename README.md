@@ -1,16 +1,26 @@
+<img src="assets/brand/icon.png" width="110" alt="Cangrejo escritor">
+
 # CrabWriter
+
+[Página web](https://mhalberto.github.io/crabwriter/) · [Descargas y SHA-256](https://github.com/MHAlberto/crabwriter/releases) · [Guía de instalación](https://github.com/MHAlberto/crabwriter/blob/main/installer/NOTAS.md)
 
 **El oficio de escribir.** · M. H. Alberto
 
-Editor nativo local para Windows en desarrollo, versión 0.1.0-dev. Se abre sobre una hoja en blanco o en el último texto. Escribe en el cuerpo o pulsa el título. El menú se abre arriba a la izquierda o con Ctrl+M. El contador a la derecha del título mide el cuerpo. Pasa el puntero sobre la cifra para localizar el archivo o pulsa para consultar el calendario.
+Editor nativo local para Windows, Linux y macOS en desarrollo, versión 0.1.0-dev. Se abre sobre una hoja en blanco o en el último texto. Escribe en el cuerpo o pulsa el título. El menú se abre arriba a la izquierda o con Ctrl+M. El contador a la derecha del título mide el cuerpo. Pasa el puntero sobre la cifra para localizar el archivo o pulsa para consultar el calendario.
 
-**Perfil de desarrollo.** Esta compilación migra el perfil local al esquema 2 al abrirlo. El ejecutable anterior no reconoce esa versión. Si quieres poder volver atrás, conserva una copia del perfil con CrabWriter cerrado. Los manuscritos siguen en Markdown.
+**Perfil de desarrollo.** Esta compilación migra el perfil local al esquema 3 al abrirlo. Antes de actualizar la base de datos se crea una copia en backups/. El ejecutable anterior no reconoce esa versión. Si quieres poder volver atrás, conserva una copia del perfil con CrabWriter cerrado. Los manuscritos siguen en Markdown.
+
+## Ventana y progreso
+
+En Windows arrastra el espacio vacío de la cabecera para mover la ventana. Un doble clic alterna maximizar y restaurar. El botón de cierre espera al guardado. Para mantener el marco de Windows inicia con `crabwriter.exe --marco-del-sistema`. Linux y macOS usan los controles de su escritorio. En Apariencia puedes ocultar la cabecera al concentrarte y recuperarla con Tab o al acercar el puntero arriba.
+
+En Calendario selecciona Todo para ajustar las metas diaria y semanal. Puedes filtrar por documento, por proyecto abierto y por día.
 
 ## Primeros pasos
 
-- Ejecuta `crabwriter.exe` desde el ZIP extraído o compila con `cargo run --release --locked`. Se necesitan Rust 1.96.0 y un enlazador nativo para compilar. La aplicación funciona sin cuenta y sin red.
+- Ejecuta `crabwriter.exe` desde el ZIP extraído o compila con `cargo run --release --locked`. Se necesitan Rust 1.96.0 y un enlazador nativo para compilar. Windows necesita el SDK con rc.exe. La aplicación funciona sin cuenta y sin red.
 - Ctrl+N crea un borrador local. Ctrl+O abre Markdown o TXT UTF-8. **Se autoguarda en el archivo abierto**, incluso en TXT. Si deseas mantener un original intacto, usa Ctrl+Shift+S al abrirlo y elige un nombre nuevo antes de editar. Ctrl+S fuerza el guardado. Consulta las [garantías y límites](docs/STORAGE.md).
-- Ctrl+F busca texto literal y Ctrl+H abre el reemplazo por coincidencia. Selecciona texto para mostrar la barra flotante. La flecha bajo el título o Ctrl+Shift+K fija y oculta la barra. Ctrl+B, Ctrl+I y Ctrl+Shift+X alternan negrita, cursiva y tachado. Ctrl+1 a Ctrl+3 aplican encabezados y Ctrl+7 y Ctrl+8 alternan listas numeradas y con viñetas. Ctrl+Z y Ctrl+Y deshacen y rehacen. Ctrl+Shift+P filtra los comandos. En macOS se usa Command.
+- Ctrl+F busca texto literal y Ctrl+H abre el reemplazo por coincidencia. Selecciona texto para mostrar la barra flotante. Usa Aa en la cabecera o Ctrl+Shift+K para fijar y ocultar la barra. Ctrl+B, Ctrl+I y Ctrl+Shift+X alternan negrita, cursiva y tachado. Ctrl+1 a Ctrl+3 aplican encabezados y Ctrl+7 y Ctrl+8 alternan listas numeradas y con viñetas. Ctrl+Z y Ctrl+Y deshacen y rehacen. Ctrl+Shift+P filtra los comandos. En macOS se usa Command.
 - Ctrl+Shift+M oculta los controles, Ctrl+Shift+F atenúa el entorno, Ctrl+Shift+T centra el cursor y F11 alterna pantalla completa. Esc sale de los modos. En Escritura encontrarás lectura y borrador. Apariencia ajusta la fuente, el tamaño, el ancho de columna, el interlineado y el foco.
 - Ctrl+Shift+Enter configura un compromiso. **F12 termina la sesión de inmediato dentro de la aplicación.** Lee [el alcance y las salidas](docs/COMMITMENT_MODE.md) antes de probarlo.
 - Ctrl+Shift+L abre la biblioteca. Ctrl+Shift+B crea un libro y organiza capítulos. Usa Organizar para cambiar el orden o seleccionar capítulos. En Exportar proyecto, una selección vacía incluye el libro completo. Usa Ctrl+Shift+G para consultar el progreso.
@@ -24,4 +34,4 @@ Markdown conserva las marcas. TXT, EPUB y DOCX tienen una presentación básica 
 
 [Comparación visual con Poe](docs/POE_WRITER.md) · [Validación](docs/VALIDATION.md) · [Arquitectura](docs/ARCHITECTURE.md) · [Plan y límites](docs/ROADMAP.md) · [Desarrollo](CONTRIBUTING.md) · [Privacidad](docs/PRIVACY.md)
 
-El paquete de desarrollo no está firmado. Conserva copias independientes de manuscritos importantes. Las fuentes incluidas se distribuyen con sus licencias OFL. La licencia de distribución del código propio queda a decisión del titular.
+Esta versión preliminar carece de firma de distribución y notarización. Conserva copias independientes de manuscritos importantes. Las fuentes incluidas se distribuyen con sus licencias OFL. La licencia de distribución del código propio queda a decisión del titular.

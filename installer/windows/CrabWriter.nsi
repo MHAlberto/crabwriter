@@ -1,4 +1,6 @@
 Unicode true
+Icon "..\..\assets\brand\crabwriter.ico"
+UninstallIcon "..\..\assets\brand\crabwriter.ico"
 Name "CrabWriter 0.1.0-dev"
 OutFile "..\..\dist\CrabWriter-0.1.0-dev-windows-x86_64-setup.exe"
 InstallDir "$LOCALAPPDATA\Programs\CrabWriter"
@@ -14,6 +16,7 @@ Section "CrabWriter"
   File "..\..\dist\THIRD_PARTY.txt"
   File "..\..\assets\fonts\*.txt"
   File "..\..\README.md"
+  File "..\..\LICENSE"
   WriteUninstaller "$INSTDIR\Uninstall.exe"
   IfSilent +2
   CreateShortcut "$SMPROGRAMS\CrabWriter.lnk" "$INSTDIR\crabwriter.exe"
@@ -29,6 +32,7 @@ Section "Uninstall"
   Delete "$INSTDIR\ibmplexmono-OFL.txt"
   Delete "$INSTDIR\literata-OFL.txt"
   Delete "$INSTDIR\README.md"
+  Delete "$INSTDIR\LICENSE"
   Delete "$INSTDIR\Uninstall.exe"
   RMDir "$INSTDIR"
 SectionEnd
