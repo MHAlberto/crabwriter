@@ -5,10 +5,15 @@ out="dist/CrabWriter-$version-macos-universal"
 app="dist/CrabWriter.app"
 res="$app/Contents/Resources"
 mkdir -p "$app/Contents/MacOS" "$res" dist/CrabWriter.iconset publish
-rustup target add x86_64-apple-darwin aarch64-apple-darwin
-cargo build --release --locked -p crabwriter-desktop --target x86_64-apple-darwin --target aarch64-apple-darwin
-lipo -create target/{aarch64,x86_64}-apple-darwin/release/crabwriter -output "$app/Contents/MacOS/crabwriter"
-lipo -verify_arch arm64 x86_64 "$app/Contents/MacOS/crabwriter"
+case "$(uname -m)" in
+  arm64) other=x86_64-apple-darwin ;;
+  x86_64) other=aarch64-apple-darwin ;;
+  *) echo "Arquitectura de compilación desconocida" >&2; exit 1 ;;
+esac
+rustup target add "$other"
+cargo build --release --locked -p crabwriter-desktop --target "$other"
+lipo -create dist/crabwriter "target/$other/release/crabwriter" -output "$app/Contents/MacOS/crabwriter"
+lipo "$app/Contents/MacOS/crabwriter" -verify_arch arm64 x86_64
 cp README.md LICENSE assets/fonts/*.txt dist/THIRD_PARTY.txt "$res/"
 for n in 16 32 128 256 512; do
   sips -z "$n" "$n" assets/brand/crabwriter.png --out "dist/CrabWriter.iconset/icon_${n}x$n.png" >/dev/null
@@ -39,8 +44,12 @@ ditto "$app" dist/image/CrabWriter.app
 ln -s /Applications dist/image/Applications
 hdiutil create -ov -format UDZO -volname CrabWriter -srcfolder dist/image "$out.dmg"
 hdiutil verify "$out.dmg"
-CRABWRITER_INSTALLER_SHA256=$(shasum -a 256 "$out.pkg"|cut -d' ' -f1) cargo build -p xtask --release --locked --bin descargar --target x86_64-apple-darwin --target aarch64-apple-darwin
-lipo -create target/{aarch64,x86_64}-apple-darwin/release/descargar -output dist/Descargar.command
+export CRABWRITER_INSTALLER_SHA256
+CRABWRITER_INSTALLER_SHA256=$(shasum -a 256 "$out.pkg"|cut -d' ' -f1)
+cargo build -p xtask --release --locked --bin descargar
+cargo build -p xtask --release --locked --bin descargar --target "$other"
+lipo -create target/release/descargar "target/$other/release/descargar" -output dist/Descargar.command
+lipo dist/Descargar.command -verify_arch arm64 x86_64
 codesign --force --sign - dist/Descargar.command
 ditto -ck --keepParent dist/Descargar.command "$out-descargador.zip"
 cp "$out.pkg" "$out.dmg" "$out-descargador.zip" publish/
