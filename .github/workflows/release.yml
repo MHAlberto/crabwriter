@@ -58,7 +58,17 @@ jobs:
       - if: runner.os == 'macOS'
         run: bash installer/macos/package.sh
       - uses: actions/upload-artifact@v4
+        id: upload
+        continue-on-error: true
         with:
+          name: packages-${{ runner.os }}
+          path: publish/*
+          if-no-files-found: error
+      - if: steps.upload.outcome == 'failure'
+        name: Reintentar la transferencia del paquete
+        uses: actions/upload-artifact@v4
+        with:
+          overwrite: true
           name: packages-${{ runner.os }}
           path: publish/*
           if-no-files-found: error
