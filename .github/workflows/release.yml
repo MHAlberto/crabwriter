@@ -1,0 +1,22 @@
+name: Paquete local de prueba
+on: workflow_dispatch
+permissions:
+  contents: read
+jobs:
+  package:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: cargo xtask verify
+      - run: choco install nsis --yes --no-progress
+      - shell: pwsh
+        run: |
+          $env:MAKENSIS = Join-Path ${env:ProgramFiles(x86)} 'NSIS\makensis.exe'
+          cargo xtask installer
+      - uses: actions/upload-artifact@v4
+        with:
+          name: CrabWriter-Windows-x64-pruebas
+          path: |
+            dist/*.zip
+            dist/*-setup.exe
+            dist/*.sha256

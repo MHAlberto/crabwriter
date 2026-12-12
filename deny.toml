@@ -1,0 +1,9 @@
+[licenses]
+allow = ["MIT", "Apache-2.0", "Zlib", "Unicode-3.0", "BSD-2-Clause", "BSD-3-Clause", "ISC", "MPL-2.0", "OFL-1.1", "Ubuntu-font-1.0", "BSL-1.0", "Unlicense", "0BSD"]
+
+[licenses.private]
+ignore = true
+
+[sources]
+unknown-registry = "deny"
+unknown-git = "deny"

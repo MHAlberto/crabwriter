@@ -1,0 +1,16 @@
+name: Regresiones
+on:
+  schedule:
+    - cron: "15 6 * * 2"
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  properties:
+    runs-on: windows-latest
+    env:
+      PROPTEST_CASES: "4096"
+    steps:
+      - uses: actions/checkout@v4
+      - run: cargo test --locked --workspace
+      - run: cargo run --release --locked -p crabwriter-editor --example latency
