@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="es-MX">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>CrabWriter · El oficio de escribir</title>
+<meta name="description" content="Un editor de escritura en español para Windows, Linux y macOS. Trabaja sin conexión, organiza tus capítulos y conserva tus archivos en tu equipo.">
+<meta property="og:image" content="https://mhalberto.github.io/crabwriter/claro.png">
+<meta property="og:title" content="CrabWriter · El oficio de escribir">
+<link rel="icon" href="icon.png">
+<link rel="stylesheet" href="style.css">
+<link rel="preload" href="Lora.ttf" as="font" type="font/ttf" crossorigin>
+</head>
+<body>
+<header class="wrap"><a class="brand" href="#inicio">CrabWriter</a>
+<nav aria-label="Principal"><a href="#editor">El editor</a><a href="#descargas">Descargas</a><a href="https://github.com/MHAlberto/crabwriter">GitHub <span aria-hidden="true">↗</span></a></nav></header>
+<main id="inicio">
+<section class="hero wrap">
+<div><h1>El oficio<br>de escribir.</h1>
+<p>Un editor en español para llevar una idea hasta el último capítulo. Escribe sin conexión, sin cuenta y con tus archivos en tu equipo.</p>
+<a class="primary" href="#descargas">Descargar CrabWriter <span aria-hidden="true">↓</span></a>
+<small>Windows, Linux y macOS</small></div>
+<img src="crabwriter.png" alt="Un cangrejo rojo escribe con una pluma en un libro abierto" width="1280" height="1280">
+</section>
+<section id="editor" class="showcase"><div class="wrap">
+<h2>Dentro del cuaderno</h2>
+<fieldset><legend>Explora las vistas de CrabWriter</legend>
+<input type="radio" name="modo" id="claro" checked><label for="claro">Escritura</label>
+<input type="radio" name="modo" id="foco" ><label for="foco">Concentración</label>
+<input type="radio" name="modo" id="seleccion" ><label for="seleccion">Formato</label>
+<input type="radio" name="modo" id="proyecto" ><label for="proyecto">Proyectos</label>
+<input type="radio" name="modo" id="progreso" ><label for="progreso">Calendario</label>
+<input type="radio" name="modo" id="oscuro" ><label for="oscuro">Noche</label>
+<figure class="claro"><a href="claro.png" aria-label="Ampliar captura de Escritura"><img src="claro.png" width="1080" height="800" alt="CrabWriter en Windows. Una columna tranquila"></a><figcaption><strong>Una columna tranquila</strong> Edita el título en la cabecera. El contador abre tu calendario.</figcaption></figure>
+<figure class="foco"><a href="foco.png" aria-label="Ampliar captura de Concentración"><img src="foco.png" width="1080" height="800" alt="CrabWriter en Windows. Una frase a la vez"></a><figcaption><strong>Una frase a la vez</strong> Atenúa lo que rodea al párrafo activo o centra el cursor mientras escribes.</figcaption></figure>
+<figure class="seleccion"><a href="seleccion.png" aria-label="Ampliar captura de Formato"><img src="seleccion.png" width="1080" height="800" alt="CrabWriter en Windows. Las herramientas aparecen al seleccionar"></a><figcaption><strong>Las herramientas aparecen al seleccionar</strong> Aplica énfasis, encabezados y listas. Si prefieres tener los controles a mano, pulsa Aa.</figcaption></figure>
+<figure class="proyecto"><a href="proyecto.png" aria-label="Ampliar captura de Proyectos"><img src="proyecto.png" width="1080" height="800" alt="CrabWriter en Windows. De capítulos a manuscrito"></a><figcaption><strong>De capítulos a manuscrito</strong> Ordena capítulos, consulta su extensión y elige qué parte quieres exportar.</figcaption></figure>
+<figure class="progreso"><a href="progreso.png" aria-label="Ampliar captura de Calendario"><img src="progreso.png" width="1080" height="800" alt="CrabWriter en Windows. La constancia también se escribe"></a><figcaption><strong>La constancia también se escribe</strong> Consulta los días que escribiste, fija metas y filtra las sesiones de cada obra.</figcaption></figure>
+<figure class="oscuro"><a href="oscuro.png" aria-label="Ampliar captura de Noche"><img src="oscuro.png" width="1080" height="800" alt="CrabWriter en Windows. Una hoja oscura"></a><figcaption><strong>Una hoja oscura</strong> Cambia el fondo, la tipografía y el ancho de la columna para leer a gusto.</figcaption></figure>
+</fieldset>
+</div></section>
+<section class="copy wrap">
+<h2>Tu texto sigue siendo tuyo.</h2>
+<div><h3>Abre un archivo y empieza</h3><p>Trabaja con Markdown o texto plano. El autoguardado escribe en el archivo abierto. Usa Guardar como si quieres conservar intacto el original.</p>
+<h3>Encuentra tu ritmo</h3><p>Elige entre cuatro tipografías, ajusta el interlineado y prueba el modo máquina de escribir. En una sesión de compromiso, F12 te permite salir de inmediato.</p>
+<h3>Prepara la entrega</h3><p>Exporta el libro o una selección de capítulos a Markdown, TXT, DOCX, EPUB o fuente Typst. Para generar el PDF necesitas instalar Typst por separado.</p></div>
+</section>
+<section id="descargas" class="wrap"><h2>Descarga CrabWriter</h2>
+<p>Versión preliminar <strong>{{version}}</strong>. Los instaladores carecen de firma de distribución y notarización. Tu sistema puede bloquearlos. Antes de actualizar, cierra CrabWriter y <a href="https://github.com/MHAlberto/crabwriter/blob/main/docs/STORAGE.md">respalda el perfil y los manuscritos</a>. La versión anterior no puede abrir el perfil actualizado.</p>
+<div class="platform"><div><h3>Windows</h3><small>64 bits · x86-64</small></div><div>{{windows}} {{portable}} {{exe}} {{wdown}}</div></div>
+<div class="platform"><div><h3>Linux</h3><small>Ubuntu 24.04 · x86-64</small></div><div>{{linux}} {{lzip}} {{ldown}}</div></div>
+<div class="platform"><div><h3>macOS</h3><small>Apple Silicon e Intel</small></div><div>{{mac}} {{dmg}} {{mdown}}</div></div>
+<details><summary>¿Qué archivo elijo?</summary><p>El instalador integra la aplicación en tu equipo. También puedes extraer un ZIP portátil o abrir la imagen de disco en macOS. El descargador es una utilidad de consola opcional. Usa curl para obtener el instalador desde GitHub, comprueba su huella y lo guarda en Descargas o en el directorio de trabajo si no encuentra esa carpeta. Tendrás que abrirlo para instalar.</p></details>
+<details><summary>¿Cómo verifico las descargas?</summary><p>Compara el SHA-256 con el de la lista publicada. Usa Get-FileHash en Windows, sha256sum en Linux o shasum -a 256 en macOS.</p>{{sha}}</details>
+<p class="more"><a href="https://github.com/MHAlberto/crabwriter/releases">Todas las versiones</a> · <a href="https://github.com/MHAlberto/crabwriter/blob/main/docs/ROADMAP.md">Próximas mejoras</a></p>
+</section></main>
+<footer class="wrap"><span>CrabWriter · M. H. Alberto</span><a href="https://github.com/MHAlberto/crabwriter/blob/main/docs/PRIVACY.md">Privacidad</a><a href="https://github.com/MHAlberto/crabwriter/issues">Reportar un problema</a></footer>
+</body></html>

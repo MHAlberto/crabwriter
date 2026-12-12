@@ -1,0 +1,42 @@
+name: Sitio de descargas
+on:
+  workflow_dispatch:
+  workflow_run:
+    workflows: ['Publicar CrabWriter']
+    types: [completed]
+    branches: [main]
+  push:
+    branches: [main]
+    paths: ['site/**', '.github/workflows/pages.yml', 'docs/screenshots/**', 'assets/brand/**']
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: pages
+  cancel-in-progress: false
+jobs:
+  publish:
+    if: github.ref == 'refs/heads/main' && (github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success')
+    runs-on: ubuntu-24.04
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Obtener la versión y los tamaños publicados
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version=$(sed -n 's/^version="\(.*\)"/\1/p' Cargo.toml)
+          gh api "repos/$GITHUB_REPOSITORY/releases/tags/v$version" > release.json
+      - shell: pwsh
+        run: ./site/prepare.ps1 -ReleaseData release.json -Output public
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: public
+      - id: deployment
+        uses: actions/deploy-pages@v4

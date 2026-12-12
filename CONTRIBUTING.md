@@ -1,6 +1,6 @@
 # Desarrollo
 
-Rust 1.96.0 con rustfmt y Clippy. En Windows x64 se requiere un enlazador MSVC y Windows SDK. En Linux instala las cabeceras de OpenGL, Wayland y xkbcommon y configura el portal de escritorio para los diálogos. Linux y macOS siguen sin validar. El comando inicial es `cargo fetch --locked`. Con la caché completa se puede trabajar con CARGO_NET_OFFLINE=true.
+Rust 1.96.0 con rustfmt y Clippy. En Windows x64 se requiere un enlazador MSVC y Windows SDK. En Linux instala las cabeceras de OpenGL, Wayland y xkbcommon y configura el portal de escritorio para los diálogos. GitHub Actions ejecuta compilación y pruebas en Ubuntu 24.04, macOS 15 y Windows. La cobertura de escritorios físicos es parcial. El comando inicial es `cargo fetch --locked`. Con la caché completa se puede trabajar con CARGO_NET_OFFLINE=true.
 
 ```text
 cargo run --locked
@@ -18,3 +18,7 @@ verify encadena formato, Clippy estricto, pruebas, compilación release y rustdo
 package genera dist/, inventario de licencias, ZIP y SHA-256. Incluye avisos de dependencias directas y transitivas disponibles en sus manifiestos y archivos de licencia de raíz. El inventario incluye herramientas y dependencias de otros destinos. Requiere revisión humana antes de distribuir. installer requiere un host Windows x64 y MAKENSIS apuntando al ejecutable de NSIS o makensis en PATH. Se usó NSIS 3.12 y zlib. El instalador por usuario crea un acceso en Inicio y un desinstalador junto al ejecutable. El modo silencioso omite el acceso directo. La desinstalación conserva el perfil.
 
 Las solicitudes de cambio deben describir impacto sobre datos, pruebas ejecutadas, limitaciones y forma de reproducir cualquier regresión. Mantén Cargo.lock actualizado junto a cada cambio de manifiesto.
+
+Si el ejecutable de dist está abierto, define CRABWRITER_SIDE_BY_SIDE=1 antes de empaquetar. La copia nueva se crea en dist/actual. El ZIP se publica por reemplazo después de terminar la escritura. Los descargadores requieren CRABWRITER_INSTALLER_SHA256 al compilar. El flujo release.yml prepara cada huella desde su propio instalador.
+
+Para previsualizar la web usa `pwsh -File site/prepare.ps1` y abre artifacts/public/index.html. En producción pages.yml despliega al cambiar el sitio en main, tras una publicación exitosa o por ejecución manual. Obtiene los tamaños desde la versión publicada. Si falta un archivo se detiene el despliegue. Actualiza las referencias de versión de Cargo y NSIS juntas antes de generar la siguiente versión.
