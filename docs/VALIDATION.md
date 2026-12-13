@@ -1,8 +1,16 @@
 # Validación · 13 de diciembre de 2026
 
-## 0.2.0-dev · entrega local para Windows x64
+## 0.2.0-dev · publicación para Windows, Linux y macOS
 
-**Pruebas automatizadas.** cargo xtask verify comprobó formato, Clippy, 59 pruebas ordinarias, compilación de entrega y documentación. Se ejecutó Clippy también con todas las características. La suite con --include-ignored verificó además el PDF real de Typst. El caso opcional de GitHub regresa sin efectuar solicitudes cuando falta CRABWRITER_TEST_GITHUB. Esta validación no acredita descargas desde la red.
+El 13 de diciembre se publicó [v0.2.0-dev](https://github.com/MHAlberto/crabwriter/releases/tag/v0.2.0-dev) desde el commit `dbef2aa`. Pasaron la [validación en tres sistemas](https://github.com/MHAlberto/crabwriter/actions/runs/49116754034), el [empaquetado y la auditoría](https://github.com/MHAlberto/crabwriter/actions/runs/49116774442) y la [publicación de la web](https://github.com/MHAlberto/crabwriter/actions/runs/49117571917). Tras el aviso de la primera auditoría se actualizó age a 0.13.0 y curve25519-dalek a 5.1.0.
+
+Se descargaron los diez paquetes y se cotejó cada uno con SHA256SUMS.txt y con la huella de la API de GitHub. La prueba de integración del actualizador, ejecutada por separado con CRABWRITER_TEST_GITHUB habilitado en Windows, encontró y verificó el instalador 0.2.0-dev en una carpeta temporal. Confirmó que la misma versión no se ofrece como actualización. Se conservan las publicaciones anteriores.
+
+Se comprobaron los 20 archivos de la [galería](GALERIA.md) contra los objetos de GitHub y se inspeccionaron en el navegador la portada y la galería. El recorrido de la web se probó a 1280 y 390 píxeles. La página pública respondió con doce vistas y los once enlaces de descarga esperados, incluida la lista de huellas.
+
+### Pruebas locales en Windows x64
+
+**Pruebas automatizadas.** cargo xtask verify comprobó formato, Clippy, 59 pruebas ordinarias, compilación de entrega y documentación. Se ejecutó Clippy también con todas las características. La suite con --include-ignored verificó además el PDF real de Typst. El caso opcional de GitHub regresa sin efectuar solicitudes cuando falta CRABWRITER_TEST_GITHUB. La prueba de red se hizo por separado tras publicar.
 
 Se probaron el respaldo previo del esquema 5, las notas por documento, la papelera reversible, la búsqueda en capítulos sin abrir, un original de solo lectura, la carpeta de respaldo sin permisos, copia externa modificada por terceros y portadas. El descifrado con una clave errónea no creó el destino. El proyecto descifrado con la clave correcta conservó sus fichas. Se verificaron plazos inclusivos con días de descanso, pausa y restauración del foco, Unicode descompuesto, mil marcas y sugerencias del segundo grupo.
 
@@ -10,7 +18,7 @@ Se probaron el respaldo previo del esquema 5, las notas por documento, la papele
 
 **Instalación.** Se generaron el binario, el instalador NSIS y el ZIP. Se verificaron los SHA-256 de ambos paquetes y la igualdad del ejecutable extraído con el de distribución. La instalación silenciosa, apertura de la copia de ejemplo, cierre, reinstalación en la misma ruta, reinicio usando DatosCrabWriter junto al ejecutable y desinstalación conservaron el perfil de prueba y los bytes del proyecto. Esta prueba se realizó en una carpeta aislada sin registrar asociaciones de archivos del usuario.
 
-**Pendiente.** Prueba auditiva de las voces y ambientes en equipos finales, registro de asociaciones en el instalador interactivo, actualización en línea desde esta compilación, pruebas de larga duración, cuota global de respaldos, firma, notarización y validación de la versión nueva en Linux y macOS. Los resultados de las versiones anteriores que siguen son históricos.
+**Pendiente.** Prueba auditiva de las voces y ambientes en equipos finales, registro de asociaciones en el instalador interactivo, instalación interactiva de una actualización desde esta compilación, pruebas de larga duración, cuota global de respaldos, firma, notarización y pruebas de escritorio en equipos físicos con Linux y macOS. Los resultados de las versiones anteriores que siguen son históricos.
 
 ## 0.1.2-dev · menú, ortografía y actualizaciones
 
