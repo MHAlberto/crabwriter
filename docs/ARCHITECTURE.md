@@ -43,6 +43,6 @@ El [ADR 0012](adr/0012-estudio.md) describe el esquema 6, la evolución de .cw, 
 
 Dependencias de crates.io fijadas en Cargo.lock, con sus versiones y licencias en THIRD_PARTY.txt al empaquetar.
 
-- [age 0.11.5](https://github.com/str4d/rage), MIT o Apache-2.0, para copias protegidas con contraseña. [zeroize 1.9.2](https://github.com/RustCrypto/utils), MIT o Apache-2.0, limita la permanencia de la contraseña en el trabajador. No se garantiza el borrado de toda copia en memoria.
+- [age 0.13.0](https://github.com/str4d/rage), MIT o Apache-2.0, para copias protegidas con contraseña. Cargo.lock incluye [curve25519-dalek 5.1.0](https://github.com/dalek-cryptography/curve25519-dalek), BSD-3-Clause, que incorpora la corrección de [RUSTSEC-2026-0620](https://rustsec.org/advisories/RUSTSEC-2026-0620.html). [zeroize 1.9.2](https://github.com/RustCrypto/utils), MIT o Apache-2.0, limita la permanencia de la contraseña en el trabajador. No se garantiza el borrado de toda copia en memoria.
 - [similar 2.7.0](https://github.com/mitsuhiko/similar), Apache-2.0, compara líneas con un presupuesto de 400 ms.
 - [image 0.25.10](https://github.com/image-rs/image), MIT o Apache-2.0, decodifica portadas PNG y JPEG a 120 × 160 con límites de 8192 píxeles por lado y 128 MiB de asignación del decodificador. Las definiciones y las ondas de audio son propias.

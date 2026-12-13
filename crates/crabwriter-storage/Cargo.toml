@@ -22,6 +22,6 @@ toml="1.1"
 sha2="0.10"
 tempfile="3.27"
 thiserror="2"
-age={version="0.11",default-features=false}
+age={version="0.13",default-features=false}
 similar="2.7"
 image={version="0.25",default-features=false,features=["jpeg","png"]}
