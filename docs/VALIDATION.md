@@ -1,5 +1,12 @@
 # Validación · 12 de diciembre de 2026
 
+## 0.1.2-dev · menú, ortografía y actualizaciones
+
+- **Pruebas locales en Windows x64.** Se ejecutaron cargo xtask verify, Clippy con todas las características y la suite con pruebas opcionales. Pasaron 51 pruebas ordinarias y la compilación real con Typst. También se ejecutó por separado la prueba de integración con CRABWRITER_TEST_GITHUB habilitado. Consultó la API y descargó en una carpeta temporal la publicación 0.1.0-dev. Comprobó tamaño y SHA-256 sin lanzarla.
+- **Editor y datos.** La prueba de puntero abre las alternativas con el botón secundario y corrige en la hoja. Se comprobó Deshacer, modo lectura, pausa al concentrarse, reactivación al salir, omisiones del diccionario personal al reiniciar, rangos con Unicode descompuesto y respaldo previo del esquema 4. La prueba de biblioteca trasladada usa una ruta con un alias y conserva la identidad del capítulo. Las pruebas de actualización rechazan borradores, descargas manipuladas y destinos distintos, y cancelan la intención de instalar ante un fallo de guardado.
+- **Recorrido visual.** Se generaron 44 capturas nativas con datos de prueba. Se inspeccionaron el menú, Escritura, Biblioteca, el selector compacto, las sugerencias en el texto, las marcas rojas en ambos temas, la concentración sin marcas y Actualizar. Playwright verificó la portada y la galería a 1440 y 390 píxeles de ancho.
+- **Instalador.** Se compararon el ejecutable del ZIP y el del instalador NSIS. En una carpeta temporal se abrió una copia .cw con espacios en la ruta, se cerró normalmente y se inició de nuevo sin argumentos. La desinstalación silenciosa conservó la base del perfil. Falta comprobar la interacción completa de instalación sobre una versión anterior en cada sistema y la firma de distribución.
+
 ## 0.1.1-dev · biblioteca y proyectos .cw
 
 **Windows x64 local.** Pasaron cargo xtask verify con 42 pruebas ordinarias, Clippy con todas las características y la ejecución con --include-ignored con 43 pruebas en total, incluido Typst. Se generaron 36 capturas con perfil aislado. Los archivos de esta versión se quedan en dist/. Las acciones públicas citadas más abajo corresponden a 0.1.0-dev.
