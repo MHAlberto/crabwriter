@@ -53,8 +53,13 @@ impl Store {
             return Ok(());
         }
         if !old.as_os_str().is_empty() {
+            let canonical_old = fs::canonicalize(old).ok();
             let map = |p: &PathBuf| -> PathBuf {
-                let rel = p.strip_prefix(old).ok().map(Path::to_path_buf);
+                let rel = p
+                    .strip_prefix(old)
+                    .ok()
+                    .or_else(|| p.strip_prefix(canonical_old.as_ref()?).ok())
+                    .map(Path::to_path_buf);
                 // canonicalize añade el prefijo largo de Windows a las entradas de capítulos.
                 #[cfg(windows)]
                 let rel = rel.or_else(|| {

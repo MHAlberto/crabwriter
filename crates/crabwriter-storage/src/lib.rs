@@ -142,6 +142,9 @@ impl Store {
         for d in ["documents", "backups", "books", "recovery"] {
             fs::create_dir_all(root.join(d))?;
         }
+        // Los capítulos también usan rutas canónicas. Un alias o una ruta corta
+        // del directorio temporal no debe impedir reubicar el perfil después.
+        let root = fs::canonicalize(root)?;
         let lock = fs::File::options()
             .create(true)
             .truncate(false)

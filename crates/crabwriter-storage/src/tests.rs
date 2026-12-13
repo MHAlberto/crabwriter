@@ -379,7 +379,10 @@ fn movable_library_rebases_internal_paths_and_keeps_chapter_identity() -> Result
     let dir = tempfile::tempdir()?;
     let before = dir.path().join("antes");
     let after = dir.path().join("después");
-    let mut s = Store::new(before.clone())?;
+    let alias = dir.path().join("entrada");
+    fs::create_dir(&alias)?;
+    let mut s = Store::new(alias.join("..").join("antes"))?;
+    assert_eq!(s.catalog.root, fs::canonicalize(&before)?);
     s.create_book("Libro".into(), String::new(), 20)?;
     let ch = s.add_chapter("Inicio".into())?.chapters[0].id;
     let id = s.open_chapter(ch)?.entry.id;
