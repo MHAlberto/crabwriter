@@ -54,9 +54,10 @@ impl Store {
         }
         if !old.as_os_str().is_empty() {
             let map = |p: &PathBuf| -> PathBuf {
-                let rel = p.strip_prefix(old).ok().map(Path::to_path_buf).or_else(|| {
-                    // canonicalize añade el prefijo largo de Windows a las entradas de capítulos.
-                    #[cfg(windows)]
+                let rel = p.strip_prefix(old).ok().map(Path::to_path_buf);
+                // canonicalize añade el prefijo largo de Windows a las entradas de capítulos.
+                #[cfg(windows)]
+                let rel = rel.or_else(|| {
                     if let Some(raw) = p.to_str().and_then(|s| s.strip_prefix(r"\\?\")) {
                         return Path::new(raw).strip_prefix(old).ok().map(Path::to_path_buf);
                     }
