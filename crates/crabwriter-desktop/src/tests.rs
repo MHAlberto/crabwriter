@@ -204,7 +204,7 @@ fn click(app: &mut Writer, ctx: &Context, x: f32, y: f32) {
     draw(app, ctx, vec![]);
 }
 #[test]
-fn pointer_opens_drawer_and_format_controls() -> Result<(), Box<dyn std::error::Error>> {
+fn pointer_opens_unified_menu_and_format_controls() -> Result<(), Box<dyn std::error::Error>> {
     let dir = tempfile::tempdir()?;
     let ctx = Context::default();
     let mut app = Writer::new(&ctx, Some(dir.path().into()))?;
@@ -213,7 +213,13 @@ fn pointer_opens_drawer_and_format_controls() -> Result<(), Box<dyn std::error::
     click(&mut app, &ctx, 30., 38.);
     assert!(app.sheet == Sheet::Menu);
     wait(&mut app, &ctx);
-    click(&mut app, &ctx, 820., 330.);
+    click(&mut app, &ctx, 95., 145.);
+    assert!(app.sheet == Sheet::Library);
+    wait(&mut app, &ctx);
+    click(&mut app, &ctx, 95., 98.);
+    assert!(app.sheet == Sheet::Menu);
+    wait(&mut app, &ctx);
+    click(&mut app, &ctx, 30., 24.);
     assert!(app.sheet == Sheet::None);
     click(&mut app, &ctx, 70., 24.);
     assert!(app.view.pinned);
@@ -333,5 +339,131 @@ fn reopen_cw_workspace_and_visit_all_reports() -> Result<(), Box<dyn std::error:
             .sum::<usize>(),
         2
     );
+    Ok(())
+}
+#[test]
+fn focus_defers_spelling_and_manual_changes_can_be_undone() -> Result<(), Box<dyn std::error::Error>>
+{
+    use crabwriter_application::SpellMode;
+    let dir = tempfile::tempdir()?;
+    let ctx = Context::default();
+    let mut app = Writer::new(&ctx, Some(dir.path().into()))?;
+    wait(&mut app, &ctx);
+    let original = "nin\u{303}o arbol";
+    draw(&mut app, &ctx, vec![Event::Text(original.into())]);
+    app.action(&ctx, Action::Focus);
+    app.changed = Instant::now() - Duration::from_secs(3);
+    wait(&mut app, &ctx);
+    assert!(!app.marks_visible());
+    app.action(&ctx, Action::Spell);
+    let start = Instant::now();
+    while !app.spelling_ready() {
+        wait(&mut app, &ctx);
+        assert!(start.elapsed() < Duration::from_secs(8));
+        std::thread::sleep(Duration::from_millis(10));
+    }
+    assert!(!app.marks_visible());
+    app.view.spelling = SpellMode::Live;
+    assert!(app.marks_visible());
+    app.view.spelling = SpellMode::Manual;
+    assert!(!app.marks_visible());
+    let choice = app.proof.issues[0]
+        .suggestions
+        .iter()
+        .position(|s| s == "árbol")
+        .unwrap();
+    app.modes.read = true;
+    app.correct(0, choice);
+    assert_eq!(app.body.text(), original);
+    app.modes.read = false;
+    app.correct(0, choice);
+    assert_eq!(app.body.text(), "nin\u{303}o árbol");
+    assert!(!app.spelling_ready());
+    app.action(&ctx, Action::Undo);
+    assert_eq!(app.body.text(), original);
+    Ok(())
+}
+#[test]
+fn after_focus_checks_automatically_and_retains_personal_words()
+-> Result<(), Box<dyn std::error::Error>> {
+    let dir = tempfile::tempdir()?;
+    let ctx = Context::default();
+    let mut app = Writer::new(&ctx, Some(dir.path().into()))?;
+    wait(&mut app, &ctx);
+    draw(&mut app, &ctx, vec![Event::Text("Qzxuno".into())]);
+    app.action(&ctx, Action::Focus);
+    app.changed = Instant::now() - Duration::from_secs(3);
+    wait(&mut app, &ctx);
+    assert!(!app.marks_visible());
+    app.action(&ctx, Action::Focus);
+    let check = |app: &mut Writer| {
+        let start = Instant::now();
+        while !app.marks_visible() {
+            wait(app, &ctx);
+            assert!(start.elapsed() < Duration::from_secs(8));
+            std::thread::sleep(Duration::from_millis(10));
+        }
+    };
+    check(&mut app);
+    assert_eq!(app.proof.issues.len(), 1);
+    app.send(Task::Learn("Qzxuno".into(), Default::default()));
+    check(&mut app);
+    assert!(app.proof.issues.is_empty());
+    app.request_close(&ctx);
+    wait(&mut app, &ctx);
+    drop(app);
+    let mut app = Writer::new(&ctx, Some(dir.path().into()))?;
+    wait(&mut app, &ctx);
+    app.changed = Instant::now() - Duration::from_secs(3);
+    check(&mut app);
+    assert_eq!(app.body.text(), "Qzxuno");
+    assert!(app.proof.issues.is_empty());
+    Ok(())
+}
+#[test]
+fn secondary_click_corrects_without_leaving_the_page() -> Result<(), Box<dyn std::error::Error>> {
+    let dir = tempfile::tempdir()?;
+    let ctx = Context::default();
+    let mut app = Writer::new(&ctx, Some(dir.path().into()))?;
+    wait(&mut app, &ctx);
+    draw(&mut app, &ctx, vec![Event::Text("arbol".into())]);
+    app.changed = Instant::now() - Duration::from_secs(3);
+    let start = Instant::now();
+    while !app.marks_visible() {
+        wait(&mut app, &ctx);
+        assert!(start.elapsed() < Duration::from_secs(10));
+        std::thread::sleep(Duration::from_millis(8));
+    }
+    let pos = egui::pos2(155., 80.);
+    draw(&mut app, &ctx, vec![Event::PointerMoved(pos)]);
+    for pressed in [true, false] {
+        draw(
+            &mut app,
+            &ctx,
+            vec![Event::PointerButton {
+                pos,
+                button: egui::PointerButton::Secondary,
+                pressed,
+                modifiers: Modifiers::NONE,
+            }],
+        );
+    }
+    assert_eq!(app.proof.popup, Some(0));
+    while !app.spelling_ready() {
+        wait(&mut app, &ctx);
+        assert!(start.elapsed() < Duration::from_secs(10));
+        std::thread::sleep(Duration::from_millis(8));
+    }
+    for _ in 0..4 {
+        draw(&mut app, &ctx, vec![]);
+    }
+    let rect = ctx
+        .memory(|m| m.area_rect(egui::Id::new("word-corrections")))
+        .unwrap();
+    click(&mut app, &ctx, rect.left() + 30., rect.top() + 56.);
+    assert_eq!(app.body.text(), "árbol");
+    assert!(app.sheet == Sheet::None);
+    app.action(&ctx, Action::Undo);
+    assert_eq!(app.body.text(), "arbol");
     Ok(())
 }

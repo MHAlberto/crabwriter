@@ -54,6 +54,12 @@ fn notices(dest: &Path) -> Result<()> {
         out,
         "Inventario del workspace completo, incluidas compilación y pruebas."
     )?;
+    writeln!(
+        out,
+        "Spellbook 0.4.2 · MPL 2.0 · fuentes sin modificar en https://crates.io/crates/spellbook/0.4.2\nDiccionario es_MX 2.8 · MPL 2.0 · fuentes sin modificar en https://github.com/wooorm/dictionaries/tree/8cfea406b505e4d7df52d5a19bce525df98c54ab/dictionaries/es-MX\n{}\n{}",
+        include_str!("../../assets/dictionary/license"),
+        include_str!("../../assets/dictionary/MPL-2.0.txt")
+    )?;
     for package in graph["packages"].as_array().ok_or("Grafo inválido")? {
         if package["source"].is_null() {
             continue;
@@ -95,6 +101,23 @@ fn notices(dest: &Path) -> Result<()> {
                 writeln!(out, "{}", String::from_utf8_lossy(&fs::read(e.path())?))?;
             }
         }
+    }
+    Ok(())
+}
+fn installer_art(dest: &Path) -> Result<()> {
+    let logo = image::open("assets/brand/icon.png")?;
+    for (name, w, h, size) in [("welcome.bmp", 164, 314, 136), ("header.bmp", 150, 57, 49)] {
+        let mut bg = image::RgbaImage::from_pixel(w, h, image::Rgba([255u8; 4]));
+        let mark = logo.resize_exact(size, size, image::imageops::FilterType::Lanczos3);
+        image::imageops::overlay(
+            &mut bg,
+            &mark,
+            i64::from((w - size) / 2),
+            i64::from((h - size) / 2),
+        );
+        image::DynamicImage::ImageRgba8(bg)
+            .to_rgb8()
+            .save(dest.join(name))?;
     }
     Ok(())
 }
@@ -160,8 +183,11 @@ fn package(setup: bool) -> Result<()> {
         if !cfg!(windows) {
             return Err("NSIS requiere el destino Windows".into());
         }
+        installer_art(&dest)?;
         let compiler = env::var_os("MAKENSIS").unwrap_or_else(|| "makensis".into());
         if !Command::new(compiler)
+            .arg("/INPUTCHARSET")
+            .arg("UTF8")
             .arg(format!("/DAPP_VERSION={}", env!("CARGO_PKG_VERSION")))
             .arg(format!(
                 "/DAPP_BIN={}",

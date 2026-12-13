@@ -1,5 +1,13 @@
 # Historial
 
+## 0.1.2-dev · preliminar
+
+- Un menú con doce secciones, cabecera común y selector compacto.
+- Instalador de Windows con asistente en español, detección de carpeta, entrada en Aplicaciones y acceso de escritorio opcional.
+- Ortografía mexicana sin conexión, sustituciones reversibles, omisiones y vocabulario personal. Clic derecho sobre la línea roja para corregir en la hoja. Al concentrarte, las marcas esperan hasta que salgas del modo salvo que elijas otra preferencia.
+- Esquema 5 con respaldo y preferencia de revisión por documento.
+- Búsqueda manual de versiones, verificación de SHA-256 y apertura del instalador después de guardar y cerrar.
+
 ## 0.1.1-dev · compilación local
 
 - Navegación común de biblioteca, proyectos, estadísticas, calendario y análisis. Portadas en grises, filtros y actividad de 14 días.

@@ -439,3 +439,40 @@ fn schema_three_copy_is_independent_and_keeps_the_previous_database() -> Result<
     );
     Ok(())
 }
+#[test]
+fn schema_four_defaults_to_quiet_focus_and_retains_preferences() -> Result<()> {
+    use crabwriter_application::SpellMode;
+    let dir = tempfile::tempdir()?;
+    let mut s = Store::new(dir.path().into())?;
+    s.blank()?;
+    let mut old = serde_json::to_value(s.catalog()).map_err(data)?;
+    old["entries"][0]["view"] = serde_json::json!({"cursor": 3,"dark":true});
+    let w = s.db.begin_write().map_err(data)?;
+    {
+        let mut t = w
+            .open_table(redb::TableDefinition::<&str, &str>::new("meta"))
+            .map_err(data)?;
+        t.insert("schema", "4").map_err(data)?;
+        t.insert("catalog", old.to_string().as_str())
+            .map_err(data)?;
+    }
+    w.commit().map_err(data)?;
+    drop(s);
+    let mut s = Store::new(dir.path().into())?;
+    let mut view = s.resume()?.entry.view;
+    assert!(view.dark);
+    assert_eq!(view.spelling, SpellMode::AfterFocus);
+    assert!(
+        fs::read_dir(dir.path().join("backups"))?
+            .flatten()
+            .any(|e| e.file_name().to_string_lossy().starts_with("activity-v4-"))
+    );
+    view.spelling = SpellMode::Manual;
+    s.position(view)?;
+    drop(s);
+    assert_eq!(
+        Store::new(dir.path().into())?.resume()?.entry.view.spelling,
+        SpellMode::Manual
+    );
+    Ok(())
+}

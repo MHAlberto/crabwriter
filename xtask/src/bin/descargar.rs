@@ -1,4 +1,4 @@
-//! Utilidad de distribución independiente. El editor nunca hace peticiones de red.
+//! Utilidad de distribución independiente.
 use sha2::{Digest, Sha256};
 use std::{
     io::{self, Seek},

@@ -1,11 +1,18 @@
+## Novedades de CrabWriter 0.1.2-dev
+
+- Doce secciones en un solo menú y un selector para ventanas estrechas.
+- Corrección local en español de México. Haz clic derecho en el subrayado rojo. Las marcas se ocultan al concentrarte salvo que elijas verlas.
+- Proyectos portátiles .cw, biblioteca, análisis del texto, estadísticas y calendario.
+- Actualizaciones manuales en el menú. El asistente de Windows permite elegir la carpeta y crear un acceso directo.
+
 Versión de desarrollo para Windows x64, Ubuntu 24.04 x64 y macOS universal (Apple Silicon e Intel). Los instaladores aún no tienen firma de distribución ni notarización. El sistema puede bloquear su apertura.
 
-- **Windows** · Abre el instalador terminado en `setup.exe` o extrae el ZIP portátil. El ejecutable independiente también funciona sin instalación.
+- **Windows** · Cierra CrabWriter antes de actualizar. Conserva la carpeta de la instalación anterior para mantener su biblioteca. Abre el instalador terminado en `setup.exe` o extrae el ZIP portátil. El ejecutable independiente también funciona sin instalación.
 - **Linux** · Usa el paquete .deb en Ubuntu 24.04 x64 o extrae el ZIP en un sistema compatible.
 - **macOS** · Usa el instalador .pkg o la imagen .dmg para copiar CrabWriter a Aplicaciones.
 
 Los descargadores son herramientas opcionales de consola. Descargan el instalador de esta versión desde GitHub mediante curl, comprueban su SHA-256 y lo dejan en Descargas sin ejecutarlo. Los archivos directos permiten instalar sin ese paso.
 
-La aplicación trabaja sin conexión. Para exportar PDF requiere Typst local. El autoguardado modifica el documento abierto. Respalda tus manuscritos y el perfil antes de actualizar. Las vistas del perfil pasan al esquema 4 y la versión anterior no lo lee.
+La escritura y la corrección ortográfica funcionan sin conexión. Para buscar una versión posterior abre Actualizar y pulsa Buscar actualizaciones. La descarga usa curl del sistema y requiere acceso a GitHub. El botón Guardar, cerrar e instalar se ofrece después de verificar el paquete. Para exportar PDF requiere Typst local. El autoguardado modifica el documento abierto. Respalda tus manuscritos y el perfil antes de actualizar. Las vistas del perfil pasan al esquema 5 y la versión anterior no lo lee.
 
 [Guía de uso](https://github.com/MHAlberto/crabwriter#readme) · [Plan de mejoras](https://github.com/MHAlberto/crabwriter/blob/main/docs/ROADMAP.md)

@@ -1,6 +1,7 @@
 mod office;
 mod output;
 mod pdf;
+pub mod updates;
 use crabwriter_application::{Format, Problem, Reply, Request, Task, Update};
 use crabwriter_storage::{Store, create_file};
 use std::{
@@ -183,6 +184,10 @@ fn execute(store: &mut Store, t: Task) -> Result<Update, Problem> {
             }
             Update::Exported(p)
         }
+        Task::Dictionary => Update::Dictionary(
+            store.lexicon()?,
+            store.catalog().vocabulary.keys().cloned().collect(),
+        ),
         Task::Inspect(text) => Update::Analysis(crabwriter_language::analyze(
             &text,
             store.catalog(),
@@ -206,4 +211,31 @@ fn execute(store: &mut Store, t: Task) -> Result<Update, Problem> {
         Task::Backups => Update::Versions(store.versions()?),
         Task::Restore(path) => Update::Revision(store.revision(&path)?),
     })
+}
+pub use crabwriter_language::{Issue, proofread};
+
+// Cada operación tiene su propio canal de una sola respuesta. Soltarlo cancela la entrega.
+pub struct Job<T>(Receiver<T>);
+impl<T: Send + 'static> Job<T> {
+    pub fn start(
+        work: impl FnOnce() -> T + Send + 'static,
+        wake: impl FnOnce() + Send + 'static,
+    ) -> std::io::Result<Self> {
+        let (tx, rx) = mpsc::sync_channel(1);
+        std::thread::Builder::new()
+            .name("crabwriter-task".into())
+            .spawn(move || {
+                if tx.send(work()).is_ok() {
+                    wake();
+                }
+            })?;
+        Ok(Self(rx))
+    }
+    pub fn poll(&self) -> Result<Option<T>, Problem> {
+        match self.0.try_recv() {
+            Ok(value) => Ok(Some(value)),
+            Err(TryRecvError::Empty) => Ok(None),
+            Err(_) => Err(Problem::Unavailable("La tarea se interrumpió.".into())),
+        }
+    }
 }

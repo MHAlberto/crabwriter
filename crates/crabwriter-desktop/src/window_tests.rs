@@ -45,7 +45,7 @@ fn button(app: &mut Writer, ctx: &Context, x: f32, max: bool) -> Vec<ViewportCom
     event_frame(app, ctx, vec![press(p, false)], max)
 }
 #[test]
-fn native_controls_work_over_drawer_and_close_saves() -> Result<(), Box<dyn std::error::Error>> {
+fn native_controls_work_over_menu_and_close_saves() -> Result<(), Box<dyn std::error::Error>> {
     let dir = tempfile::tempdir()?;
     let ctx = Context::default();
     let mut app = Writer::new(&ctx, Some(dir.path().into()))?;

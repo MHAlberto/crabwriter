@@ -136,39 +136,92 @@ fn icon(ui: &Ui, c: egui::Pos2, kind: Sheet, col: Color32) {
             p.circle_stroke(c - vec2(2., 2.), 6., pen);
             line(3., 3., 8., 8.);
         }
+        Sheet::Menu => {
+            rect(-7., -9., 14., 18.);
+            for y in [-4., 0., 4.] {
+                line(-4., y, 4., y);
+            }
+        }
+        Sheet::Tools => {
+            line(-7., 4., 4., -7.);
+            line(-4., 7., 7., -4.);
+            line(4., -7., 7., -4.);
+            line(-7., 4., -8., 8.);
+            line(-8., 8., -4., 7.);
+        }
+        Sheet::Spell => {
+            line(-8., 7., -3., -7.);
+            line(-3., -7., 2., 7.);
+            line(-6., 2., 0., 2.);
+            line(2., -1., 4., 2.);
+            line(4., 2., 9., -5.);
+        }
+        Sheet::Versions => {
+            p.circle_stroke(c, 8., pen);
+            line(0., -5., 0., 0.);
+            line(0., 0., 4., 2.);
+        }
+        Sheet::Settings => {
+            for (y, x) in [(-5., -3.), (0., 4.), (5., -1.)] {
+                line(-8., y, 8., y);
+                p.circle_filled(c + vec2(x, y), 2.4, col);
+            }
+        }
+        Sheet::Shortcuts => {
+            rect(-9., -6., 18., 12.);
+            for x in [-5., 0., 5.] {
+                line(x - 1., -2., x + 1., -2.);
+            }
+            line(-4., 2., 4., 2.);
+        }
+        Sheet::Updates => {
+            line(0., -8., 0., 4.);
+            line(-5., -1., 0., 4.);
+            line(0., 4., 5., -1.);
+            line(-8., 8., 8., 8.);
+        }
         _ => {}
     }
 }
-const NAV: [(Sheet, Action, &str); 5] = [
+const NAV: [(Sheet, Action, &str); 12] = [
+    (Sheet::Menu, Action::Menu, "Archivo"),
     (Sheet::Library, Action::Library, "Biblioteca"),
     (Sheet::Books, Action::Books, "Proyectos"),
+    (Sheet::Tools, Action::Tools, "Escritura"),
+    (Sheet::Spell, Action::Spell, "Ortografía"),
+    (Sheet::Review, Action::Review, "Análisis"),
+    (Sheet::Versions, Action::Versions, "Revisiones"),
     (Sheet::Stats, Action::Stats, "Estadísticas"),
     (Sheet::Progress, Action::Progress, "Calendario"),
-    (Sheet::Review, Action::Review, "Análisis"),
+    (Sheet::Settings, Action::Settings, "Apariencia"),
+    (Sheet::Shortcuts, Action::Shortcuts, "Atajos"),
+    (Sheet::Updates, Action::Updates, "Actualizar"),
 ];
 impl Writer {
     fn nav(&mut self, ui: &mut Ui, wide: bool) {
-        let compact = !wide && ui.available_width() < 466.;
-        let cell = ((ui.available_width() - 16.) / 5.).floor();
-        for (kind, a, label) in NAV {
-            let on = self.sheet == kind;
-            let (r, response) = ui.allocate_exact_size(
-                vec2(
-                    if wide {
-                        ui.available_width()
-                    } else if compact {
-                        cell
-                    } else {
-                        match kind {
-                            Sheet::Stats => 97.,
-                            Sheet::Progress => 91.,
-                            _ => 84.,
+        if !wide {
+            let current = NAV.iter().find(|item| item.0 == self.sheet).unwrap().2;
+            egui::ComboBox::from_id_salt("sections")
+                .selected_text(format!("Menú    /    {current}"))
+                .width(ui.available_width())
+                .height(390.)
+                .show_ui(ui, |ui| {
+                    for (s, a, label) in NAV {
+                        if ui.selectable_label(self.sheet == s, label).clicked() && self.sheet != s
+                        {
+                            self.action(ui.ctx(), a);
                         }
-                    },
-                    if wide { 44. } else { 33. },
-                ),
-                Sense::click(),
-            );
+                    }
+                });
+            return;
+        }
+        for (kind, a, label) in NAV {
+            if matches!(kind, Sheet::Tools | Sheet::Stats | Sheet::Settings) {
+                ui.add_space(10.);
+            }
+            let on = self.sheet == kind;
+            let (r, response) =
+                ui.allocate_exact_size(vec2(ui.available_width(), 38.), Sense::click());
             response
                 .widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Button, true, label));
             let color = if on { paper(ui) } else { ink(ui) };
@@ -176,37 +229,25 @@ impl Writer {
                 ui.painter()
                     .rect_filled(r, 6., if on { ink(ui) } else { shade(ui) });
             }
-            if wide {
-                icon(ui, pos2(r.left() + 23., r.center().y), kind, color);
-            }
-            if compact {
-                icon(ui, r.center(), kind, color);
-            } else {
-                let (pt, align) = if wide {
-                    (r.left_center() + vec2(46., 0.), Align2::LEFT_CENTER)
-                } else {
-                    (r.center(), Align2::CENTER_CENTER)
-                };
-                ui.painter().text(
-                    pt,
-                    align,
-                    label,
-                    FontId::proportional(if wide { 16. } else { 14. }),
-                    color,
-                );
-            }
+            icon(ui, pos2(r.left() + 23., r.center().y), kind, color);
+            ui.painter().text(
+                r.left_center() + vec2(46., 0.),
+                Align2::LEFT_CENTER,
+                label,
+                FontId::proportional(16.),
+                color,
+            );
             if response
                 .on_hover_text(format!("{}   {}", label, self.shortcut_label(a)))
                 .clicked()
                 && !on
-                && self.busy == 0
             {
                 self.action(ui.ctx(), a);
             }
         }
     }
     pub(super) fn standalone(&mut self, ui: &mut Ui) -> bool {
-        if self.sheet != Sheet::Versions && !NAV.iter().any(|(s, _, _)| *s == self.sheet) {
+        if !NAV.iter().any(|(s, _, _)| *s == self.sheet) {
             return false;
         }
         let wide = ui.available_width() >= 860.;
@@ -240,8 +281,14 @@ impl Writer {
                 ui.style_mut().text_styles.insert(egui::TextStyle::Body,FontId::proportional(15.));
                 ui.add_space(if wide{24.}else{6.});
                 if !wide{ui.horizontal_wrapped(|ui|{ui.spacing_mut().item_spacing=vec2(4.,3.);self.nav(ui,false);});ui.add_space(6.);}
-                if !self.error.is_empty(){ui.label(&self.error);}
+
                 match self.sheet{
+                    Sheet::Menu=>{title(ui,"Archivo");self.files(ui);}
+                    Sheet::Tools=>{title(ui,"Escritura");self.tools(ui);}
+                    Sheet::Settings=>{title(ui,"Apariencia");self.settings(ui);}
+                    Sheet::Shortcuts=>{title(ui,"Atajos");self.bindings(ui);}
+                    Sheet::Spell=>self.spelling_panel(ui),
+                    Sheet::Updates=>self.updates_panel(ui),
                     Sheet::Library=>self.library(ui),
                     Sheet::Books=>self.books(ui),
                     Sheet::Stats|Sheet::Progress=>self.progress(ui),

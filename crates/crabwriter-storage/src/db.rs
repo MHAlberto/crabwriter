@@ -16,7 +16,7 @@ pub(super) fn open(root: &Path) -> Result<Database> {
         }
     };
     if let Some(version) = previous.as_deref()
-        && matches!(version, "0" | "1" | "2" | "3")
+        && matches!(version, "0" | "1" | "2" | "3" | "4")
     {
         // El bloqueo exclusivo del perfil se mantiene durante la copia y la reapertura.
         drop(db);
@@ -39,11 +39,11 @@ pub(super) fn initialize(db: &Database) -> Result<Catalog> {
         let mut t = w.open_table(META).map_err(data)?;
         let schema = t.get("schema").map_err(data)?.map(|s| s.value().to_owned());
         match schema.as_deref() {
-            None | Some("0" | "1" | "2" | "3") => {
+            None | Some("0" | "1" | "2" | "3" | "4") => {
                 w.open_table(SESSIONS).map_err(data)?;
-                t.insert("schema", "4").map_err(data)?;
+                t.insert("schema", "5").map_err(data)?;
             }
-            Some("4") => (),
+            Some("5") => (),
             _ => return Err(Error::Invalid("versión de perfil desconocida")),
         }
         match t.get("catalog").map_err(data)? {

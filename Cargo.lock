@@ -450,7 +450,7 @@ dependencies = [
 
 [[package]]
 name = "crabwriter-application"
-version = "0.1.1-dev"
+version = "0.1.2-dev"
 dependencies = [
  "crabwriter-core",
  "crabwriter-editor",
@@ -459,7 +459,7 @@ dependencies = [
 
 [[package]]
 name = "crabwriter-core"
-version = "0.1.1-dev"
+version = "0.1.2-dev"
 dependencies = [
  "jiff",
  "serde",
@@ -468,7 +468,7 @@ dependencies = [
 
 [[package]]
 name = "crabwriter-desktop"
-version = "0.1.1-dev"
+version = "0.1.2-dev"
 dependencies = [
  "crabwriter-application",
  "crabwriter-core",
@@ -482,7 +482,7 @@ dependencies = [
 
 [[package]]
 name = "crabwriter-editor"
-version = "0.1.1-dev"
+version = "0.1.2-dev"
 dependencies = [
  "proptest",
  "unicode-segmentation",
@@ -490,29 +490,36 @@ dependencies = [
 
 [[package]]
 name = "crabwriter-language"
-version = "0.1.1-dev"
+version = "0.1.2-dev"
 dependencies = [
  "crabwriter-application",
+ "spellbook",
+ "unicode-normalization",
  "unicode-segmentation",
 ]
 
 [[package]]
 name = "crabwriter-runtime"
-version = "0.1.1-dev"
+version = "0.1.2-dev"
 dependencies = [
  "crabwriter-application",
  "crabwriter-core",
  "crabwriter-language",
  "crabwriter-storage",
+ "directories",
  "jiff",
  "rfd",
+ "semver",
+ "serde",
+ "serde_json",
+ "sha2",
  "tempfile",
  "zip",
 ]
 
 [[package]]
 name = "crabwriter-storage"
-version = "0.1.1-dev"
+version = "0.1.2-dev"
 dependencies = [
  "crabwriter-application",
  "crabwriter-core",
@@ -2514,6 +2521,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "spellbook"
+version = "0.4.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "0d204abcbdf8e88729306a8d0ca01a79d8a49969fe1f84696909d6dbc4321c1a"
+dependencies = [
+ "foldhash",
+ "hashbrown",
+]
+
+[[package]]
 name = "static_assertions"
 version = "1.1.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2607,6 +2624,12 @@ dependencies = [
  "weezl",
  "zune-jpeg",
 ]
+
+[[package]]
+name = "tinyvec"
+version = "1.13.3"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "fd3ca314f692efd6c868f8408f53fe444634a845f96c028b97d35f6a1f79f0ee"
 
 [[package]]
 name = "tokio"
@@ -2723,6 +2746,15 @@ name = "unicode-ident"
 version = "1.0.27"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "a2c754d6c33795a1c324727428e5a7dedb5b06195f9890bdbcba760d3e246563"
+
+[[package]]
+name = "unicode-normalization"
+version = "0.1.26"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "75cd3fb03d5288b3ba9a1ee103ac7e9cbb59f0b03d64f8ddfcc04dd42758a85d"
+dependencies = [
+ "tinyvec",
+]
 
 [[package]]
 name = "unicode-segmentation"
@@ -3381,9 +3413,10 @@ checksum = "e450f9b2ed1dff33c94c12589a87338689467b9c4f5d8a5710bd09a847d2c8a7"
 
 [[package]]
 name = "xtask"
-version = "0.1.1-dev"
+version = "0.1.2-dev"
 dependencies = [
  "directories",
+ "image",
  "serde_json",
  "sha2",
  "tempfile",

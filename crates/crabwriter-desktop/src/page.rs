@@ -310,10 +310,61 @@ impl Writer {
                     if out.response.changed() {
                         self.touch();
                     }
+                    let mut popup = None;
+                    if self.marks_visible() && self.sheet == Sheet::None {
+                        for (index, issue) in self.proof.issues.iter().enumerate() {
+                            let caret = |i| {
+                                out.galley
+                                    .pos_from_cursor(CCursor::new(i))
+                                    .translate(out.galley_pos.to_vec2())
+                            };
+                            let left = caret(issue.range.start);
+                            let right = caret(issue.range.end);
+                            let mut lines = vec![left.union(right)];
+                            if left.top() != right.top() {
+                                let next = caret(issue.range.end - 1);
+                                if next.top() == left.top() {
+                                    lines[0] = left.union(next).expand2(egui::vec2(size * 0.2, 0.));
+                                } else {
+                                    let mut first = left;
+                                    let mut second = right;
+                                    for i in issue.range.clone() {
+                                        let r = caret(i);
+                                        if r.top() == left.top() {
+                                            first = first.union(r);
+                                        } else {
+                                            second = second.union(r);
+                                        }
+                                    }
+                                    lines = vec![first, second];
+                                }
+                            }
+                            for line in lines {
+                                if !ui.clip_rect().intersects(line) {
+                                    continue;
+                                }
+                                spelling::wave(ui, line, size);
+                                if ui.input(|i| {
+                                    i.pointer.secondary_clicked()
+                                        && i.pointer.interact_pos().is_some_and(|p| {
+                                            line.contains(p) && ui.clip_rect().contains(p)
+                                        })
+                                }) {
+                                    self.proof.popup = Some(index);
+                                    ui.ctx().request_repaint();
+                                }
+                                if self.proof.popup == Some(index) {
+                                    popup = Some((index, line));
+                                }
+                            }
+                        }
+                    }
                     if out.response.lost_focus() {
                         self.composing = false;
                     }
-                    if let Some(range) = out.cursor_range {
+                    if self.sheet != Sheet::Spell
+                        && let Some(range) = out.cursor_range
+                    {
                         let i = range.primary.index.0;
                         let j = range.secondary.index.0;
                         let moved = i != self.view.cursor;
@@ -357,6 +408,11 @@ impl Writer {
                                 rect.translate(egui::vec2(0., height * (0.5 - self.view.center)));
                             ui.scroll_to_rect(rect, Some(egui::Align::Center));
                         }
+                    }
+                    if let Some((index, line)) = popup {
+                        self.word_popup(ui, index, line);
+                    } else {
+                        self.proof.popup = None;
                     }
                     if modes.typewriter {
                         ui.add_space(height * (1. - self.view.center));

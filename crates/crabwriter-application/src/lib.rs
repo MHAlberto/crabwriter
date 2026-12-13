@@ -6,6 +6,7 @@ use std::path::PathBuf;
 #[derive(Default, Clone, Debug, Serialize, Deserialize, PartialEq)]
 #[serde(default)]
 pub struct View {
+    pub spelling: SpellMode,
     pub typography: Typography,
     pub pinned: bool,
     pub hide_in_focus: bool,
@@ -20,6 +21,13 @@ pub struct View {
     pub focus_kind: u8,
     pub dim: u8,
     pub center: f32,
+}
+#[derive(Clone, Copy, Debug, Default, Serialize, Deserialize, PartialEq, Eq)]
+pub enum SpellMode {
+    #[default]
+    AfterFocus,
+    Live,
+    Manual,
 }
 #[derive(Clone, Copy, Debug, Serialize, Deserialize, PartialEq)]
 #[serde(default)]
@@ -126,6 +134,7 @@ pub enum Task {
     OpenChapter(Id),
     Export(Format, Document),
     ExportBook(Format, Vec<Id>),
+    Dictionary,
     Inspect(String),
     Learn(String, Meaning),
     WordList,
@@ -143,6 +152,7 @@ pub enum Update {
     OpenedBook(Book),
     ChapterCounts(Id, Vec<(Id, Option<usize>)>),
     Exported(PathBuf),
+    Dictionary(String, Vec<String>),
     Analysis(Analysis),
     Versions(Vec<PathBuf>),
     Revision(Document),

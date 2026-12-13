@@ -1,4 +1,6 @@
+mod spelling;
 use crabwriter_application::{Analysis, Catalog};
+pub use spelling::{Issue, proofread};
 use std::collections::HashMap;
 use unicode_segmentation::UnicodeSegmentation;
 

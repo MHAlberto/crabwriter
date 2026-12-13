@@ -12,3 +12,5 @@ workspace=true
 [dependencies]
 crabwriter-application={path="../crabwriter-application"}
 unicode-segmentation.workspace=true
+spellbook="=0.4.2"
+unicode-normalization="0.1"

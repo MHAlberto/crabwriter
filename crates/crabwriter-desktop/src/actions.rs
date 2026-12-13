@@ -38,11 +38,19 @@ pub(super) enum Action {
     Settings,
     Versions,
     Export,
+    Tools,
+    Shortcuts,
+    Spell,
+    Updates,
     Menu,
 }
 use Action::*;
 pub(super) const COMMANDS: &[(Action, &str, &str)] = &[
     (Menu, "Menú", "M"),
+    (Tools, "Escritura", "+H"),
+    (Shortcuts, "Atajos", "+0"),
+    (Spell, "Ortografía", "+O"),
+    (Updates, "Actualizar", "+Y"),
     (New, "Nuevo documento", "N"),
     (Open, "Abrir archivo…", "O"),
     (Save, "Guardar", "S"),
@@ -112,6 +120,9 @@ impl Writer {
     }
     pub(super) fn shortcuts(&mut self, ctx: &Context) {
         if ctx.input(|i| i.key_pressed(Key::Escape)) {
+            if self.proof.popup.take().is_some() {
+                return;
+            }
             if self.session.running() {
                 self.stop(ctx, crabwriter_core::Event::Exit);
             } else if self.sheet != Sheet::None {
@@ -289,6 +300,10 @@ impl Writer {
                 self.sheet = Sheet::Menu;
                 self.send(Task::List);
             }
+            Tools => self.sheet = Sheet::Tools,
+            Shortcuts => self.sheet = Sheet::Shortcuts,
+            Spell => self.sheet = Sheet::Spell,
+            Updates => self.sheet = Sheet::Updates,
             Palette => self.sheet = Sheet::Palette,
             Settings => self.sheet = Sheet::Settings,
             Library | Progress | Books | Stats => {

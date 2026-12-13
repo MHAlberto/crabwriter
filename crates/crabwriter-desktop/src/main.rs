@@ -14,8 +14,10 @@ mod session;
 mod shelf;
 #[cfg(feature = "visual-smoke")]
 mod smoke;
+mod spelling;
 mod theme;
 mod titlebar;
+mod updates;
 #[cfg(test)]
 mod window_tests;
 use actions::Action;
@@ -53,17 +55,30 @@ fn main() -> eframe::Result {
             Box::new(|cc| Ok(Box::new(smoke::Walk::new(&cc.egui_ctx)?))),
         );
     }
+    let (launch, installer) = std::sync::mpsc::sync_channel(1);
     eframe::run_native(
         "CrabWriter",
         options,
-        Box::new(|cc| Ok(Box::new(Writer::new(&cc.egui_ctx, None)?))),
-    )
+        Box::new(move |cc| {
+            let mut app = Writer::new(&cc.egui_ctx, None)?;
+            app.updater.launch = Some(launch);
+            Ok(Box::new(app))
+        }),
+    )?;
+    if let Ok(ready) = installer.try_recv()
+        && let Err(message) = ready.launch()
+    {
+        crabwriter_runtime::updates::show_error(message);
+    }
+    Ok(())
 }
 #[derive(Default, PartialEq, Eq, Clone, Copy)]
 enum Sheet {
     #[default]
     None,
     Menu,
+    Spell,
+    Updates,
     Tools,
     Shortcuts,
     Palette,
@@ -111,6 +126,8 @@ struct Fields {
     new_book: bool,
 }
 struct Writer {
+    proof: spelling::Proof,
+    updater: updates::Updater,
     integrated: bool,
     worker: Worker,
     entry: Option<Entry>,
@@ -174,6 +191,8 @@ impl Writer {
             .flatten();
         let worker = Worker::spawn(root, move || wake.request_repaint())?;
         let mut app = Self {
+            proof: Default::default(),
+            updater: Default::default(),
             integrated: titlebar::integrated(),
             worker,
             startup,
@@ -258,6 +277,9 @@ impl Writer {
         self.notice.clear();
     }
     fn send(&mut self, t: Task) {
+        if matches!(t, Task::WordList | Task::Learn(..)) {
+            self.proof.reset();
+        }
         let load = matches!(
             t,
             Task::Resume
@@ -321,6 +343,8 @@ impl Writer {
                 Update::Loaded(mut page) => {
                     self.loading = false;
                     self.generation += 1;
+                    self.proof.reset();
+                    self.proof.clear_ignored();
                     self.dirty = Dirty::default();
                     self.body = Buffer::new(std::mem::take(&mut page.doc.body));
                     self.doc = page.doc;
@@ -375,6 +399,7 @@ impl Writer {
                     self.blocked = false;
                     self.error.clear();
                 }
+                Update::Dictionary(list, words) => self.proof.load(list, words),
                 Update::Done => (),
                 Update::Cancelled => {
                     self.saving = false;
@@ -523,6 +548,7 @@ impl Writer {
     fn frame(&mut self, ui: &mut egui::Ui) {
         let ctx = ui.ctx().clone();
         self.receive();
+        self.updater.poll();
         if self.theme != Some(self.view.dark) {
             theme::apply(&ctx, self.view.dark);
             self.theme = Some(self.view.dark);
@@ -544,10 +570,11 @@ impl Writer {
                 ui.centered_and_justified(|ui|{ui.label("No se pudo restaurar el documento. Usa el menú para abrir otro archivo.");});
             }
         });
-        self.drawer(&ctx);
         self.dialog(&ctx);
         self.window_edges(ui);
         self.drive(&ctx);
+        self.check_spelling(&ctx);
+        self.updater.finish_close(self.closing, self.allow_close);
     }
 }
 impl eframe::App for Writer {

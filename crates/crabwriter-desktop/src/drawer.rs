@@ -1,136 +1,7 @@
 use super::*;
 use Action::*;
-use egui::{Color32, Rect, RichText, Ui, vec2};
-const TABS: &[(Sheet, &str, Option<Action>)] = &[
-    (Sheet::Menu, "Archivo", Some(Menu)),
-    (Sheet::Library, "Biblioteca", Some(Library)),
-    (Sheet::Books, "Proyectos", Some(Books)),
-    (Sheet::Tools, "Escritura", None),
-    (Sheet::Review, "Análisis", Some(Review)),
-    (Sheet::Versions, "Revisiones", Some(Versions)),
-    (Sheet::Stats, "Estadísticas", Some(Stats)),
-    (Sheet::Progress, "Calendario", Some(Progress)),
-    (Sheet::Settings, "Apariencia", Some(Settings)),
-    (Sheet::Shortcuts, "Atajos", None),
-];
+use egui::{RichText, Ui};
 impl Writer {
-    pub(super) fn drawer(&mut self, ctx: &Context) {
-        let tab = self.sheet;
-        if !matches!(
-            tab,
-            Sheet::Menu | Sheet::Settings | Sheet::Tools | Sheet::Shortcuts
-        ) {
-            return;
-        }
-        let mut screen = ctx.content_rect();
-        screen.min.y += titlebar::HEIGHT;
-        let dark = self.view.dark;
-        let w = screen.width().min(548.);
-        let rail = (w * 0.29).clamp(114., 154.);
-        egui::Area::new(egui::Id::new("drawer"))
-            .order(egui::Order::Foreground)
-            .fixed_pos(screen.min)
-            .constrain_to(screen)
-            .movable(false)
-            .fade_in(false)
-            .show(ctx, |ui| {
-                ui.set_min_size(screen.size());
-                let pane = Rect::from_min_size(screen.min, vec2(w, screen.height()));
-                let left = Rect::from_min_size(screen.min, vec2(rail, screen.height()));
-                let mut rest = screen;
-                rest.min.x = pane.right();
-                ui.painter().rect_filled(
-                    rest,
-                    0.,
-                    Color32::from_black_alpha(if dark { 78 } else { 22 }),
-                );
-                if ui
-                    .interact(rest, ui.id().with("dismiss"), egui::Sense::click())
-                    .clicked()
-                {
-                    self.dismiss();
-                    return;
-                }
-                ui.painter().rect_filled(pane, 0., theme::paper(dark));
-                ui.painter()
-                    .rect_filled(left, 0., Color32::from_gray(if dark { 32 } else { 244 }));
-                let pad = if w < 490. { 12. } else { 21. };
-                ui.scope_builder(
-                    egui::UiBuilder::new().max_rect(left.shrink2(vec2(pad, 20.))),
-                    |ui| {
-                        egui::ScrollArea::vertical().id_salt("nav").show(ui, |ui| {
-                            ui.label(
-                                RichText::new("CrabWriter").font(theme::serif(if rail < 140. {
-                                    16.
-                                } else {
-                                    19.
-                                })),
-                            );
-                            ui.add_space(31.);
-                            for &(s, name, a) in TABS {
-                                if matches!(s, Sheet::Tools | Sheet::Settings) {
-                                    ui.add_space(18.);
-                                }
-                                let label = RichText::new(name).size(15.).color(if tab == s {
-                                    theme::ink(dark)
-                                } else {
-                                    theme::quiet(dark)
-                                });
-                                let label = if tab == s { label.strong() } else { label };
-                                let r = ui.add_sized(
-                                    [ui.available_width(), 31.],
-                                    egui::Button::new("").left_text(label).frame(false),
-                                );
-                                if tab == s {
-                                    let mut mark = r.rect;
-                                    mark.max.x = left.min.x + 3.;
-                                    mark.min.x = left.min.x;
-                                    ui.painter().with_clip_rect(left).rect_filled(
-                                        mark.shrink2(vec2(0., 5.)),
-                                        0.,
-                                        theme::ink(dark),
-                                    );
-                                }
-                                if r.clicked() && tab != s {
-                                    self.fields.capture = None;
-                                    if let Some(a) = a {
-                                        self.action(ctx, a);
-                                    } else {
-                                        self.sheet = s;
-                                    }
-                                }
-                            }
-                        });
-                    },
-                );
-                let mut right = pane;
-                right.min.x = left.right();
-                let right = right.shrink2(vec2(pad, 17.));
-                ui.scope_builder(egui::UiBuilder::new().max_rect(right), |ui| {
-                    let title = TABS.iter().find(|(s, _, _)| *s == tab).unwrap().1;
-                    ui.label(RichText::new(title).font(theme::serif(24.)));
-                    ui.add_space(22.);
-                    egui::ScrollArea::vertical()
-                        .id_salt(title)
-                        .auto_shrink([false, false])
-                        .show(ui, |ui| {
-                            ui.set_max_width(right.width() - 8.);
-                            ui.spacing_mut().item_spacing = vec2(7., 10.);
-                            if !self.error.is_empty() {
-                                ui.label(&self.error);
-                            }
-                            match tab {
-                                Sheet::Menu => self.files(ui),
-                                Sheet::Tools => self.tools(ui),
-
-                                Sheet::Settings => self.settings(ui),
-                                Sheet::Shortcuts => self.bindings(ui),
-                                _ => (),
-                            }
-                        });
-                });
-            });
-    }
     fn row(&mut self, ui: &mut Ui, a: Action, active: bool) {
         let name = actions::COMMANDS.iter().find(|c| c.0 == a).unwrap().1;
         let text = if active {
@@ -146,7 +17,7 @@ impl Writer {
             self.action(ui.ctx(), a);
         }
     }
-    fn files(&mut self, ui: &mut Ui) {
+    pub(super) fn files(&mut self, ui: &mut Ui) {
         for a in [
             New,
             Open,
@@ -162,6 +33,9 @@ impl Writer {
         }
         ui.add_space(16.);
         ui.label(RichText::new("Recientes").font(theme::serif(19.)));
+        if self.catalog.entries.iter().all(|e| e.archived) {
+            desk::caption(ui, "Tus documentos aparecerán aquí cuando escribas.");
+        }
         for e in self.catalog.entries.iter().filter(|e| !e.archived).take(8) {
             let title = if e.title.is_empty() {
                 "Sin título"
@@ -178,7 +52,7 @@ impl Writer {
             }
         }
     }
-    fn tools(&mut self, ui: &mut Ui) {
+    pub(super) fn tools(&mut self, ui: &mut Ui) {
         let m = self.modes;
         for (a, on) in [
             (Focus, m.focus),
@@ -196,6 +70,7 @@ impl Writer {
             }
             self.row(ui, a, on);
         }
+        self.spell_options(ui);
         ui.add_space(10.);
         ui.label("Esc vuelve al texto. Durante un compromiso puedes salir con F12.");
     }

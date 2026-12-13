@@ -38,8 +38,10 @@ Priority: optional
 Architecture: amd64
 Maintainer: M. H. Alberto <178853318+MHAlberto@users.noreply.github.com>
 Depends: libc6 (>= 2.39), libgcc-s1, libgl1, libxkbcommon0, libwayland-client0, libx11-6, libxcb1, libxkbcommon-x11-0
-Recommends: xdg-desktop-portal
+Recommends: xdg-desktop-portal, curl, xdg-utils
 Description: Editor local de escritura y desarrollo literario
+ Organiza manuscritos .cw y revisa la ortografía en español de México.
+ Incluye modos de concentración, estadísticas y exportación sin conexión.
 EOF
 dpkg-deb --root-owner-group --build "$pkg" "$out.deb"
 dpkg-deb --info "$out.deb"

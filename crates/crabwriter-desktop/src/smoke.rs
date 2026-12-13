@@ -65,6 +65,14 @@ impl eframe::App for Walk {
             "estadisticas-compactas",
             "calendario-compacto",
             "coleccion",
+            "ortografia",
+            "marcas",
+            "foco-sin-marcas",
+            "actualizar",
+            "ortografia-compacta",
+            "atajos",
+            "corregir-en-texto",
+            "marcas-noche",
         ];
         if self.step >= names.len() {
             self.app.allow_close = true;
@@ -210,12 +218,41 @@ impl eframe::App for Walk {
                     a.fields.showing_books = true;
                     a.action(&ctx, Action::Books);
                 }
+                36 => {
+                    a.body
+                        .replace(0..0, "arbol · escrivir · cancion\n\n", Origin::Typed);
+                    a.touch();
+                    a.action(&ctx, Action::Spell);
+                }
+                37 => a.set_selection(0..0),
+                38 => a.action(&ctx, Action::Focus),
+                39 => {
+                    a.modes.focus = false;
+                    a.action(&ctx, Action::Updates);
+                }
+                40 => {
+                    ctx.send_viewport_cmd(ViewportCommand::InnerSize(egui::vec2(430., 640.)));
+                    a.action(&ctx, Action::Spell);
+                }
+                41 => {
+                    ctx.send_viewport_cmd(ViewportCommand::InnerSize(egui::vec2(1080., 800.)));
+                    a.action(&ctx, Action::Shortcuts);
+                }
+                42 => a.proof.popup = Some(0),
+                43 => {
+                    a.proof.popup = None;
+                    a.view.dark = true;
+                }
                 _ => (),
             }
         }
         self.frame += 1;
         assert!(self.app.error.is_empty(), "{}", self.app.error);
-        if self.frame >= 6 && self.app.busy == 0 && self.app.next.is_none() {
+        if (self.app.sheet != Sheet::Spell || self.app.spelling_ready())
+            && self.frame >= 6
+            && self.app.busy == 0
+            && self.app.next.is_none()
+        {
             ctx.send_viewport_cmd(ViewportCommand::Screenshot(egui::UserData::default()));
             self.waiting = true;
         }
