@@ -1,16 +1,58 @@
-<img src="assets/brand/icon.png" width="110" alt="Cangrejo escritor">
+<p align="center">
+  <img src="assets/brand/icon.png" width="100" alt="Cangrejo rojo con pluma y cuaderno">
+</p>
+<h1 align="center">CrabWriter</h1>
+<p align="center"><strong>Escribe a tu ritmo.</strong> Organiza capítulos, revisa en español de México y conserva tus libros en tu equipo.</p>
+<p align="center">
+  <a href="https://mhalberto.github.io/crabwriter/#descargas"><strong>Descargar para Windows, Linux y macOS</strong></a> &nbsp;·&nbsp;
+  <a href="docs/GALERIA.md">Ver 20 capturas</a> &nbsp;·&nbsp;
+  <a href="CHANGELOG.md">Novedades</a>
+</p>
 
-# CrabWriter
+<table>
+<tr>
+<td width="50%" valign="top"><a href="docs/screenshots/seleccion.png"><img src="docs/screenshots/seleccion.png" width="100%" alt="Frase seleccionada con la barra de formato abierta"></a><br><strong>Barra flotante</strong></td>
+<td width="50%" valign="top"><a href="docs/screenshots/proyecto-noche.png"><img src="docs/screenshots/proyecto-noche.png" width="100%" alt="La casa del viento con su portada y sus capítulos"></a><br><strong>Capítulos en modo oscuro</strong></td>
+</tr>
+</table>
 
-[Página web](https://mhalberto.github.io/crabwriter/) · [Descargas y SHA-256](https://github.com/MHAlberto/crabwriter/releases) · [Guía de instalación](https://github.com/MHAlberto/crabwriter/blob/main/installer/NOTAS.md)
+CrabWriter abre una hoja en blanco o el último capítulo que estabas escribiendo. Funciona sin cuenta, sin conexión y sin telemetría. Puedes guardar un libro completo en un archivo **.cw** o trabajar directamente con Markdown y texto plano.
 
-**El oficio de escribir.** · M. H. Alberto
+## Del borrador a la revisión
 
-Editor nativo local para Windows, Linux y macOS en desarrollo, versión local 0.2.0-dev. Se abre sobre una hoja en blanco o en el último texto. Escribe en el cuerpo o pulsa el título. El menú se abre arriba a la izquierda o con Ctrl+M. El contador a la derecha del título mide el cuerpo. Pasa el puntero sobre la cifra para localizar el archivo o pulsa para consultar el calendario.
+<table>
+<tr>
+<td width="50%" valign="top"><a href="docs/screenshots/notas.png"><img src="docs/screenshots/notas.png" width="100%" alt="Selección y panel lateral de notas sobre papel sepia"></a><br><strong>Notas al margen</strong></td>
+<td width="50%" valign="top"><a href="docs/screenshots/corregir-en-texto.png"><img src="docs/screenshots/corregir-en-texto.png" width="100%" alt="Sugerencias debajo de una palabra marcada en rojo"></a><br><strong>Corrección en la hoja</strong></td>
+</tr>
+</table>
 
-**Perfil de desarrollo.** Esta compilación migra el perfil local al esquema 6 al abrirlo. Antes de actualizar la base de datos se crea una copia en backups/. El ejecutable anterior no reconoce esa versión. Si quieres poder volver atrás, conserva una copia del perfil con CrabWriter cerrado. Los archivos .md y .txt se mantienen en su ubicación. Los proyectos nuevos usan .cw.
+Selecciona una frase para dejarte una nota. Pulsa el botón derecho sobre una palabra subrayada para corregirla. En concentración, las marcas esperan hasta que salgas del modo. Si quieres recuperar un párrafo, compara las revisiones antes de restaurar.
 
-## Qué puedes hacer desde el menú
+<table>
+<tr>
+<td width="50%" valign="top"><a href="docs/screenshots/analisis.png"><img src="docs/screenshots/analisis.png" width="100%" alt="Tiempo de lectura, longitud de oraciones y variedad del vocabulario"></a><br><strong>Análisis del texto</strong></td>
+<td width="50%" valign="top"><a href="docs/screenshots/entrega.png"><img src="docs/screenshots/entrega.png" width="100%" alt="Actividad en diciembre y día de descanso del proyecto"></a><br><strong>Calendario de entrega</strong></td>
+</tr>
+</table>
+
+Fija una fecha de entrega y los días que puedes escribir. El calendario calcula cuánto queda para hoy. En Análisis puedes consultar cuánto tarda en leerse el capítulo y qué palabras se repiten.
+
+**[Explorar la galería completa →](docs/GALERIA.md)**
+
+## Empezar con CrabWriter
+
+1. [Elige tu instalador o paquete portátil](https://mhalberto.github.io/crabwriter/#descargas). En [GitHub Releases](https://github.com/MHAlberto/crabwriter/releases) encontrarás los archivos y sus huellas SHA-256.
+2. Abre un borrador con **Ctrl+N** o descarga [Mi primer libro.cw](examples/Mi%20primer%20libro.cw) y ábrelo con **Ctrl+O**. En macOS usa **⌘** en lugar de Ctrl.
+3. Pulsa **Ctrl+M** para abrir el menú y **Esc** para volver a la hoja. El autoguardado modifica el archivo abierto. Usa **Ctrl+Shift+S** para trabajar sobre una copia.
+
+> [!IMPORTANT]
+> **Versión preliminar 0.2.0-dev.** Antes de actualizar, cierra la aplicación y [respalda el perfil y tus libros](docs/STORAGE.md). Esta versión migra el perfil al esquema 6. Las versiones anteriores no podrán abrirlo. Solo las copias **.cw.age** están cifradas. Los instaladores aún carecen de firma de distribución y notarización.
+
+<details>
+<summary><strong>Manual de uso y atajos de teclado</strong></summary>
+
+### Qué puedes hacer desde el menú
 
 - **Archivo** incluye Primeros pasos. Para proteger un proyecto abre Copias de proyecto con contraseña. Crea un archivo nuevo .cw.age con una contraseña de 12 caracteres o más. Descifrar requiere la contraseña y un destino .cw nuevo. **El original, las notas, el perfil y los respaldos automáticos permanecen sin cifrar.**
 - **Revisiones** muestra las diferencias antes de restaurar y permite exportar la versión elegida en Markdown. Para guardar otra copia al trabajar, elige una carpeta fuera del perfil. Los respaldos de sesiones anteriores se conservan.
@@ -21,9 +63,7 @@ Editor nativo local para Windows, Linux y macOS en desarrollo, versión local 0.
 - **Análisis** propone correcciones puntuales de concordancia, repetición y puntuación, y estima cuántas palabras están en diálogo. El glosario de clic derecho incluye 28 entradas propias. **Estadísticas** incluye un mapa anual y agrupa palabras por la hora de inicio de cada sesión que dispone de ese dato.
 - **Actualizar** permite buscar un instalador anterior. Conserva un perfil compatible para usarlo. Reinstalar el ejecutable no revierte los datos.
 
-[Plan de proyecto](docs/screenshots/plan.png) · [Notas](docs/screenshots/notas.png) · [Comparar revisiones](docs/screenshots/revision-comparada.png) · [Calendario de entrega](docs/screenshots/entrega.png)
-
-## Menú único y ortografía
+### Menú único y ortografía
 
 Pulsa **Ctrl+M** para ver las doce secciones. En una ventana estrecha se eligen en el desplegable superior. Usa **Esc** o **Volver al texto** para retomar la edición.
 
@@ -31,15 +71,11 @@ En **Ortografía** (Ctrl+Shift+O) puedes aplicar una sugerencia, ir al texto, om
 
 En **Escritura → Cuándo revisar** elige cuándo ver las marcas. Por defecto aparecen tras una pausa y se ocultan en concentración hasta volver a la escritura normal. También puedes mantenerlas durante la concentración o revisar únicamente al abrir Ortografía. La preferencia se guarda con la vista del documento.
 
-[Menú](docs/screenshots/menu.png) · [Ortografía](docs/screenshots/ortografia.png) · [Actualizar](docs/screenshots/actualizar.png)
-
-## Actualizar desde la aplicación
+### Actualizar desde la aplicación
 
 Abre **Actualizar → Buscar actualizaciones** (Ctrl+Shift+Y abre la sección). Solo al solicitarlo, la app consulta las publicaciones oficiales de GitHub mediante curl del sistema. Una versión de desarrollo admite preliminares. Si hay una publicación posterior, elige **Descargar y verificar** y luego **Guardar, cerrar e instalar**. El instalador permanece en Descargas. Si falla el guardado, resuelve el conflicto antes de volver a intentarlo. En Windows la instalación es por usuario. Una copia portátil en otra ubicación conserva su ejecutable y su carpeta de datos independiente.
 
-![Corrección en la hoja](docs/screenshots/corregir-en-texto.png)
-
-## Tu biblioteca y tus proyectos
+### Tu biblioteca y tus proyectos
 
 - **Biblioteca** (Ctrl+Shift+L) recupera el texto abierto, filtra favoritos y archivados e indica el recuento disponible. En **Dónde se guarda mi biblioteca** encontrarás la ruta del perfil.
 - **Proyectos** (Ctrl+Shift+B) crea un libro con autor y meta. Si ya hay uno abierto, entra en **Mis proyectos**. Añade capítulos y pulsa el título de uno para empezar. Al cerrar normalmente, CrabWriter recuerda el último documento, el capítulo y el cursor.
@@ -48,15 +84,13 @@ Abre **Actualizar → Buscar actualizaciones** (Ctrl+Shift+Y abre la sección). 
 
 En una instalación personal de Windows, los proyectos nuevos se guardan en `DatosCrabWriter/books` junto al ejecutable. Si la carpeta está protegida, se usa el perfil de usuario. Consulta [ubicaciones y migración](docs/STORAGE.md) antes de actualizar. La aplicación guarda automáticamente en el archivo abierto, incluidos los .cw externos.
 
-[Ver biblioteca](docs/screenshots/biblioteca.png) · [Proyecto](docs/screenshots/proyecto.png) · [Estadísticas](docs/screenshots/estadisticas.png) · [Calendario](docs/screenshots/calendario.png) · [Análisis](docs/screenshots/analisis.png) · [Plantilla .cw](examples/Mi%20primer%20libro.cw)
-
-## Ventana y progreso
+### Ventana y progreso
 
 En Windows arrastra el espacio vacío de la cabecera para mover la ventana. Un doble clic alterna maximizar y restaurar. El botón de cierre espera al guardado. Para mantener el marco de Windows inicia con `crabwriter.exe --marco-del-sistema`. Linux y macOS usan los controles de su escritorio. En Apariencia puedes ocultar la cabecera al concentrarte y recuperarla con Tab o al acercar el puntero arriba.
 
 En Calendario selecciona Todo para ajustar las metas diaria y semanal. Puedes filtrar por documento, por proyecto abierto y por día.
 
-## Primeros pasos
+### Primeros pasos
 
 - Ejecuta `crabwriter.exe` desde el ZIP extraído o compila con `cargo run --release --locked`. Se necesitan Rust 1.96.0 y un enlazador nativo para compilar. Windows necesita el SDK con rc.exe. La aplicación funciona sin cuenta y sin red.
 - Ctrl+N crea un borrador local. Ctrl+O abre proyectos .cw, Markdown o TXT UTF-8. **Se autoguarda en el archivo abierto**, incluso en TXT. Si deseas mantener un original intacto, usa Ctrl+Shift+S al abrirlo y elige un nombre nuevo antes de editar. Ctrl+S fuerza el guardado. Consulta las [garantías y límites](docs/STORAGE.md).
@@ -66,12 +100,16 @@ En Calendario selecciona Todo para ajustar las metas diaria y semanal. Puedes fi
 - Ctrl+Shift+L abre la biblioteca. Ctrl+Shift+B crea un libro y organiza capítulos. Usa Organizar para cambiar el orden o seleccionar capítulos. En Exportar proyecto, una selección vacía incluye el libro completo. Usa Ctrl+Shift+G para consultar el calendario.
 - Ctrl+Shift+I analiza el cuerpo, permite guardar vocabulario e importar tu propia lista de palabras. La variante inicial de la interfaz es español de México. No se distribuye un diccionario comercial.
 
-## Exportar
+### Exportar
 
 Markdown conserva las marcas. TXT, EPUB y DOCX tienen una presentación básica que puede conservar símbolos Markdown. El PDF requiere el ejecutable opcional de Typst en una ruta absoluta de PATH. Se probó con 0.15.1. El archivo .typ se puede editar independientemente. Para compilarlo por tu cuenta instala Lora o pasa `--font-path assets/fonts`. Los destinos deben ser nuevos.
 
-## Estado de la entrega
+</details>
 
-[Análisis de la cabecera](docs/CABECERA.md) · [Comparación visual con Poe](docs/POE_WRITER.md) · [Validación](docs/VALIDATION.md) · [Arquitectura](docs/ARCHITECTURE.md) · [Plan y límites](docs/ROADMAP.md) · [Desarrollo](CONTRIBUTING.md) · [Privacidad](docs/PRIVACY.md)
+## Para contribuir
 
-Esta versión preliminar carece de firma de distribución y notarización. Conserva copias independientes de manuscritos importantes. Las fuentes incluidas se distribuyen con sus licencias OFL. La licencia de distribución del código propio queda a decisión del titular.
+Consulta la [guía de desarrollo](CONTRIBUTING.md), la [arquitectura](docs/ARCHITECTURE.md) y las [pruebas realizadas](docs/VALIDATION.md). Para compilar desde el código fuente con Rust 1.96.0 ejecuta `cargo run --release --locked`.
+
+[Plan de mejoras](docs/ROADMAP.md) · [Privacidad](docs/PRIVACY.md) · [Seguridad](SECURITY.md) · [Licencia](LICENSE) · [Guía de instalación](installer/NOTAS.md)
+
+CrabWriter · M. H. Alberto

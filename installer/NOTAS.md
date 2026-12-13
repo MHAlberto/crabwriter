@@ -1,5 +1,11 @@
 ## Novedades de CrabWriter 0.2.0-dev
 
+[Descargas por sistema](https://mhalberto.github.io/crabwriter/#descargas) · [Galería de 20 capturas](https://github.com/MHAlberto/crabwriter/blob/v0.2.0-dev/docs/GALERIA.md) · [Respaldo y recuperación](https://github.com/MHAlberto/crabwriter/blob/v0.2.0-dev/docs/STORAGE.md)
+
+| Plan de escritura | Comparación de revisiones |
+| --- | --- |
+| ![Fecha de entrega y días de escritura](https://raw.githubusercontent.com/MHAlberto/crabwriter/v0.2.0-dev/docs/screenshots/plan.png) | ![Cambios entre dos revisiones](https://raw.githubusercontent.com/MHAlberto/crabwriter/v0.2.0-dev/docs/screenshots/revision-comparada.png) |
+
 - Compara revisiones y guarda respaldos automáticos en otra carpeta. Las copias .cw.age llevan contraseña. El original permanece sin cifrar.
 - Planifica fechas y días de escritura, consulta las metas en Calendario y organiza proyectos con fichas y portadas. Los proyectos con planes o fichas requieren un lector compatible con .cw 2.
 - Notas, voz local, intervalos de concentración, revisión en grupos y portadilla para Typst y PDF.

@@ -1,6 +1,6 @@
 # Historial
 
-## 0.2.0-dev · compilación local
+## 0.2.0-dev · versión preliminar
 
 - Comparación de revisiones, recuperación a Markdown, respaldo externo y copias de proyecto cifradas.
 - Búsqueda en capítulos, papelera reversible, etiquetas, portadas, fichas, cronología y plan de entrega con días de descanso.

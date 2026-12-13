@@ -39,7 +39,7 @@ foreach($key in $files.Keys){
 if($page.Contains('{{')){throw 'Faltan datos de la plantilla'}
 New-Item -ItemType Directory -Path $Output -Force | Out-Null
 [IO.File]::WriteAllText((Join-Path (Resolve-Path $Output).Path 'index.html'),$page,[Text.UTF8Encoding]::new($false))
-foreach($file in @('site/style.css','assets/brand/crabwriter.png','assets/brand/icon.png','assets/fonts/Lora.ttf','assets/fonts/OFL.txt','docs/screenshots/seleccion.png','docs/screenshots/biblioteca.png','docs/screenshots/proyecto.png','docs/screenshots/foco.png','docs/screenshots/corregir-en-texto.png','docs/screenshots/analisis.png','docs/screenshots/estadisticas.png','docs/screenshots/calendario.png','docs/screenshots/oscuro.png','docs/screenshots/actualizar.png')){
+foreach($file in @('site/style.css','assets/brand/crabwriter.png','assets/brand/icon.png','assets/fonts/Lora.ttf','assets/fonts/OFL.txt','docs/screenshots/seleccion.png','docs/screenshots/biblioteca.png','docs/screenshots/proyecto.png','docs/screenshots/foco.png','docs/screenshots/corregir-en-texto.png','docs/screenshots/analisis.png','docs/screenshots/estadisticas.png','docs/screenshots/calendario.png','docs/screenshots/oscuro.png','docs/screenshots/actualizar.png','docs/screenshots/notas.png','docs/screenshots/plan.png','docs/screenshots/revision-comparada.png')){
     Copy-Item -LiteralPath (Join-Path $root $file) -Destination $Output -Force
 }
 foreach($match in [regex]::Matches($page,'(?:src|href)="([a-z0-9-]+\.(?:png|css|ttf))"')){

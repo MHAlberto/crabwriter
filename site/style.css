@@ -38,14 +38,14 @@ em svg{position:absolute;bottom:-.08em;left:0;width:100%;height:auto}
 .mascot{width:39%;position:absolute;bottom:-11%;right:-6%;pointer-events:none}
 .tour{background:#ede9e1;padding:clamp(54px,7vw,100px) 0}
 .kicker+h2{margin:14px 0 48px}
-fieldset{display:grid;grid-template-columns:26% minmax(0,1fr);column-gap:6%;border:0;padding:0;margin:0;min-width:0;align-content:start;grid-template-rows:repeat(9,max-content) 1fr}
+fieldset{display:grid;grid-template-columns:26% minmax(0,1fr);column-gap:6%;border:0;padding:0;margin:0;min-width:0;align-content:start;grid-template-rows:repeat(12,max-content) 1fr}
 .sr,.choice{position:absolute;width:1px;height:1px;clip-path:inset(50%);overflow:hidden;white-space:nowrap}
-label{grid-column:1;display:flex;align-items:center;gap:20px;padding:clamp(10px,1.2vw,19px) 0;border-bottom:1px solid #c9c5bc;font:500 clamp(17px,1.7vw,25px)/1.15 var(--book);cursor:pointer}
+label{grid-column:1;display:flex;align-items:center;gap:20px;padding:clamp(7px,.85vw,13px) 0;border-bottom:1px solid #c9c5bc;font:500 clamp(17px,1.7vw,25px)/1.15 var(--book);cursor:pointer}
 label span{font:13px system-ui,sans-serif;letter-spacing:.04em}
 label:hover,.choice:checked+label{color:var(--red)}
 .choice:checked+label{border-bottom-color:currentColor}
 .choice:checked+label::after{content:"→";margin-left:auto}
-figure{display:none;margin:0;grid-column:2;grid-row:1/11;min-width:0}
+figure{display:none;margin:0;grid-column:2;grid-row:1/-1;min-width:0}
 .choice:checked+label+figure{display:block}
 figcaption{font-size:16px;margin-top:22px;max-width:70ch;line-height:1.55}
 .features,.systems{display:grid;grid-template-columns:repeat(3,1fr);gap:5%}

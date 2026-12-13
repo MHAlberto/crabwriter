@@ -1,6 +1,6 @@
 # Ruta de mejoras de CrabWriter
 
-13 de diciembre de 2026 · **0.2.0-dev**, compilación local de Windows x64. La publicación anterior sigue en GitHub. Las fases siguientes se ordenan por riesgo para el manuscrito y por frecuencia de uso. No tienen fechas comprometidas.
+13 de diciembre de 2026 · **0.2.0-dev**, versión preliminar para Windows, Linux y macOS. Las fases siguientes se ordenan por riesgo para el manuscrito y por frecuencia de uso. No tienen fechas comprometidas.
 
 ## Qué cambió y cómo probarlo
 

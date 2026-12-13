@@ -1,0 +1,92 @@
+# CrabWriter en 20 capturas
+
+[Volver a la portada](../README.md) · [Descargar](https://mhalberto.github.io/crabwriter/#descargas) · [Proyecto de ejemplo](../examples/Mi%20primer%20libro.cw)
+
+Un recorrido por CrabWriter 0.2.0-dev en Windows. Las capturas muestran «La casa del viento» en un perfil de prueba. Selecciona cualquier imagen para verla a tamaño completo.
+
+## Escribir y concentrarse
+
+Selecciona una frase para darle formato. Para concentrarte en una idea, atenúa los párrafos que rodean al cursor u oculta los controles.
+
+<table>
+<tr>
+<td width="50%" valign="top"><a href="screenshots/seleccion.png"><img src="screenshots/seleccion.png" width="100%" alt="Frase seleccionada con la barra de formato abierta"></a><br><strong>Barra flotante</strong></td>
+<td width="50%" valign="top"><a href="screenshots/foco.png"><img src="screenshots/foco.png" width="100%" alt="Párrafo activo iluminado en la hoja oscura"></a><br><strong>Concentración</strong></td>
+</tr>
+</table>
+
+<table>
+<tr>
+<td width="50%" valign="top"><a href="screenshots/papel.png"><img src="screenshots/papel.png" width="100%" alt="Opciones de papel, tamaño de letra y márgenes sobre fondo sepia"></a><br><strong>Apariencia</strong></td>
+<td width="50%" valign="top"><a href="screenshots/minimalista.png"><img src="screenshots/minimalista.png" width="100%" alt="Hoja clara sin cabecera ni barra de herramientas"></a><br><strong>Modo minimalista</strong></td>
+</tr>
+</table>
+
+## Organizar un libro
+
+En Proyectos puedes ordenar capítulos, fijar una fecha de entrega y marcar los días que dedicarás a escribir.
+
+<table>
+<tr>
+<td width="50%" valign="top"><a href="screenshots/biblioteca.png"><img src="screenshots/biblioteca.png" width="100%" alt="Acceso al capítulo El regreso y filtros de la biblioteca"></a><br><strong>Biblioteca</strong></td>
+<td width="50%" valign="top"><a href="screenshots/proyecto-noche.png"><img src="screenshots/proyecto-noche.png" width="100%" alt="La casa del viento con su portada y sus capítulos"></a><br><strong>Capítulos en modo oscuro</strong></td>
+</tr>
+</table>
+
+<table>
+<tr>
+<td width="50%" valign="top"><a href="screenshots/plan.png"><img src="screenshots/plan.png" width="100%" alt="Portada del proyecto con fecha de entrega y días de escritura restantes"></a><br><strong>Plan de escritura</strong></td>
+<td width="50%" valign="top"><a href="screenshots/entrega.png"><img src="screenshots/entrega.png" width="100%" alt="Actividad en diciembre y día de descanso del proyecto"></a><br><strong>Calendario de entrega</strong></td>
+</tr>
+</table>
+
+## Corregir y recuperar
+
+Haz clic derecho en el subrayado rojo para elegir otra palabra. En Ortografía, F7 y Mayús+F7 recorren las apariciones. En Revisiones puedes comparar el texto antes de restaurarlo.
+
+<table>
+<tr>
+<td width="50%" valign="top"><a href="screenshots/corregir-en-texto.png"><img src="screenshots/corregir-en-texto.png" width="100%" alt="Sugerencias debajo de una palabra marcada en rojo"></a><br><strong>Corrección en la hoja</strong></td>
+<td width="50%" valign="top"><a href="screenshots/ortografia.png"><img src="screenshots/ortografia.png" width="100%" alt="Opciones de revisión y palabras pendientes"></a><br><strong>Español de México</strong></td>
+</tr>
+</table>
+
+<table>
+<tr>
+<td width="50%" valign="top"><a href="screenshots/notas.png"><img src="screenshots/notas.png" width="100%" alt="Selección y panel lateral de notas sobre papel sepia"></a><br><strong>Notas al margen</strong></td>
+<td width="50%" valign="top"><a href="screenshots/revision-comparada.png"><img src="screenshots/revision-comparada.png" width="100%" alt="Líneas añadidas y opciones para restaurar o exportar una revisión"></a><br><strong>Comparación de revisiones</strong></td>
+</tr>
+</table>
+
+## Medir el avance
+
+Análisis describe el texto abierto. Estadísticas y Calendario permiten consultar las sesiones por día, documento o proyecto.
+
+<table>
+<tr>
+<td width="50%" valign="top"><a href="screenshots/analisis.png"><img src="screenshots/analisis.png" width="100%" alt="Tiempo de lectura, longitud de oraciones y variedad del vocabulario"></a><br><strong>Análisis del texto</strong></td>
+<td width="50%" valign="top"><a href="screenshots/estadisticas.png"><img src="screenshots/estadisticas.png" width="100%" alt="Recuentos semanales y barras de actividad de catorce días"></a><br><strong>Ritmo de escritura</strong></td>
+</tr>
+</table>
+
+<table>
+<tr>
+<td width="50%" valign="top"><a href="screenshots/calendario.png"><img src="screenshots/calendario.png" width="100%" alt="Calendario con palabras escritas y promedio por día activo"></a><br><strong>Actividad mensual</strong></td>
+<td width="50%" valign="top"><a href="screenshots/escritura.png"><img src="screenshots/escritura.png" width="100%" alt="Concentración, Pomodoro y lectura en voz alta"></a><br><strong>Sesiones de escritura</strong></td>
+</tr>
+</table>
+
+## Trabajar en una ventana pequeña
+
+Al reducir el ancho de la ventana, el menú pasa a un selector superior y las notas se colocan debajo de la hoja.
+
+<table>
+<tr>
+<td width="25%" valign="top"><a href="screenshots/guia.png"><img src="screenshots/guia.png" width="100%" alt="Guía de inicio sobre el editor"></a><br><strong>Primeros pasos</strong></td>
+<td width="25%" valign="top"><a href="screenshots/biblioteca-compacta.png"><img src="screenshots/biblioteca-compacta.png" width="100%" alt="Biblioteca con el menú desplegable superior"></a><br><strong>Biblioteca</strong></td>
+<td width="25%" valign="top"><a href="screenshots/notas-compactas.png"><img src="screenshots/notas-compactas.png" width="100%" alt="Panel de notas al pie de la hoja"></a><br><strong>Notas</strong></td>
+<td width="25%" valign="top"><a href="screenshots/estadisticas-compactas.png"><img src="screenshots/estadisticas-compactas.png" width="100%" alt="Recuentos y gráfico de actividad en una ventana estrecha"></a><br><strong>Estadísticas</strong></td>
+</tr>
+</table>
+
+[Guía de instalación](../installer/NOTAS.md) · [Guardado y recuperación](STORAGE.md) · [Resultados de las pruebas](VALIDATION.md)
