@@ -162,6 +162,7 @@ fn package(setup: bool) -> Result<()> {
         }
         let compiler = env::var_os("MAKENSIS").unwrap_or_else(|| "makensis".into());
         if !Command::new(compiler)
+            .arg(format!("/DAPP_VERSION={}", env!("CARGO_PKG_VERSION")))
             .arg(format!(
                 "/DAPP_BIN={}",
                 env::current_dir()?.join(&app).display()
@@ -172,7 +173,10 @@ fn package(setup: bool) -> Result<()> {
         {
             return Err("Falló NSIS".into());
         }
-        checksum(&dest.join("CrabWriter-0.1.0-dev-windows-x86_64-setup.exe"))?;
+        checksum(&dest.join(format!(
+            "CrabWriter-{}-windows-x86_64-setup.exe",
+            env!("CARGO_PKG_VERSION")
+        )))?;
     }
     Ok(())
 }

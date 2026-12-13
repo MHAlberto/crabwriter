@@ -15,10 +15,21 @@ Type=Application
 Name=CrabWriter
 Comment=Escritura y organización de manuscritos
 Icon=crabwriter
-Exec=crabwriter
+Exec=crabwriter %f
+MimeType=application/x-crabwriter;
 Terminal=false
 Categories=Office;WordProcessor;
 ENTRY
+mkdir -p "$pkg/usr/share/mime/packages"
+cat > "$pkg/usr/share/mime/packages/crabwriter.xml" <<'MIME'
+<?xml version="1.0" encoding="UTF-8"?>
+<mime-info xmlns="http://www.freedesktop.org/standards/shared-mime-info">
+  <mime-type type="application/x-crabwriter">
+    <comment>Proyecto de CrabWriter</comment>
+    <glob pattern="*.cw"/>
+  </mime-type>
+</mime-info>
+MIME
 cat > "$pkg/DEBIAN/control" <<EOF
 Package: crabwriter
 Version: $debversion

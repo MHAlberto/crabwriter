@@ -1,5 +1,11 @@
 # Historial
 
+## 0.1.1-dev · compilación local
+
+- Navegación común de biblioteca, proyectos, estadísticas, calendario y análisis. Portadas en grises, filtros y actividad de 14 días.
+- Proyectos .cw portátiles con todos sus capítulos. Conversión de documentos y copia de libros anteriores.
+- Esquema 4 con memoria del proyecto y capítulo, perfil junto a la instalación personal y respaldo anterior.
+
 ## 0.1.0-dev · versión preliminar
 
 - Primera compilación de desarrollo en Windows x64. Editor nativo en español, temas monocromáticos y fuentes locales.

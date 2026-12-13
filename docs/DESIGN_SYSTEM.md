@@ -10,3 +10,9 @@ La página es continua. El cuerpo usa 20 puntos lógicos y 33 de interlínea, co
 | Selección | #CBCBCB | #515151 |
 
 Lora es la fuente editorial inicial. Las alternativas incluidas se eligen en Apariencia. La barra flotante usa tinta y fondo invertidos. Al fijarla, el mismo conjunto de acciones se sitúa debajo del título. La selección conserva los delimitadores Markdown. El menú ocupa hasta 548 puntos a la izquierda y separa navegación y contenido. Ambas columnas se desplazan por separado. Esc, la flecha de retorno y un clic fuera del panel devuelven el foco a la hoja. Las vistas independientes regresan con Esc o Volver al texto. Evita sombras, divisores decorativos y colores de acento. Comprueba los controles con textos largos, teclado y distintas escalas antes de promover una compilación.
+
+## Biblioteca y consultas
+
+Lora de 40 puntos identifica las vistas, 22 puntos los apartados y 29 las cifras. Los textos secundarios emplean gris #606060 o #B0B0B0 y los fondos de lectura secundaria #F4F4F4 o #232323. Una barra lateral con iconos dibujados en egui conserva el orden Biblioteca, Proyectos, Estadísticas, Calendario y Análisis. Por debajo de 860 puntos la navegación pasa arriba. En el tamaño mínimo conserva los cinco iconos con nombre y atajo al pasar el puntero.
+
+Las portadas usan la inicial del título y un paisaje de líneas que cambia con el nombre. Se dibujan localmente y no se almacenan en los libros. La cifra mensual del calendario responde al mes visible. Las barras de actividad conducen al detalle del día. El calendario indica el día actual con un punto y la selección con tinta invertida.

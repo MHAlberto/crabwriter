@@ -1,5 +1,24 @@
 # Validación · 12 de diciembre de 2026
 
+## 0.1.1-dev · biblioteca y proyectos .cw
+
+**Windows x64 local.** Pasaron cargo xtask verify con 42 pruebas ordinarias, Clippy con todas las características y la ejecución con --include-ignored con 43 pruebas en total, incluido Typst. Se generaron 36 capturas con perfil aislado. Los archivos de esta versión se quedan en dist/. Las acciones públicas citadas más abajo corresponden a 0.1.0-dev.
+
+- **Guardado y continuidad.** Las pruebas abren una copia .cw en otro perfil, reordenan capítulos, preservan texto descompuesto, títulos y posiciones, rechazan formatos desconocidos y detectan cambios externos. Se conserva una recuperación tras conflicto. Un ensayo de interfaz guarda, cierra y reabre en el segundo capítulo con la misma identidad y cursor antes de recorrer las cinco vistas. Los ensayos con 100 capítulos en archivos individuales siguen cubriendo el formato TOML anterior.
+- **Migración.** Se simuló un perfil de esquema 3 sin campos nuevos. El bloqueo impidió copiarlo mientras estaba abierto. Una vez cerrado se comprobó la copia previa de redb, el mismo identificador y la independencia del original tras guardar en el perfil nuevo. Otra prueba movió la biblioteca de proyectos .cw a otra carpeta. Se mantienen pruebas de lectura, permisos y recuperación de los esquemas 0, 1 y 2.
+- **Mediciones.** Se contrastaron recuentos de grafemas, texto sin espacios, párrafos, líneas, palabras de una aparición, oraciones y texto vacío. El resumen comprueba sesiones repetidas, documentos, duración activa máxima y pegado.
+- **Inspección de la ventana.** [Biblioteca](screenshots/biblioteca.png), [creación de un libro](screenshots/libro.png), [capítulos](screenshots/proyecto.png), [estadísticas](screenshots/estadisticas.png), [calendario](screenshots/calendario.png), [análisis](screenshots/analisis.png), [ventana estrecha](screenshots/proyecto-compacto.png) y [tema oscuro](screenshots/proyecto-noche.png). Se corrigió el contraste de los botones principales y la disposición de las pestañas en ventanas estrechas.
+- **Instalación.** Se comprobaron las huellas del instalador NSIS y del ZIP. Sus ejecutables coinciden. Se inició la aplicación instalada con una copia de la plantilla .cw en una ruta con espacios y un perfil temporal dentro de DatosCrabWriter. Se reinició sin argumento ni variable de perfil. Ambos cierres terminaron con código 0. La desinstalación silenciosa conservó la base de prueba.
+- **Pendiente.** Asociación interactiva de extensiones, dispositivos físicos de Linux y macOS, pruebas prolongadas y firma de distribución. No se usaron manuscritos personales.
+
+| Archivo local | SHA-256 |
+| --- | --- |
+| crabwriter.exe | `59335915c977ee70cbbf0f6d9dd363b27ec0d82059244f961413c346b03161e1` |
+| CrabWriter-0.1.1-dev-windows-x86_64.zip | `496bc6a45e488b7097d9d250a15c9560db956cae89ec8f8413f867b4a08e6985` |
+| CrabWriter-0.1.1-dev-windows-x86_64-setup.exe | `dc5bbeffc3ec7b2400a68638c9794faefb32345a83334468acf045e7af794ef5` |
+
+# Historial de validación de 0.1.0-dev
+
 Entorno local Windows x64, toolchain Rust 1.96.0 MSVC y Typst 0.15.1. Compilación 0.1.0-dev. Los números corresponden a esta entrega.
 
 ## Resultados

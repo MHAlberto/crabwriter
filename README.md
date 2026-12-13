@@ -6,9 +6,20 @@
 
 **El oficio de escribir.** · M. H. Alberto
 
-Editor nativo local para Windows, Linux y macOS en desarrollo, versión 0.1.0-dev. Se abre sobre una hoja en blanco o en el último texto. Escribe en el cuerpo o pulsa el título. El menú se abre arriba a la izquierda o con Ctrl+M. El contador a la derecha del título mide el cuerpo. Pasa el puntero sobre la cifra para localizar el archivo o pulsa para consultar el calendario.
+Editor nativo local para Windows, Linux y macOS en desarrollo, versión 0.1.1-dev. Se abre sobre una hoja en blanco o en el último texto. Escribe en el cuerpo o pulsa el título. El menú se abre arriba a la izquierda o con Ctrl+M. El contador a la derecha del título mide el cuerpo. Pasa el puntero sobre la cifra para localizar el archivo o pulsa para consultar el calendario.
 
-**Perfil de desarrollo.** Esta compilación migra el perfil local al esquema 3 al abrirlo. Antes de actualizar la base de datos se crea una copia en backups/. El ejecutable anterior no reconoce esa versión. Si quieres poder volver atrás, conserva una copia del perfil con CrabWriter cerrado. Los manuscritos siguen en Markdown.
+**Perfil de desarrollo.** Esta compilación migra el perfil local al esquema 4 al abrirlo. Antes de actualizar la base de datos se crea una copia en backups/. El ejecutable anterior no reconoce esa versión. Si quieres poder volver atrás, conserva una copia del perfil con CrabWriter cerrado. Los archivos .md y .txt se mantienen en su ubicación. Los proyectos nuevos usan .cw.
+
+## Tu biblioteca y tus proyectos
+
+- **Biblioteca** (Ctrl+Shift+L) recupera el texto abierto, filtra favoritos y archivados e indica el recuento disponible. En **Dónde se guarda mi biblioteca** encontrarás la ruta del perfil.
+- **Proyectos** (Ctrl+Shift+B) crea un libro con autor y meta. Si ya hay uno abierto, entra en **Mis proyectos**. Añade capítulos y pulsa el título de uno para empezar. Al cerrar normalmente, CrabWriter recuerda el último documento, el capítulo y el cursor.
+- **Guardar como .cw** (Ctrl+Shift+U) convierte el texto abierto en un proyecto nuevo de un capítulo. **Guardar copia .cw** en Proyectos guarda todo el libro en otro archivo, incluidos los libros anteriores con manifiesto TOML. La copia no incluye tu historial ni tus preferencias.
+- **Estadísticas** (Ctrl+Shift+J) muestra el ritmo de escritura. Pulsa una barra para consultar ese día en **Calendario** (Ctrl+Shift+G). **Análisis** (Ctrl+Shift+I) calcula la extensión del texto actual, el tiempo de lectura, la longitud de las oraciones y las frecuencias.
+
+En una instalación personal de Windows, los proyectos nuevos se guardan en `DatosCrabWriter/books` junto al ejecutable. Si la carpeta está protegida, se usa el perfil de usuario. Consulta [ubicaciones y migración](docs/STORAGE.md) antes de actualizar. La aplicación guarda automáticamente en el archivo abierto, incluidos los .cw externos.
+
+[Ver biblioteca](docs/screenshots/biblioteca.png) · [Proyecto](docs/screenshots/proyecto.png) · [Estadísticas](docs/screenshots/estadisticas.png) · [Calendario](docs/screenshots/calendario.png) · [Análisis](docs/screenshots/analisis.png) · [Plantilla .cw](examples/Mi%20primer%20libro.cw)
 
 ## Ventana y progreso
 
@@ -19,11 +30,11 @@ En Calendario selecciona Todo para ajustar las metas diaria y semanal. Puedes fi
 ## Primeros pasos
 
 - Ejecuta `crabwriter.exe` desde el ZIP extraído o compila con `cargo run --release --locked`. Se necesitan Rust 1.96.0 y un enlazador nativo para compilar. Windows necesita el SDK con rc.exe. La aplicación funciona sin cuenta y sin red.
-- Ctrl+N crea un borrador local. Ctrl+O abre Markdown o TXT UTF-8. **Se autoguarda en el archivo abierto**, incluso en TXT. Si deseas mantener un original intacto, usa Ctrl+Shift+S al abrirlo y elige un nombre nuevo antes de editar. Ctrl+S fuerza el guardado. Consulta las [garantías y límites](docs/STORAGE.md).
+- Ctrl+N crea un borrador local. Ctrl+O abre proyectos .cw, Markdown o TXT UTF-8. **Se autoguarda en el archivo abierto**, incluso en TXT. Si deseas mantener un original intacto, usa Ctrl+Shift+S al abrirlo y elige un nombre nuevo antes de editar. Ctrl+S fuerza el guardado. Consulta las [garantías y límites](docs/STORAGE.md).
 - Ctrl+F busca texto literal y Ctrl+H abre el reemplazo por coincidencia. Selecciona texto para mostrar la barra flotante. Usa Aa en la cabecera o Ctrl+Shift+K para fijar y ocultar la barra. Ctrl+B, Ctrl+I y Ctrl+Shift+X alternan negrita, cursiva y tachado. Ctrl+1 a Ctrl+3 aplican encabezados y Ctrl+7 y Ctrl+8 alternan listas numeradas y con viñetas. Ctrl+Z y Ctrl+Y deshacen y rehacen. Ctrl+Shift+P filtra los comandos. En macOS se usa Command.
 - Ctrl+Shift+M oculta los controles, Ctrl+Shift+F atenúa el entorno, Ctrl+Shift+T centra el cursor y F11 alterna pantalla completa. Esc sale de los modos. En Escritura encontrarás lectura y borrador. Apariencia ajusta la fuente, el tamaño, el ancho de columna, el interlineado y el foco.
 - Ctrl+Shift+Enter configura un compromiso. **F12 termina la sesión de inmediato dentro de la aplicación.** Lee [el alcance y las salidas](docs/COMMITMENT_MODE.md) antes de probarlo.
-- Ctrl+Shift+L abre la biblioteca. Ctrl+Shift+B crea un libro y organiza capítulos. Usa Organizar para cambiar el orden o seleccionar capítulos. En Exportar proyecto, una selección vacía incluye el libro completo. Usa Ctrl+Shift+G para consultar el progreso.
+- Ctrl+Shift+L abre la biblioteca. Ctrl+Shift+B crea un libro y organiza capítulos. Usa Organizar para cambiar el orden o seleccionar capítulos. En Exportar proyecto, una selección vacía incluye el libro completo. Usa Ctrl+Shift+G para consultar el calendario.
 - Ctrl+Shift+I analiza el cuerpo, permite guardar vocabulario e importar tu propia lista de palabras. La variante inicial de la interfaz es español de México. No se distribuye un diccionario comercial.
 
 ## Exportar

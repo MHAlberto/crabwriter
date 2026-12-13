@@ -31,4 +31,6 @@ Runtime aloja diálogos, publicación y la coordinación de lenguaje y almacenam
 
 El binario descargar de xtask es independiente y sólo se distribuye vinculado a la huella del instalador. Usa curl del sistema con HTTPS para descargar un archivo temporal y lo conserva si la huella coincide y el destino es nuevo. El editor no lo arranca. El icono de marca se creó con ImageGen para CrabWriter y se empaqueta como PNG, ICO e ICNS.
 
+El [ADR 0010](adr/0010-proyectos.md) describe la biblioteca, la reubicación de datos y el formato .cw. La lectura y escritura de contenedores, los recuentos de capítulos y la copia del perfil pertenecen al trabajador. El análisis usa unicode-segmentation y el formato reutiliza serde_json. La interfaz recibe instantáneas tipadas por los canales acotados existentes.
+
 Véanse [informe inicial](INFORME_INICIAL.md), [decisiones](adr/0001-interfaz.md), [contrato del editor](EDITOR.md) y [persistencia](STORAGE.md).
