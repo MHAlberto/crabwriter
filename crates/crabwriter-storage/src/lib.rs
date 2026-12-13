@@ -1,5 +1,6 @@
 mod books;
 mod db;
+mod profile;
 use crabwriter_application::{Catalog, Entry, Page, Problem, Snapshot, View};
 use crabwriter_core::{Book, Document, Id};
 use directories::ProjectDirs;
@@ -137,14 +138,6 @@ impl Store {
         };
         atomic(&dest, &text, previous)
     }
-    pub fn profile() -> Result<PathBuf> {
-        if let Some(p) = std::env::var_os("CRABWRITER_DATA_DIR") {
-            return Ok(PathBuf::from(p));
-        }
-        ProjectDirs::from("", "MHAlberto", "CrabWriter")
-            .map(|p| p.data_local_dir().to_owned())
-            .ok_or(Error::Invalid("perfil no disponible"))
-    }
     pub fn new(root: PathBuf) -> Result<Self> {
         for d in ["documents", "backups", "books", "recovery"] {
             fs::create_dir_all(root.join(d))?;
@@ -159,7 +152,7 @@ impl Store {
             .map_err(|_| Error::Invalid("perfil ocupado. Cierra la otra instancia"))?;
         let db = db::open(&root)?;
         let catalog = db::initialize(&db)?;
-        Ok(Self {
+        let mut store = Self {
             root,
             _lock: lock,
             db,
@@ -167,7 +160,9 @@ impl Store {
             current: None,
             book: None,
             counts: Default::default(),
-        })
+        };
+        store.relocate(None)?;
+        Ok(store)
     }
     fn recovery(&self, id: Id) -> PathBuf {
         self.root.join("recovery").join(format!("{}.md", id.0))
@@ -188,6 +183,8 @@ impl Store {
         view.cursor = 0;
         view.scroll = 0.;
         Entry {
+            chapter: None,
+            words: None,
             id,
             path,
             title: String::new(),
@@ -196,33 +193,53 @@ impl Store {
             archived: false,
         }
     }
-    fn select(&mut self, mut entry: Entry, text: &str, recovered: bool) -> Result<Page> {
+    fn select(
+        &mut self,
+        mut entry: Entry,
+        text: &str,
+        recovered: bool,
+        digest: Hash,
+    ) -> Result<Page> {
         let doc = Document::parse(text);
         entry.title = doc.title.clone();
+        entry.words = Some(crabwriter_editor::words(&doc.body));
         self.remember(entry.clone())?;
-        self.current = Some((entry.clone(), hash(text)));
+        self.current = Some((entry.clone(), digest));
         Ok(Page {
+            book: self.active().cloned().map(Box::new),
             entry,
             doc,
             recovered,
         })
     }
     pub fn resume(&mut self) -> Result<Page> {
+        self.restore_book();
         if let Some(entry) = self.catalog.entries.first().cloned() {
             let pending = self.recovery(entry.id);
             if pending.try_exists()? {
                 let text = read(&pending)?;
-                if read(&entry.path).as_deref().ok() != Some(text.as_str()) {
+                if read(&entry.path)
+                    .and_then(|s| books::body(&s, entry.chapter))
+                    .as_deref()
+                    .ok()
+                    != Some(text.as_str())
+                {
                     let id = Id::fresh();
                     let path = self.draft(id);
                     create_file(&path, &text)?;
                     let mut copy = self.entry(path, id);
                     copy.view = entry.view;
-                    let page = self.select(copy, &text, true)?;
+                    let page = self.select(copy, &text, true, hash(&text))?;
                     let _ = fs::remove_file(pending);
                     return Ok(page);
                 }
                 fs::remove_file(pending)?;
+            }
+            if let Some(ch) = entry.chapter {
+                if self.book.as_ref().is_none_or(|(p, _, _)| p != &entry.path) {
+                    self.open_book(entry.path)?;
+                }
+                return self.open_chapter(ch);
             }
             return self.open(entry.path);
         }
@@ -232,10 +249,13 @@ impl Store {
         let id = Id::fresh();
         let path = self.draft(id);
         create_file(&path, "")?;
-        self.select(self.entry(path, id), "", false)
+        self.select(self.entry(path, id), "", false, hash(""))
     }
     pub fn open(&mut self, path: PathBuf) -> Result<Page> {
         let path = fs::canonicalize(path)?;
+        if books::native(&path) {
+            return Err(Error::Invalid("abre el .cw como proyecto"));
+        }
         let text = read(&path)?;
         let mut entry = self
             .catalog
@@ -244,6 +264,10 @@ impl Store {
             .find(|e| fs::canonicalize(&e.path).ok().as_ref() == Some(&path))
             .cloned()
             .unwrap_or_else(|| self.entry(path, Id::fresh()));
+        self.inherit(&mut entry);
+        self.select(entry, &text, false, hash(&text))
+    }
+    fn inherit(&self, entry: &mut Entry) {
         if let Some(last) = self.catalog.entries.first() {
             entry.view = View {
                 cursor: entry.view.cursor,
@@ -251,7 +275,6 @@ impl Store {
                 ..last.view.clone()
             };
         }
-        self.select(entry, &text, false)
     }
     pub fn position(&mut self, view: View) -> Result<()> {
         let (mut e, h) = self
@@ -270,7 +293,14 @@ impl Store {
             .ok_or(Error::Invalid("sin documento"))?;
         let text = s.doc.markdown();
         let pending = self.recovery(e.id);
+        let mut digest = expected;
         if let Some(path) = target {
+            if books::native(&path) {
+                return Err(Error::Invalid(
+                    "usa Guardar como .cw para crear un proyecto",
+                ));
+            }
+            digest = hash(&text);
             create_file(&path, &text)?;
             e = self.entry(path, Id::fresh());
         } else {
@@ -280,7 +310,8 @@ impl Store {
                 None
             };
             atomic(&pending, &text, old)?;
-            let original = verify(&e.path, expected)?;
+            let source = verify(&e.path, expected)?;
+            let original = books::body(&source, e.chapter)?;
             if original != text {
                 if !original.is_empty() {
                     let dir = self.backup_dir(e.id);
@@ -295,12 +326,13 @@ impl Store {
                         fs::remove_file(p)?;
                     }
                 }
-                atomic(&e.path, &text, Some(expected))?;
+                digest = self.save_body(&e, &source, &text, expected)?;
             }
         }
         e.view = s.view;
         e.title = s.doc.title;
-        self.current = Some((e.clone(), hash(&text)));
+        e.words = Some(crabwriter_editor::words(&s.doc.body));
+        self.current = Some((e.clone(), digest));
         self.remember(e.clone())?;
         if pending.try_exists()? {
             fs::remove_file(pending)?;

@@ -54,6 +54,17 @@ impl eframe::App for Walk {
             "maximizada",
             "compacta",
             "restaurada",
+            "biblioteca-libros",
+            "analisis",
+            "estadisticas",
+            "calendario",
+            "proyecto-noche",
+            "biblioteca-compacta",
+            "proyecto-compacto",
+            "analisis-compacto",
+            "estadisticas-compactas",
+            "calendario-compacto",
+            "coleccion",
         ];
         if self.step >= names.len() {
             self.app.allow_close = true;
@@ -176,6 +187,28 @@ impl eframe::App for Walk {
                 24 => {
                     ctx.send_viewport_cmd(ViewportCommand::InnerSize(egui::vec2(1080., 800.)));
                     a.doc.title = "El regreso".into();
+                }
+                25 => a.action(&ctx, Action::Library),
+                26 => a.action(&ctx, Action::Review),
+                27 => a.action(&ctx, Action::Stats),
+                28 => a.action(&ctx, Action::Progress),
+                29 => {
+                    a.view.dark = true;
+                    a.action(&ctx, Action::Books);
+                }
+                30 => {
+                    a.view.dark = false;
+                    ctx.send_viewport_cmd(ViewportCommand::InnerSize(egui::vec2(430., 640.)));
+                    a.action(&ctx, Action::Library);
+                }
+                31 => a.action(&ctx, Action::Books),
+                32 => a.action(&ctx, Action::Review),
+                33 => a.action(&ctx, Action::Stats),
+                34 => a.action(&ctx, Action::Progress),
+                35 => {
+                    ctx.send_viewport_cmd(ViewportCommand::InnerSize(egui::vec2(1080., 800.)));
+                    a.fields.showing_books = true;
+                    a.action(&ctx, Action::Books);
                 }
                 _ => (),
             }

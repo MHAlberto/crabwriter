@@ -85,6 +85,17 @@ fn destination(format: Format) -> Option<PathBuf> {
         .set_file_name(format!("Escrito.{ext}"))
         .save_file()
 }
+fn cw_destination() -> Option<PathBuf> {
+    let mut p = rfd::FileDialog::new()
+        .set_title("Crear proyecto CrabWriter")
+        .add_filter("CrabWriter", &["cw"])
+        .set_file_name("Mi libro.cw")
+        .save_file()?;
+    if !p.extension().is_some_and(|s| s.eq_ignore_ascii_case("cw")) {
+        p.set_extension("cw");
+    }
+    Some(p)
+}
 fn execute(store: &mut Store, t: Task) -> Result<Update, Problem> {
     Ok(match t {
         Task::Resume => Update::Loaded(store.resume()?),
@@ -92,13 +103,37 @@ fn execute(store: &mut Store, t: Task) -> Result<Update, Problem> {
         Task::Open(p) => {
             let Some(path) = p.or_else(|| {
                 rfd::FileDialog::new()
-                    .add_filter("Texto UTF-8", &["md", "markdown", "txt"])
+                    .add_filter("CrabWriter y texto", &["cw", "md", "markdown", "txt"])
                     .pick_file()
             }) else {
                 return Ok(Update::Cancelled);
             };
-            Update::Loaded(store.open(path)?)
+            if path
+                .extension()
+                .is_some_and(|s| s.eq_ignore_ascii_case("cw"))
+            {
+                let book = store.open_book(path)?;
+                if let Some(ch) = store.continue_chapter() {
+                    Update::Loaded(store.open_chapter(ch)?)
+                } else {
+                    Update::OpenedBook(book)
+                }
+            } else {
+                Update::Loaded(store.open(path)?)
+            }
         }
+        Task::Recent(id) => Update::Loaded(store.recent(id)?),
+        Task::SaveCw(s) => match cw_destination() {
+            Some(p) => Update::Loaded(store.save_cw(s, p)?),
+            None => Update::Cancelled,
+        },
+        Task::CopyBook => match cw_destination() {
+            Some(p) => {
+                store.copy_book(&p)?;
+                Update::Exported(p)
+            }
+            None => Update::Cancelled,
+        },
         Task::Save(s) => Update::Saved(store.save(s, None)?),
         Task::SaveAs(s) => match destination(Format::Markdown) {
             Some(p) => Update::Saved(store.save(s, Some(p))?),
@@ -121,14 +156,19 @@ fn execute(store: &mut Store, t: Task) -> Result<Update, Problem> {
         }
         Task::CreateBook(t, a, n) => Update::Manuscript(store.create_book(t, a, n)?),
         Task::ChapterCounts(id) => Update::ChapterCounts(id, store.chapter_counts(id)?),
-        Task::OpenBook(p) => Update::Manuscript(store.open_book(p)?),
+        Task::OpenBook(p) => Update::OpenedBook(store.open_book(p)?),
         Task::UpdateBook(b) => Update::Manuscript(store.update_book(b)?),
         Task::AddChapter(title) => Update::Manuscript(store.add_chapter(title)?),
-        Task::OpenChapter(id) => Update::Loaded(store.open(store.chapter(id)?)?),
+        Task::OpenChapter(id) => Update::Loaded(store.open_chapter(id)?),
         Task::Export(fmt, _) | Task::ExportBook(fmt, _) => {
             let Some(p) = destination(fmt) else {
                 return Ok(Update::Cancelled);
             };
+            if p.extension().is_some_and(|x| x.eq_ignore_ascii_case("cw")) {
+                return Err(Problem::Failure(
+                    "Para crear un .cw usa Guardar como .cw o Guardar copia .cw.".into(),
+                ));
+            }
             let docs = match t {
                 Task::Export(_, d) => vec![d],
                 Task::ExportBook(_, ids) => store.compile(&ids)?,

@@ -1,0 +1,606 @@
+use super::*;
+use desk::*;
+use egui::{Align2, Color32, Frame, RichText, Stroke, Ui, pos2, vec2};
+fn cover(ui: &mut Ui, name: &str, width: f32) {
+    let (r, _) = ui.allocate_exact_size(vec2(width, width * 1.34), egui::Sense::hover());
+    let p = ui.painter().with_clip_rect(r);
+    let seed = name
+        .bytes()
+        .fold(0u32, |n, b| n.wrapping_mul(31).wrapping_add(u32::from(b)));
+    let bg = Color32::from_gray(26 + (seed % 49) as u8);
+    let fg = Color32::from_gray(240);
+    p.rect_filled(r, 3., bg);
+    let point = |x: f32, y: f32| pos2(r.left() + x * r.width(), r.top() + y * r.height());
+    p.circle_filled(point(0.68, 0.56), width * 0.125, Color32::from_gray(195));
+    for i in 0..16 {
+        let line = (0..34)
+            .map(|j| {
+                let x = j as f32 / 32.;
+                let y = 0.65
+                    + i as f32 * 0.028
+                    + (x * 5. + (seed % 7) as f32 + i as f32 * 0.09).sin() * 0.06;
+                point(x, y)
+            })
+            .collect();
+        p.add(egui::Shape::line(
+            line,
+            Stroke::new(0.75, Color32::from_gray(165)),
+        ));
+    }
+    p.line_segment(
+        [point(0.09, 0.), point(0.09, 1.)],
+        Stroke::new(1., Color32::from_white_alpha(90)),
+    );
+    p.text(
+        point(0.53, 0.26),
+        Align2::CENTER_CENTER,
+        name.chars()
+            .find(|c| c.is_alphanumeric())
+            .unwrap_or('C')
+            .to_uppercase()
+            .to_string(),
+        theme::serif(width * 0.48),
+        fg,
+    );
+}
+fn entry_title(e: &Entry) -> String {
+    if !e.title.trim().is_empty() {
+        return e.title.clone();
+    }
+    let file = e.path.file_stem().unwrap_or_default().to_string_lossy();
+    if file == e.id.0.to_string() || e.chapter.is_some() {
+        "Sin título".into()
+    } else {
+        file.into_owned()
+    }
+}
+fn feature(ui: &mut Ui, name: &str, info: &str, action: impl FnOnce(&mut Ui)) {
+    let wide = ui.available_width() > 490.;
+    Frame::new()
+        .fill(shade(ui))
+        .corner_radius(10.)
+        .inner_margin(if wide { 22 } else { 14 })
+        .show(ui, |ui| {
+            ui.set_width(ui.available_width());
+            ui.horizontal_top(|ui| {
+                ui.spacing_mut().item_spacing.x = if wide { 24. } else { 14. };
+                cover(ui, name, if wide { 98. } else { 67. });
+                ui.vertical(|ui| {
+                    ui.set_width(ui.available_width());
+                    ui.add(
+                        egui::Label::new(RichText::new(name).font(theme::serif(if wide {
+                            27.
+                        } else {
+                            21.
+                        })))
+                        .truncate(),
+                    )
+                    .on_hover_text(name);
+                    ui.add(egui::Label::new(RichText::new(info).color(muted(ui)).size(14.)).wrap());
+                    action(ui);
+                });
+            });
+        });
+}
+fn book_entry(e: &Entry, ch: Id, active: Option<&PathBuf>) -> bool {
+    if let Some(id) = e.chapter {
+        return id == ch && Some(&e.path) == active;
+    }
+    e.path
+        .file_stem()
+        .is_some_and(|stem| stem == ch.0.to_string().as_str())
+}
+impl Writer {
+    pub(super) fn library(&mut self, ui: &mut Ui) {
+        title(ui, "Biblioteca");
+        if let Some(e) = &self.entry {
+            let name = if self.doc.title.is_empty() {
+                entry_title(e)
+            } else {
+                self.doc.title.clone()
+            };
+            let n = self.body.counts().total;
+            let info = format!(
+                "{} palabras   ·   {}   ·   {}",
+                number(n),
+                if n == 0 {
+                    "Sin texto".into()
+                } else {
+                    format!("{} min de lectura", n.div_ceil(200))
+                },
+                if self.dirty.pending() {
+                    "Cambios pendientes"
+                } else {
+                    "Guardado"
+                }
+            );
+            feature(ui, &name, &info, |ui| {
+                ui.horizontal_wrapped(|ui| {
+                    if primary(ui, "Continuar") {
+                        self.dismiss();
+                    }
+                    if ui.button("Analizar").clicked() {
+                        self.action(ui.ctx(), Action::Review);
+                    }
+                });
+            });
+        }
+        let count = self.catalog.entries.iter().filter(|e| !e.archived).count();
+        let fav = self
+            .catalog
+            .entries
+            .iter()
+            .filter(|e| e.favorite && !e.archived)
+            .count();
+        let archived = self.catalog.entries.len() - count;
+        ui.add_space(6.);
+        ui.horizontal_wrapped(|ui| {
+            if ui.button("+  Nuevo texto").clicked() {
+                self.navigate(Task::New);
+            }
+            if ui.button("Abrir archivo…").clicked() {
+                self.navigate(Task::Open(None));
+            }
+            if ui
+                .button(format!("Proyectos  ({})", self.catalog.books.len()))
+                .clicked()
+            {
+                self.action(ui.ctx(), Action::Books);
+            }
+        });
+        ui.add_sized(
+            [ui.available_width(), 36.],
+            egui::TextEdit::singleline(&mut self.fields.filter)
+                .margin(egui::Margin::symmetric(12, 9))
+                .hint_text("Buscar por título o archivo"),
+        );
+        ui.horizontal_wrapped(|ui| {
+            for (s, a, f) in [
+                (format!("Textos  {count}"), false, false),
+                (format!("Favoritos  {fav}"), false, true),
+                (format!("Archivados  {archived}"), true, false),
+            ] {
+                if ui
+                    .selectable_label((self.fields.archive, self.fields.favorites) == (a, f), s)
+                    .clicked()
+                {
+                    self.fields.archive = a;
+                    self.fields.favorites = f;
+                }
+            }
+            ui.toggle_value(&mut self.fields.alphabetical, "A–Z")
+                .on_hover_text("Ordenar por título");
+        });
+        let query = self.fields.filter.to_lowercase();
+        let mut rows: Vec<_> = self
+            .catalog
+            .entries
+            .iter()
+            .filter(|e| e.archived == self.fields.archive && (!self.fields.favorites || e.favorite))
+            .filter_map(|e| {
+                let name = entry_title(e);
+                if !query.is_empty()
+                    && !name.to_lowercase().contains(&query)
+                    && !e
+                        .path
+                        .file_name()
+                        .unwrap_or_default()
+                        .to_string_lossy()
+                        .to_lowercase()
+                        .contains(&query)
+                {
+                    return None;
+                }
+                let words = if self.stamp().document == e.id {
+                    Some(self.body.counts().total)
+                } else {
+                    e.words
+                };
+                Some((e.id, name, e.favorite, e.path.clone(), words, e.chapter))
+            })
+            .collect();
+        if self.fields.alphabetical {
+            rows.sort_by_cached_key(|r| r.1.to_lowercase());
+        }
+        if rows.is_empty() {
+            caption(
+                ui,
+                "No hay textos aquí. Cambia el filtro o abre otro archivo.",
+            );
+        }
+        if !rows.is_empty() {
+            let total: usize = rows.iter().filter_map(|r| r.4).sum();
+            let known = rows.iter().filter(|r| r.4.is_some()).count();
+            let details = if known < rows.len() {
+                format!("Recuento disponible en {known} de {} textos", rows.len())
+            } else {
+                format!("{} min de lectura", total.div_ceil(200))
+            };
+            caption(ui, format!("{} palabras   ·   {details}", number(total)));
+        }
+        let mut activity = std::collections::HashMap::new();
+        for r in &self.records {
+            let item = activity.entry(r.document).or_insert((0, r.date));
+            item.0 += 1;
+            item.1 = item.1.max(r.date);
+        }
+        for (id, name, fav, path, words, ch) in rows {
+            ui.push_id(id, |ui| {
+                ui.horizontal(|ui| {
+                    if ui
+                        .add_sized(
+                            [32., 42.],
+                            egui::Button::new(RichText::new(if fav { "★" } else { "☆" }).size(22.)),
+                        )
+                        .on_hover_text(if fav {
+                            "Quitar de favoritos"
+                        } else {
+                            "Marcar como favorito"
+                        })
+                        .clicked()
+                    {
+                        self.send(Task::Favorite(id));
+                    }
+                    let label = if self.fields.archive {
+                        "Restaurar"
+                    } else {
+                        "Archivar"
+                    };
+                    let w = (ui.available_width() - 101.).max(80.);
+                    let date = activity.get(&id).map_or_else(String::new, |(n, d)| {
+                        format!(
+                            "   ·   {}   ·   {n} {}",
+                            d.strftime("%d/%m/%Y"),
+                            if *n == 1 { "sesión" } else { "sesiones" }
+                        )
+                    });
+                    let kind = if ch.is_some() { "Capítulo" } else { "Texto" };
+                    let info = format!(
+                        "{kind}{}{date}",
+                        words
+                            .map_or_else(String::new, |n| format!("   ·   {} palabras", number(n)))
+                    );
+                    let (r, response) = ui.allocate_exact_size(vec2(w, 53.), egui::Sense::click());
+                    response.widget_info(|| {
+                        egui::WidgetInfo::labeled(egui::WidgetType::Button, true, &name)
+                    });
+                    let painter = ui.painter().with_clip_rect(ui.clip_rect().intersect(r));
+                    if response.hovered() || response.has_focus() {
+                        painter.rect_filled(r, 5., shade(ui));
+                    }
+                    for (label, y, font, color) in [
+                        (&name, 14., theme::serif(18.), ink(ui)),
+                        (&info, 38., egui::FontId::proportional(13.), muted(ui)),
+                    ] {
+                        painter.text(r.min + vec2(5., y), Align2::LEFT_CENTER, label, font, color);
+                    }
+                    if response
+                        .on_hover_text(format!("{name}\n{info}\n{}", path.display()))
+                        .clicked()
+                    {
+                        self.navigate(Task::Recent(id));
+                    }
+                    if ui.add_sized([82., 31.], egui::Button::new(label)).clicked() {
+                        self.send(Task::Archive(id));
+                    }
+                });
+            });
+        }
+        ui.add_space(10.);
+        ui.collapsing("Dónde se guarda mi biblioteca",|ui|{
+            ui.label("Los proyectos nuevos se guardan en books. Los archivos externos permanecen donde los abriste.");
+            ui.label(self.catalog.root.display().to_string());
+            if ui.button("Copiar ruta").clicked(){ui.ctx().copy_text(self.catalog.root.display().to_string());}
+        });
+    }
+
+    pub(super) fn books(&mut self, ui: &mut Ui) {
+        title(ui, "Proyectos");
+        if self.book.is_none() || self.fields.showing_books {
+            ui.horizontal_wrapped(|ui| {
+                if !self.catalog.books.is_empty()
+                    && primary(
+                        ui,
+                        if self.fields.new_book {
+                            "Cancelar"
+                        } else {
+                            "Nuevo proyecto"
+                        },
+                    )
+                {
+                    self.fields.new_book = !self.fields.new_book;
+                }
+                if ui.button("Abrir .cw…").clicked() {
+                    self.navigate(Task::Open(None));
+                }
+            });
+            if self.fields.new_book || self.catalog.books.is_empty() {
+                Frame::new()
+                    .inner_margin(20)
+                    .corner_radius(10.)
+                    .fill(shade(ui))
+                    .show(ui, |ui| {
+                        ui.set_width(ui.available_width());
+                        ui.label(RichText::new("Crear un libro").font(theme::serif(23.)));
+                        ui.visuals_mut().extreme_bg_color = paper(ui);
+                        ui.add(
+                            egui::TextEdit::singleline(&mut self.fields.book)
+                                .margin(egui::Margin::symmetric(10, 9))
+                                .hint_text("Título del proyecto")
+                                .desired_width(f32::INFINITY),
+                        );
+                        ui.add(
+                            egui::TextEdit::singleline(&mut self.fields.author)
+                                .margin(egui::Margin::symmetric(10, 9))
+                                .hint_text("Autor (opcional)")
+                                .desired_width(f32::INFINITY),
+                        );
+                        ui.horizontal_wrapped(|ui| {
+                            ui.label("Meta de palabras");
+                            ui.add(
+                                egui::DragValue::new(&mut self.fields.target)
+                                    .range(0..=5_000_000)
+                                    .speed(100),
+                            );
+                            caption(ui, "0 para escribir sin meta");
+                        });
+                        ui.add_enabled_ui(
+                            !self.fields.book.trim().is_empty() && self.busy == 0,
+                            |ui| {
+                                if primary(ui, "Crear libro .cw") {
+                                    self.send(Task::CreateBook(
+                                        self.fields.book.trim().into(),
+                                        self.fields.author.trim().into(),
+                                        self.fields.target,
+                                    ));
+                                    self.fields.book.clear();
+                                    self.fields.author.clear();
+                                    self.fields.target = 0;
+                                }
+                            },
+                        );
+                        caption(ui, "Se guardará en la carpeta books de tu biblioteca.");
+                    });
+            }
+            if !self.catalog.books.is_empty() {
+                section(ui, "Mis libros");
+            }
+            for path in self.catalog.books.clone() {
+                let name = self
+                    .catalog
+                    .book_titles
+                    .get(&path)
+                    .cloned()
+                    .unwrap_or_else(|| "Sin título".into());
+                ui.horizontal(|ui| {
+                    cover(ui, &name, 43.);
+                    let label = if path
+                        .extension()
+                        .is_some_and(|s| s.eq_ignore_ascii_case("cw"))
+                    {
+                        ".cw"
+                    } else {
+                        "TOML"
+                    };
+                    if ui
+                        .add_sized(
+                            [ui.available_width(), 55.],
+                            egui::Button::new("")
+                                .left_text(RichText::new(&name).font(theme::serif(20.)))
+                                .right_text(label)
+                                .truncate(),
+                        )
+                        .on_hover_text(path.display().to_string())
+                        .clicked()
+                    {
+                        self.send(Task::OpenBook(path));
+                    }
+                });
+            }
+            return;
+        }
+        let Some(b) = self.book.clone() else { return };
+        ui.horizontal_wrapped(|ui| {
+            if ui.button("‹  Mis proyectos").clicked() {
+                self.fields.showing_books = true;
+                self.fields.new_book = false;
+                self.fields.organize = false;
+                self.send(Task::List);
+            }
+            if ui.button("Guardar copia .cw…").clicked() {
+                self.navigate(Task::CopyBook);
+            }
+            if ui.button("Estadísticas").clicked() {
+                self.fields.scope = 2;
+                self.action(ui.ctx(), Action::Stats);
+            }
+        });
+        let active = self.catalog.active_book.as_ref();
+        let selected = self.entry.as_ref().and_then(|e| {
+            b.chapters
+                .iter()
+                .find(|ch| book_entry(e, ch.id, active))
+                .map(|ch| ch.id)
+        });
+        let resume = self
+            .catalog
+            .entries
+            .iter()
+            .find_map(|e| {
+                b.chapters
+                    .iter()
+                    .find(|ch| book_entry(e, ch.id, active))
+                    .map(|ch| ch.id)
+            })
+            .or_else(|| b.chapters.first().map(|ch| ch.id));
+        let counts: Vec<_> = b
+            .chapters
+            .iter()
+            .map(|ch| {
+                if selected == Some(ch.id) {
+                    Some(self.body.counts().total)
+                } else {
+                    self.chapter_counts
+                        .iter()
+                        .find(|(id, _)| *id == ch.id)
+                        .and_then(|(_, n)| *n)
+                }
+            })
+            .collect();
+        let total = counts.iter().copied().sum::<Option<usize>>();
+        let done = b.chapters.iter().filter(|c| c.done).count();
+        let info = format!(
+            "{}{}{} capítulos   ·   {} terminados",
+            b.author,
+            if b.author.is_empty() { "" } else { "   ·   " },
+            b.chapters.len(),
+            done
+        );
+        feature(ui, &b.title, &info, |ui| {
+            if let Some(n) = total {
+                if b.target > 0 {
+                    bar(ui, n as f32 / b.target as f32);
+                    caption(
+                        ui,
+                        format!(
+                            "{} de {} palabras   ·   {:.1} %",
+                            number(n),
+                            number(b.target),
+                            n as f64 * 100. / b.target as f64
+                        ),
+                    );
+                } else {
+                    caption(ui, format!("{} palabras", number(n)));
+                }
+            } else {
+                caption(
+                    ui,
+                    if self.busy > 0 {
+                        "Contando…"
+                    } else {
+                        "Recuento incompleto"
+                    },
+                );
+            }
+            if let Some(id) = resume
+                && primary(ui, "Continuar libro")
+            {
+                self.navigate(Task::OpenChapter(id));
+            }
+        });
+        if let Some(p) = self.catalog.active_book.as_ref() {
+            ui.horizontal_wrapped(|ui| {
+                if ui.button("Copiar ruta").clicked() {
+                    ui.ctx().copy_text(p.display().to_string());
+                }
+                ui.add(
+                    egui::Label::new(
+                        RichText::new(p.file_name().unwrap_or_default().to_string_lossy())
+                            .color(muted(ui)),
+                    )
+                    .truncate(),
+                )
+                .on_hover_text(p.display().to_string());
+            });
+        }
+        ui.horizontal_wrapped(|ui| {
+            ui.label(RichText::new("Capítulos").font(theme::serif(23.)));
+            ui.toggle_value(&mut self.fields.organize, "Organizar");
+        });
+        ui.horizontal(|ui| {
+            let w = (ui.available_width() - 110.).max(100.);
+            let input = ui.add(
+                egui::TextEdit::singleline(&mut self.fields.chapter)
+                    .margin(egui::Margin::symmetric(9, 8))
+                    .hint_text("Título del capítulo")
+                    .desired_width(w),
+            );
+            let enter = input.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
+            if (ui.button("+  Añadir").clicked() || enter) && !self.fields.chapter.trim().is_empty()
+            {
+                let name = std::mem::take(&mut self.fields.chapter);
+                self.send(Task::AddChapter(name));
+            }
+        });
+        if self.fields.organize {
+            caption(
+                ui,
+                "Marca qué capítulos exportar. Sin selección se incluyen todos.",
+            );
+        } else {
+            self.fields.selected.clear();
+        }
+        for (i, ch) in b.chapters.iter().enumerate() {
+            if !self.fields.organize {
+                let count = counts[i].map_or_else(|| "—".into(), |n| format!("{} pal.", number(n)));
+                let name = if selected == Some(ch.id) && !self.doc.title.trim().is_empty() {
+                    &self.doc.title
+                } else {
+                    &ch.title
+                };
+                let title = format!(
+                    "{:02}     {}{}",
+                    i + 1,
+                    name,
+                    if ch.done { "    ·  Listo" } else { "" }
+                );
+                let button = egui::Button::new("")
+                    .left_text(RichText::new(title).font(theme::serif(17.)))
+                    .right_text(RichText::new(count).color(muted(ui)))
+                    .truncate();
+                let button = if selected == Some(ch.id) {
+                    button.frame(true).fill(shade(ui))
+                } else {
+                    button
+                };
+                if ui
+                    .add_sized([ui.available_width(), 42.], button)
+                    .on_hover_text(name)
+                    .clicked()
+                {
+                    self.navigate(Task::OpenChapter(ch.id));
+                }
+                continue;
+            }
+            ui.horizontal_wrapped(|ui| {
+                let mut selected = self.fields.selected.contains(&ch.id);
+                if ui.checkbox(&mut selected, "").changed() {
+                    if selected {
+                        self.fields.selected.push(ch.id);
+                    } else {
+                        self.fields.selected.retain(|x| *x != ch.id);
+                    }
+                }
+                if ui.button(&ch.title).clicked() {
+                    self.navigate(Task::OpenChapter(ch.id));
+                }
+                ui.label(
+                    RichText::new(counts[i].map_or_else(|| "—".into(), |n| format!("{n} pal.")))
+                        .color(theme::quiet(self.view.dark)),
+                );
+            });
+            ui.horizontal_wrapped(|ui| {
+                for (key, j) in [("Subir", i.wrapping_sub(1)), ("Bajar", i + 1)] {
+                    if ui
+                        .add_enabled(j < b.chapters.len(), egui::Button::new(key))
+                        .clicked()
+                    {
+                        let mut next = b.clone();
+                        next.reorder(i, j);
+                        self.send(Task::UpdateBook(next));
+                    }
+                }
+                let mut done = ch.done;
+                if ui.checkbox(&mut done, "Listo").changed() {
+                    let mut next = b.clone();
+                    next.chapters[i].done = done;
+                    self.send(Task::UpdateBook(next));
+                }
+            });
+        }
+
+        if !b.chapters.is_empty() {
+            ui.collapsing("Exportar proyecto", |ui| self.export_panel(ui, true));
+        }
+    }
+}

@@ -56,6 +56,23 @@ pub fn analyze(text: &str, library: &Catalog, lexicon: &str) -> Analysis {
             unknown.push((w.clone(), suggestions));
         }
     }
+    let once = all.values().filter(|&&n| n == 1).count();
+    let mut lengths = [0; 5];
+    let mut sentences = 0;
+    for sentence in text.unicode_sentences() {
+        let count = sentence.unicode_words().count();
+        if count > 0 {
+            sentences += 1;
+            lengths[((count - 1) / 10).min(4)] += 1;
+        }
+    }
+    let mut paragraphs = 0;
+    let mut previous_empty = true;
+    for line in text.lines() {
+        let blank = line.trim().is_empty();
+        paragraphs += usize::from(previous_empty && !blank);
+        previous_empty = blank;
+    }
     let mut top: Vec<_> = all.into_iter().collect();
     let unique = top.len();
     top.sort_by(|a, b| b.1.cmp(&a.1).then_with(|| a.0.cmp(&b.0)));
@@ -67,8 +84,16 @@ pub fn analyze(text: &str, library: &Catalog, lexicon: &str) -> Analysis {
         tokens: tokens.len(),
         unique,
         mattr: sum as f32 / (width * (tokens.len() + 1 - width).max(1)) as f32,
-        sentences: text.unicode_sentences().count(),
-        paragraphs: text.lines().filter(|l| !l.trim().is_empty()).count(),
+        sentences,
+        paragraphs,
+        once,
+        lengths,
+        characters: text.graphemes(true).count(),
+        compact: text
+            .graphemes(true)
+            .filter(|g| !g.trim().is_empty())
+            .count(),
+        lines: text.lines().count(),
         top,
     }
 }
@@ -92,6 +117,20 @@ fn one_edit(a: &str, b: &str) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn unicode_statistics() {
+        let a = analyze("nin\u{303}o.\n\nSol sol.", &Catalog::default(), "");
+        assert_eq!(
+            (a.characters, a.compact, a.paragraphs, a.lines),
+            (15, 12, 2, 3)
+        );
+        assert_eq!((a.sentences, a.once, a.lengths), (2, 1, [2, 0, 0, 0, 0]));
+        let empty = analyze("", &Catalog::default(), "");
+        assert_eq!(
+            (empty.characters, empty.paragraphs, empty.sentences),
+            (0, 0, 0)
+        );
+    }
     #[test]
     fn diversity() {
         let a = analyze("Sol, sol, luna. ¿Sol?", &Catalog::default(), "");

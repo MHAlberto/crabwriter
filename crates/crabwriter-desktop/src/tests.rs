@@ -277,3 +277,61 @@ fn midnight_splits_regular_activity() -> Result<(), Box<dyn std::error::Error>> 
     assert_eq!(summary.days[&today.yesterday()?], 1);
     Ok(())
 }
+#[test]
+fn reopen_cw_workspace_and_visit_all_reports() -> Result<(), Box<dyn std::error::Error>> {
+    let dir = tempfile::tempdir()?;
+    let ctx = Context::default();
+    let mut app = Writer::new(&ctx, Some(dir.path().into()))?;
+    wait(&mut app, &ctx);
+    app.action(&ctx, Action::Books);
+    app.send(Task::CreateBook("Un libro".into(), "Firma".into(), 1000));
+    wait(&mut app, &ctx);
+    for name in ["Primer capítulo", "Segundo capítulo"] {
+        app.send(Task::AddChapter(name.into()));
+        wait(&mut app, &ctx);
+    }
+    let chapter = app.book.as_ref().unwrap().chapters[1].id;
+    app.navigate(Task::OpenChapter(chapter));
+    wait(&mut app, &ctx);
+    draw(
+        &mut app,
+        &ctx,
+        vec![Event::Text("nin\u{303}o árbol".into())],
+    );
+    let cursor = app.view.cursor;
+    assert!(cursor > 0);
+    let doc = app.stamp().document;
+    app.request_close(&ctx);
+    wait(&mut app, &ctx);
+    assert!(app.allow_close);
+    drop(app);
+    let ctx = Context::default();
+    let mut app = Writer::new(&ctx, Some(dir.path().into()))?;
+    wait(&mut app, &ctx);
+    assert_eq!(app.body.text(), "nin\u{303}o árbol");
+    assert_eq!(app.view.cursor, cursor);
+    assert_eq!(app.stamp().document, doc);
+    assert_eq!(app.entry.as_ref().unwrap().chapter, Some(chapter));
+    assert_eq!(app.book.as_ref().unwrap().chapters.len(), 2);
+    for action in [
+        Action::Library,
+        Action::Stats,
+        Action::Progress,
+        Action::Review,
+        Action::Books,
+    ] {
+        app.action(&ctx, action);
+        wait(&mut app, &ctx);
+    }
+    assert_eq!(app.analysis.tokens, 2);
+    assert_eq!(app.chapter_counts[1], (chapter, Some(2)));
+    assert_eq!(
+        app.records
+            .iter()
+            .filter(|r| r.document == doc)
+            .map(|r| r.written)
+            .sum::<usize>(),
+        2
+    );
+    Ok(())
+}

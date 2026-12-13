@@ -46,6 +46,10 @@ impl Typography {
 }
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct Entry {
+    #[serde(default)]
+    pub chapter: Option<Id>,
+    #[serde(default)]
+    pub words: Option<usize>,
     pub id: Id,
     pub path: PathBuf,
     pub title: String,
@@ -58,6 +62,8 @@ pub struct Entry {
 #[derive(Debug, Default, Clone, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Catalog {
+    pub root: PathBuf,
+    pub active_book: Option<PathBuf>,
     pub vocabulary: std::collections::BTreeMap<String, Meaning>,
     pub entries: Vec<Entry>,
     pub books: Vec<PathBuf>,
@@ -66,7 +72,7 @@ pub struct Catalog {
 impl Catalog {
     pub fn remember(&mut self, entry: Entry) {
         self.entries
-            .retain(|e| e.path != entry.path && e.id != entry.id);
+            .retain(|e| (e.path != entry.path || e.chapter != entry.chapter) && e.id != entry.id);
         self.entries.insert(0, entry);
     }
 }
@@ -77,6 +83,7 @@ pub struct Meaning {
 }
 #[derive(Clone, Debug)]
 pub struct Page {
+    pub book: Option<Box<Book>>,
     pub entry: Entry,
     pub doc: Document,
     pub recovered: bool,
@@ -101,6 +108,9 @@ pub enum Task {
     Resume,
     New,
     Open(Option<PathBuf>),
+    Recent(Id),
+    SaveCw(Snapshot),
+    CopyBook,
     Save(Snapshot),
     SaveAs(Snapshot),
     Position(View),
@@ -130,6 +140,7 @@ pub enum Update {
     Cancelled,
     Library(Catalog, Vec<Record>),
     Manuscript(Book),
+    OpenedBook(Book),
     ChapterCounts(Id, Vec<(Id, Option<usize>)>),
     Exported(PathBuf),
     Analysis(Analysis),
@@ -138,6 +149,11 @@ pub enum Update {
 }
 #[derive(Debug, Default, Clone)]
 pub struct Analysis {
+    pub characters: usize,
+    pub compact: usize,
+    pub lines: usize,
+    pub once: usize,
+    pub lengths: [usize; 5],
     pub tokens: usize,
     pub unique: usize,
     pub mattr: f32,

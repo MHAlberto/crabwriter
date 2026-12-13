@@ -8,6 +8,7 @@ const TABS: &[(Sheet, &str, Option<Action>)] = &[
     (Sheet::Tools, "Escritura", None),
     (Sheet::Review, "Análisis", Some(Review)),
     (Sheet::Versions, "Revisiones", Some(Versions)),
+    (Sheet::Stats, "Estadísticas", Some(Stats)),
     (Sheet::Progress, "Calendario", Some(Progress)),
     (Sheet::Settings, "Apariencia", Some(Settings)),
     (Sheet::Shortcuts, "Atajos", None),
@@ -17,7 +18,7 @@ impl Writer {
         let tab = self.sheet;
         if !matches!(
             tab,
-            Sheet::Menu | Sheet::Books | Sheet::Settings | Sheet::Tools | Sheet::Shortcuts
+            Sheet::Menu | Sheet::Settings | Sheet::Tools | Sheet::Shortcuts
         ) {
             return;
         }
@@ -121,7 +122,7 @@ impl Writer {
                             match tab {
                                 Sheet::Menu => self.files(ui),
                                 Sheet::Tools => self.tools(ui),
-                                Sheet::Books => self.books(ui),
+
                                 Sheet::Settings => self.settings(ui),
                                 Sheet::Shortcuts => self.bindings(ui),
                                 _ => (),
@@ -146,7 +147,17 @@ impl Writer {
         }
     }
     fn files(&mut self, ui: &mut Ui) {
-        for a in [New, Open, Save, Copy, Export, Find, Replace, Palette] {
+        for a in [
+            New,
+            Open,
+            Save,
+            Copy,
+            SaveProject,
+            Export,
+            Find,
+            Replace,
+            Palette,
+        ] {
             self.row(ui, a, false);
         }
         ui.add_space(16.);
@@ -162,7 +173,7 @@ impl Writer {
                 .on_hover_text(e.path.display().to_string())
                 .clicked()
             {
-                self.navigate(Task::Open(Some(e.path.clone())));
+                self.navigate(Task::Recent(e.id));
                 break;
             }
         }

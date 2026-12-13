@@ -4,11 +4,14 @@ mod vocabulary;
 mod actions;
 mod calendar;
 mod chrome;
+mod desk;
 mod drawer;
 mod format;
 mod page;
 mod panels;
+mod reports;
 mod session;
+mod shelf;
 #[cfg(feature = "visual-smoke")]
 mod smoke;
 mod theme;
@@ -69,6 +72,7 @@ enum Sheet {
     Library,
     Books,
     Progress,
+    Stats,
     Goal,
     Exit,
     Review,
@@ -101,6 +105,10 @@ struct Fields {
     selected: Vec<Id>,
     capture: Option<Action>,
     archive: bool,
+    favorites: bool,
+    alphabetical: bool,
+    showing_books: bool,
+    new_book: bool,
 }
 struct Writer {
     integrated: bool,
@@ -146,6 +154,7 @@ struct Writer {
     month: jiff::civil::Date,
     chosen_day: Option<jiff::civil::Date>,
     analysis: Analysis,
+    startup: Option<PathBuf>,
     versions: Vec<PathBuf>,
     theme: Option<bool>,
     ask_focus: bool,
@@ -154,10 +163,20 @@ impl Writer {
     fn new(ctx: &Context, root: Option<PathBuf>) -> std::io::Result<Self> {
         theme::fonts(ctx);
         let wake = ctx.clone();
+        let startup = root
+            .is_none()
+            .then(|| {
+                std::env::args_os()
+                    .skip(1)
+                    .map(PathBuf::from)
+                    .find(|p| p.extension().is_some_and(|s| s.eq_ignore_ascii_case("cw")))
+            })
+            .flatten();
         let worker = Worker::spawn(root, move || wake.request_repaint())?;
         let mut app = Self {
             integrated: titlebar::integrated(),
             worker,
+            startup,
             entry: None,
             doc: Document::default(),
             body: Buffer::default(),
@@ -241,7 +260,12 @@ impl Writer {
     fn send(&mut self, t: Task) {
         let load = matches!(
             t,
-            Task::Resume | Task::Open(_) | Task::OpenChapter(_) | Task::New
+            Task::Resume
+                | Task::Open(_)
+                | Task::OpenChapter(_)
+                | Task::New
+                | Task::Recent(_)
+                | Task::SaveCw(_)
         );
         let save = matches!(t, Task::Save(_) | Task::SaveAs(_));
         match self.worker.submit(Request {
@@ -285,6 +309,11 @@ impl Writer {
                 Ok(u) => u,
                 Err(e) => {
                     self.fail(e);
+                    if self.entry.is_none()
+                        && let Some(p) = self.startup.take()
+                    {
+                        self.send(Task::Open(Some(p)));
+                    }
                     continue;
                 }
             };
@@ -295,6 +324,11 @@ impl Writer {
                     self.dirty = Dirty::default();
                     self.body = Buffer::new(std::mem::take(&mut page.doc.body));
                     self.doc = page.doc;
+                    self.book = page.book.map(|b| *b);
+                    self.fields.selected.clear();
+                    self.fields.showing_books = false;
+                    self.fields.organize = false;
+                    self.chapter_counts.clear();
                     self.view = page.entry.view.clone();
                     self.view.typography.normalize();
                     if self.view.idle == 0 {
@@ -321,11 +355,22 @@ impl Writer {
                         String::new()
                     };
                     self.reset_clock();
+                    if let Some(p) = self.startup.take() {
+                        self.navigate(Task::Open(Some(p)));
+                    }
                 }
                 Update::Saved(e) => {
                     self.saving = false;
                     self.first_dirty = Instant::now();
                     self.dirty.acknowledge(r.stamp, self.stamp());
+                    if let Some(ch) = e.chapter
+                        && let Some(b) = self.book.as_mut()
+                        && self.catalog.active_book.as_ref() == Some(&e.path)
+                        && let Some(c) = b.chapters.iter_mut().find(|c| c.id == ch)
+                        && !e.title.trim().is_empty()
+                    {
+                        c.title.clone_from(&e.title);
+                    }
                     self.entry = Some(e);
                     self.blocked = false;
                     self.error.clear();
@@ -340,11 +385,30 @@ impl Writer {
                     self.catalog = c;
                     self.records = r;
                 }
+                Update::OpenedBook(b) => {
+                    self.loading = false;
+                    self.book = Some(b);
+                    self.fields.organize = false;
+                    self.fields.chapter.clear();
+                    self.fields.showing_books = false;
+                    self.fields.selected.clear();
+                    self.sheet = Sheet::Books;
+                    self.recount = true;
+                    self.send(Task::List);
+                }
                 Update::Manuscript(b) => {
+                    let changed = self.book.as_ref().is_none_or(|old| old.id != b.id);
+                    if changed {
+                        self.fields.selected.clear();
+                        self.fields.organize = false;
+                        self.fields.chapter.clear();
+                        self.send(Task::List);
+                    }
+                    self.fields.showing_books = false;
+                    self.fields.new_book = false;
                     self.recount = true;
                     self.chapter_counts.clear();
                     self.book = Some(b);
-                    self.fields.selected.clear();
                 }
                 Update::ChapterCounts(id, counts) => {
                     if self.book.as_ref().is_some_and(|b| b.id == id) {

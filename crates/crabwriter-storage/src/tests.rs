@@ -163,7 +163,7 @@ fn legacy_view_migrates_without_losing_the_cursor() -> Result<()> {
 fn chapter_counts_exclude_titles_and_preserve_unavailable() -> Result<()> {
     let dir = tempfile::tempdir()?;
     let mut s = Store::new(dir.path().into())?;
-    s.create_book("Libro".into(), "".into(), 200)?;
+    legacy_book(&mut s)?;
     s.add_chapter("Primero".into())?;
     let b = s.add_chapter("Segundo".into())?;
     let a = b.chapters[0].id;
@@ -269,7 +269,7 @@ fn read_only_document_retains_original_and_can_be_saved_as_a_copy() -> Result<()
 fn hundred_chapters_refresh_counts_and_keep_manuscript_order() -> Result<()> {
     let dir = tempfile::tempdir()?;
     let mut s = Store::new(dir.path().into())?;
-    let mut b = s.create_book("Manuscrito".into(), "".into(), 1000)?;
+    let mut b = legacy_book(&mut s)?;
     for n in 1..=100 {
         b = s.add_chapter(format!("Capítulo {n}"))?;
     }
@@ -291,5 +291,151 @@ fn hundred_chapters_refresh_counts_and_keep_manuscript_order() -> Result<()> {
     assert_eq!(docs.len(), 2);
     assert_eq!(docs[0].body, "Silente");
     assert_eq!(docs[1].title, "Capítulo 1");
+    Ok(())
+}
+fn legacy_book(store: &mut Store) -> Result<Book> {
+    let dir = store.root.join("books").join("antiguo");
+    fs::create_dir_all(dir.join("chapters"))?;
+    let path = dir.join("book.toml");
+    let book = Book {
+        version: 1,
+        id: Id::fresh(),
+        title: "Libro anterior".into(),
+        author: String::new(),
+        target: 1000,
+        language: "es-MX".into(),
+        chapters: vec![],
+    };
+    create_file(&path, &toml::to_string(&book).map_err(data)?)?;
+    store.open_book(path)
+}
+#[test]
+fn cw_round_trip_reorder_resume_and_conflict() -> Result<()> {
+    let dir = tempfile::tempdir()?;
+    let mut s = Store::new(dir.path().into())?;
+    s.create_book("Prueba".into(), "Autor".into(), 120)?;
+    let a = s.add_chapter("Uno".into())?.chapters[0].id;
+    s.open_chapter(a)?;
+    s.save(snapshot("# Uno\n\nMéxico, nin\u{303}o."), None)?;
+    let mut book = s.add_chapter("Dos".into())?;
+    let b = book.chapters[1].id;
+    let page = s.open_chapter(b)?;
+    let path = page.entry.path.clone();
+    s.save(snapshot("# Dos\n\nSegundo capítulo."), None)?;
+    book.reorder(1, 0);
+    book.chapters[0].done = true;
+    s.update_book(book.clone())?;
+    let copy = dir.path().join("copia.cw");
+    s.copy_book(&copy)?;
+    assert!(s.copy_book(&copy).is_err());
+    assert_eq!(s.catalog.entries.len(), 2);
+    assert_eq!(s.chapter_counts(book.id)?, vec![(b, Some(2)), (a, Some(2))]);
+    drop(s);
+    let mut s = Store::new(dir.path().into())?;
+    let page = s.resume()?;
+    assert_eq!(page.entry.chapter, Some(b));
+    assert_eq!(page.entry.view.cursor, 3);
+    assert_eq!(page.doc.body, "Segundo capítulo.");
+    assert!(page.book.unwrap().chapters[0].done);
+    assert_eq!(s.compile(&[a])?[0].body, "México, nin\u{303}o.");
+    fs::write(&path, "cambio externo")?;
+    assert!(matches!(
+        s.save(snapshot("# Dos\n\nPendiente"), None),
+        Err(Error::Conflict)
+    ));
+    assert_eq!(read(&path)?, "cambio externo");
+    drop(s);
+    let mut s = Store::new(dir.path().into())?;
+    let recovered = s.resume()?;
+    assert!(recovered.recovered);
+    assert_eq!(recovered.doc.body, "Pendiente");
+    let mut imported = Store::new(dir.path().join("otro"))?;
+    let book = imported.open_book(copy)?;
+    assert_eq!(book.author, "Autor");
+    assert_eq!(imported.compile(&[])?.len(), 2);
+    Ok(())
+}
+#[test]
+fn cw_rejects_wrong_versions_and_missing_chapters() -> Result<()> {
+    let dir = tempfile::tempdir()?;
+    let mut s = Store::new(dir.path().into())?;
+    let path = dir.path().join("texto.cw");
+    s.blank()?;
+    let original = "Tildes: nin\u{303}o, árbol.\r\n";
+    let page = s.save_cw(snapshot(original), path.clone())?;
+    assert_eq!(page.doc.markdown(), original);
+    let mut json: serde_json::Value = serde_json::from_str(&read(&path)?).map_err(data)?;
+    json["version"] = serde_json::json!(17);
+    fs::write(&path, json.to_string())?;
+    assert!(s.open_book(path.clone()).is_err());
+    json["version"] = serde_json::json!(1);
+    json["markdown"] = serde_json::json!({});
+    fs::write(&path, json.to_string())?;
+    assert!(s.open_book(path).is_err());
+    Ok(())
+}
+#[test]
+fn movable_library_rebases_internal_paths_and_keeps_chapter_identity() -> Result<()> {
+    let dir = tempfile::tempdir()?;
+    let before = dir.path().join("antes");
+    let after = dir.path().join("después");
+    let mut s = Store::new(before.clone())?;
+    s.create_book("Libro".into(), String::new(), 20)?;
+    let ch = s.add_chapter("Inicio".into())?.chapters[0].id;
+    let id = s.open_chapter(ch)?.entry.id;
+    s.save(snapshot("# Inicio\n\nMi texto."), None)?;
+    drop(s);
+    fs::rename(&before, &after)?;
+    let mut s = Store::new(after)?;
+    let page = s.resume()?;
+    assert_eq!(page.entry.id, id);
+    assert_eq!(page.doc.body, "Mi texto.");
+    assert_eq!(s.catalog.entries.len(), 1);
+    Ok(())
+}
+#[test]
+fn schema_three_copy_is_independent_and_keeps_the_previous_database() -> Result<()> {
+    let tmp = tempfile::tempdir()?;
+    let old = tmp.path().join("anterior");
+    let new = tmp.path().join("DatosCrabWriter");
+    let mut s = Store::new(old.clone())?;
+    let entry = s.blank()?.entry;
+    s.save(snapshot("Texto anterior"), None)?;
+    let mut c = serde_json::to_value(&s.catalog).map_err(data)?;
+    c.as_object_mut().unwrap().remove("root");
+    c.as_object_mut().unwrap().remove("active_book");
+    for k in ["chapter", "words"] {
+        c["entries"][0].as_object_mut().unwrap().remove(k);
+    }
+    let tx = s.db.begin_write().map_err(data)?;
+    {
+        let mut table = tx
+            .open_table(redb::TableDefinition::<&str, &str>::new("meta"))
+            .map_err(data)?;
+        table.insert("schema", "3").map_err(data)?;
+        table
+            .insert("catalog", c.to_string().as_str())
+            .map_err(data)?;
+    }
+    tx.commit().map_err(data)?;
+    assert!(profile::copy_previous(&old, &new).is_err());
+    drop(s);
+    let old_hash = Sha256::digest(fs::read(old.join("activity.redb"))?);
+    profile::copy_previous(&old, &new)?;
+    let mut s = Store::new(new.clone())?;
+    let page = s.resume()?;
+    assert_eq!(page.entry.id, entry.id);
+    assert_eq!(page.doc.body, "Texto anterior");
+    s.save(snapshot("Actualizado"), None)?;
+    assert_eq!(read(&entry.path)?, "Texto anterior");
+    assert_eq!(
+        old_hash,
+        Sha256::digest(fs::read(old.join("activity.redb"))?)
+    );
+    assert!(
+        fs::read_dir(new.join("backups"))?
+            .flatten()
+            .any(|e| e.file_name().to_string_lossy().starts_with("activity-v3-"))
+    );
     Ok(())
 }

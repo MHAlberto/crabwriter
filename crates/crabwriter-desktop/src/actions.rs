@@ -6,6 +6,7 @@ pub(super) enum Action {
     Open,
     Save,
     Copy,
+    SaveProject,
     Undo,
     Redo,
     Find,
@@ -32,6 +33,7 @@ pub(super) enum Action {
     Styled,
     Review,
     Progress,
+    Stats,
     Books,
     Settings,
     Versions,
@@ -45,6 +47,7 @@ pub(super) const COMMANDS: &[(Action, &str, &str)] = &[
     (Open, "Abrir archivo…", "O"),
     (Save, "Guardar", "S"),
     (Copy, "Guardar como…", "+S"),
+    (SaveProject, "Guardar como .cw…", "+U"),
     (Library, "Biblioteca", "+L"),
     (Books, "Proyectos", "+B"),
     (Export, "Exportar…", "+E"),
@@ -70,7 +73,8 @@ pub(super) const COMMANDS: &[(Action, &str, &str)] = &[
     (Night, "Tema oscuro", "+N"),
     (Full, "Pantalla completa", "F11"),
     (Goal, "Compromiso", "+Enter"),
-    (Progress, "Progreso e hitos", "+G"),
+    (Progress, "Calendario", "+G"),
+    (Stats, "Estadísticas", "+J"),
     (Review, "Análisis del texto", "+I"),
     (Versions, "Revisiones", "+V"),
     (Palette, "Paleta de comandos", "+P"),
@@ -248,6 +252,13 @@ impl Writer {
         match a {
             New => self.navigate(Task::New),
             Open => self.navigate(Task::Open(None)),
+            SaveProject if self.entry.is_some() && self.busy == 0 && !self.composing => {
+                self.finish_record(None);
+                self.send(Task::SaveCw(self.snapshot()));
+            }
+            SaveProject => {
+                self.notice = "Espera a que termine la operación para crear el proyecto.".into()
+            }
             Save | Copy if self.entry.is_some() && !self.saving && !self.composing => {
                 let snap = self.snapshot();
                 self.send(if a == Copy {
@@ -280,21 +291,20 @@ impl Writer {
             }
             Palette => self.sheet = Sheet::Palette,
             Settings => self.sheet = Sheet::Settings,
-            Library | Progress | Books => {
+            Library | Progress | Books | Stats => {
                 if a == Books && self.book.is_some() {
                     self.recount = true;
                 }
-                if a == Progress {
+                if matches!(a, Progress | Stats) {
                     self.finish_record(None);
                 }
                 self.sheet = match a {
                     Library => Sheet::Library,
                     Books => Sheet::Books,
+                    Stats => Sheet::Stats,
                     _ => Sheet::Progress,
                 };
-                if a != Books || self.book.is_none() {
-                    self.send(Task::List);
-                }
+                self.send(Task::List);
             }
             Versions => {
                 self.sheet = Sheet::Versions;
@@ -302,6 +312,7 @@ impl Writer {
             }
             Review => {
                 self.sheet = Sheet::Review;
+                self.analysis = Analysis::default();
                 self.fields.word = self.selected().chars().take(80).collect();
                 self.send(Task::List);
                 self.send(Task::Inspect(self.body.text().into()));

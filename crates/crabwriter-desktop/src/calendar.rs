@@ -54,12 +54,35 @@ impl Writer {
                 self.chosen_day = None;
             }
         });
-        let w = (ui.available_width() - 18.) / 7.;
+        let month: Vec<_> = days
+            .iter()
+            .filter(|(d, _)| d.first_of_month() == self.month)
+            .map(|(_, n)| *n)
+            .collect();
+        let peak = month.iter().max().copied().unwrap_or(0);
+        let total: usize = month.iter().sum();
+        desk::numbers(
+            ui,
+            &[
+                ("Palabras del mes", desk::number(total)),
+                ("Días de escritura", desk::number(month.len())),
+                ("Mejor día", desk::number(peak)),
+                (
+                    "Promedio por día activo",
+                    if month.is_empty() {
+                        "—".into()
+                    } else {
+                        desk::number(total / month.len())
+                    },
+                ),
+            ],
+        );
+        let w = (ui.available_width() - 30.) / 7.;
         let dark = self.view.dark;
         let ink = theme::ink(dark);
         let quiet = theme::quiet(dark);
         ui.scope(|ui| {
-            ui.spacing_mut().item_spacing = vec2(3., 3.);
+            ui.spacing_mut().item_spacing = vec2(5., 5.);
             ui.horizontal(|ui| {
                 for s in ["Lun", "Mar", "Mié", "Jue", "Vie", "Sáb", "Dom"] {
                     ui.add_sized([w, 24.], egui::Label::new(RichText::new(s).color(quiet)));
@@ -71,7 +94,10 @@ impl Writer {
                 }
                 ui.horizontal(|ui| {
                     for col in 0..7 {
-                        let (r, res) = ui.allocate_exact_size(vec2(w, 46.), egui::Sense::click());
+                        let (r, res) = ui.allocate_exact_size(
+                            vec2(w, if w > 65. { 53. } else { 45. }),
+                            egui::Sense::click(),
+                        );
                         let Some(d) = cell(self.month, row * 7 + col) else {
                             continue;
                         };
@@ -86,16 +112,18 @@ impl Writer {
                         let selected = self.chosen_day == Some(d);
                         let fill = if selected {
                             ink
-                        } else if res.hovered() || n > 0 {
-                            ink.gamma_multiply(0.15)
+                        } else if res.hovered() || res.has_focus() {
+                            ink.gamma_multiply(0.19)
+                        } else if n > 0 {
+                            ink.gamma_multiply(0.08 + 0.28 * n as f32 / peak.max(1) as f32)
                         } else {
                             ink.gamma_multiply(0.045)
                         };
-                        ui.painter().rect_filled(r, 2., fill);
+                        ui.painter().rect_filled(r, 5., fill);
                         let fg = if selected { theme::paper(dark) } else { ink };
                         let center = r.center();
                         ui.painter().text(
-                            center - vec2(0., 9.),
+                            center - vec2(0., if n > 0 { 9. } else { 0. }),
                             Align2::CENTER_CENTER,
                             d.day(),
                             FontId::proportional(13.),
@@ -109,11 +137,22 @@ impl Writer {
                             ui.painter().text(
                                 center + vec2(0., 9.),
                                 Align2::CENTER_CENTER,
-                                n,
-                                FontId::proportional(if w < 60. { 10. } else { 14. }),
+                                if w < 65. && n > 9999 {
+                                    format!("{}k", n / 1000)
+                                } else {
+                                    n.to_string()
+                                },
+                                FontId::proportional(if w < 60. { 12. } else { 14. }),
                                 fg,
                             );
                         }
+                        res.widget_info(|| {
+                            egui::WidgetInfo::labeled(
+                                egui::WidgetType::Button,
+                                true,
+                                format!("{d} · {n} palabras"),
+                            )
+                        });
                         res.on_hover_text(format!("{d} · {n} palabras"));
                     }
                 });
@@ -126,12 +165,12 @@ impl Writer {
                     d.strftime("%d/%m/%Y"),
                     days.get(&d).copied().unwrap_or(0)
                 ));
-                if ui.button("Ver todas las sesiones").clicked() {
+                if ui.button("Ver el mes").clicked() {
                     self.chosen_day = None;
                 }
             });
         } else {
-            ui.label("Palabras por día. Elige una fecha para filtrar las sesiones.");
+            ui.label("La intensidad muestra cuántas palabras escribiste. Elige una fecha para ver sus sesiones.");
         }
     }
 }

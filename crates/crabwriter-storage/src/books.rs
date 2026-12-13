@@ -1,63 +1,230 @@
 use super::*;
 use crabwriter_core::Chapter;
+use serde::{Deserialize, Serialize};
+use std::collections::{HashMap, HashSet};
 
+/// Los UUID identifican capítulos, nunca rutas suministradas por el archivo.
+#[derive(Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Cw {
+    format: String,
+    version: u32,
+    book: Book,
+    markdown: HashMap<Id, String>,
+}
+impl Cw {
+    fn new(book: Book) -> Self {
+        Self {
+            format: "CrabWriter".into(),
+            version: 1,
+            book,
+            markdown: HashMap::new(),
+        }
+    }
+    fn parse(text: &str) -> Result<Self> {
+        let file: Self =
+            serde_json::from_str(text).map_err(|_| Error::Invalid("archivo .cw ilegible"))?;
+        file.validate()?;
+        Ok(file)
+    }
+    fn validate(&self) -> Result<()> {
+        validate(&self.book)?;
+        if self.version != 1
+            || self.format != "CrabWriter"
+            || self.markdown.len() != self.book.chapters.len()
+            || self
+                .book
+                .chapters
+                .iter()
+                .any(|c| !self.markdown.contains_key(&c.id))
+            || self.markdown.values().any(|s| s.contains('\0'))
+        {
+            return Err(Error::Invalid("versión o contenido .cw incompatible"));
+        }
+        Ok(())
+    }
+    fn encode(&self) -> Result<String> {
+        self.validate()?;
+        serde_json::to_string(self).map_err(data)
+    }
+}
+fn validate(b: &Book) -> Result<()> {
+    let mut seen = HashSet::new();
+    if b.version != 1
+        || b.id == Id::EMPTY
+        || b.chapters
+            .iter()
+            .any(|c| c.id == Id::EMPTY || !seen.insert(c.id))
+    {
+        return Err(Error::Invalid("manifiesto incompatible"));
+    }
+    Ok(())
+}
+pub(super) fn native(p: &Path) -> bool {
+    p.extension().is_some_and(|x| x.eq_ignore_ascii_case("cw"))
+}
 fn chapter_path(manifest: &Path, id: Id) -> PathBuf {
     manifest
         .with_file_name("chapters")
         .join(format!("{}.md", id.0))
 }
+pub(super) fn body(source: &str, chapter: Option<Id>) -> Result<String> {
+    if let Some(id) = chapter {
+        Cw::parse(source)?
+            .markdown
+            .remove(&id)
+            .ok_or(Error::Invalid("capítulo ausente"))
+    } else {
+        Ok(source.into())
+    }
+}
 impl Store {
+    pub fn active(&self) -> Option<&Book> {
+        self.book.as_ref().map(|(_, b, _)| b)
+    }
     pub fn create_book(&mut self, title: String, author: String, target: usize) -> Result<Book> {
-        let id = Id::fresh();
-        let dir = self.root.join("books").join(id.0.to_string());
-        fs::create_dir_all(dir.join("chapters"))?;
-        let path = dir.join("book.toml");
         let b = Book {
             version: 1,
-            id,
+            id: Id::fresh(),
             title,
             author,
             language: "es-MX".into(),
             target,
             chapters: vec![],
         };
-        let source = toml::to_string_pretty(&b).map_err(data)?;
-        create_file(&path, &source)?;
+        let stem: String = b
+            .title
+            .chars()
+            .filter(|c| c.is_alphanumeric() || *c == ' ')
+            .take(45)
+            .collect();
+        let stem = stem.trim();
+        let upper = stem.to_ascii_uppercase();
+        let reserved = matches!(upper.as_str(), "CON" | "PRN" | "AUX" | "NUL")
+            || ["COM", "LPT"]
+                .iter()
+                .any(|s| upper.starts_with(s) && upper.len() == 4);
+        let name = if stem.is_empty() || reserved {
+            "Libro"
+        } else {
+            stem
+        };
+        let dir = self.root.join("books");
+        let mut path = dir.join(format!("{name}.cw"));
+        if path.try_exists()? {
+            path = dir.join(format!("{name}-{}.cw", b.id.0));
+        }
+        create_file(&path, &Cw::new(b).encode()?)?;
+        self.open_book(path)
+    }
+    pub fn open_book(&mut self, path: PathBuf) -> Result<Book> {
+        let path = fs::canonicalize(path)?;
+        let source = read(&path)?;
+        let b: Book = if native(&path) {
+            Cw::parse(&source)?.book
+        } else {
+            toml::from_str(&source).map_err(data)?
+        };
+        validate(&b)?;
         let mut c = self.catalog.clone();
-        c.books.push(path.clone());
+        c.books
+            .retain(|p| p != &path && fs::canonicalize(p).ok().as_ref() != Some(&path));
+        c.books.insert(0, path.clone());
+        c.active_book = Some(path.clone());
         c.book_titles.insert(path.clone(), b.title.clone());
         self.commit_catalog(c)?;
         self.counts.clear();
         self.book = Some((path, b.clone(), hash(&source)));
         Ok(b)
     }
-    pub fn open_book(&mut self, path: PathBuf) -> Result<Book> {
-        let source = read(&path)?;
-        let b: Book = toml::from_str(&source).map_err(data)?;
-        let mut seen = std::collections::HashSet::new();
-        if b.version != 1 || b.chapters.iter().any(|c| !seen.insert(c.id)) {
-            return Err(Error::Invalid("manifiesto incompatible"));
+    pub(super) fn restore_book(&mut self) {
+        if let Some(p) = self
+            .catalog
+            .active_book
+            .clone()
+            .or_else(|| self.catalog.books.first().cloned())
+        {
+            // Un proyecto movido no debe impedir abrir un borrador independiente.
+            let _ = self.open_book(p);
         }
-        self.counts.clear();
-        self.book = Some((path, b.clone(), hash(&source)));
-        Ok(b)
     }
-    pub fn update_book(&mut self, b: Book) -> Result<Book> {
-        let (path, current, h) = self.book.as_mut().ok_or(Error::Invalid("sin libro"))?;
+    fn replace_book(&mut self, path: &Path, b: Book, text: &str, expected: Hash) -> Result<Hash> {
+        let same = self.current.as_ref().is_some_and(|(e, _)| e.path == path);
+        if same && self.current.as_ref().is_some_and(|(_, h)| *h != expected) {
+            return Err(Error::Conflict);
+        }
+        atomic(path, text, Some(expected))?;
+        let h = hash(text);
+        if same && let Some((_, current)) = &mut self.current {
+            *current = h;
+        }
+        if let Some((p, book, digest)) = &mut self.book
+            && p == path
+        {
+            *book = b;
+            *digest = h;
+        }
+        Ok(h)
+    }
+    pub(super) fn save_body(
+        &mut self,
+        e: &Entry,
+        source: &str,
+        text: &str,
+        expected: Hash,
+    ) -> Result<Hash> {
+        if let Some(id) = e.chapter {
+            let mut file = Cw::parse(source)?;
+            let ch = file
+                .book
+                .chapters
+                .iter_mut()
+                .find(|c| c.id == id)
+                .ok_or(Error::Conflict)?;
+            let title = Document::parse(text).title;
+            if !title.trim().is_empty() {
+                ch.title = title;
+            }
+            file.markdown.insert(id, text.into());
+            let json = file.encode()?;
+            self.replace_book(&e.path, file.book, &json, expected)
+        } else {
+            atomic(&e.path, text, Some(expected))?;
+            Ok(hash(text))
+        }
+    }
+    pub fn update_book(&mut self, mut b: Book) -> Result<Book> {
+        let (path, current, h) = self.book.clone().ok_or(Error::Invalid("sin libro"))?;
         if current.id != b.id {
             return Err(Error::Conflict);
         }
-        let source = toml::to_string_pretty(&b).map_err(data)?;
-        atomic(path, &source, Some(*h))?;
-        *h = hash(&source);
-        *current = b.clone();
+        validate(&b)?;
+        let source = if native(&path) {
+            let mut file = Cw::parse(&verify(&path, h)?)?;
+            let existing: HashMap<_, _> = current.chapters.iter().map(|c| (c.id, c)).collect();
+            for ch in &mut b.chapters {
+                if let Some(existing) = existing.get(&ch.id) {
+                    ch.title.clone_from(&existing.title);
+                }
+                file.markdown
+                    .entry(ch.id)
+                    .or_insert_with(|| format!("# {}\n\n", ch.title));
+            }
+            file.book = b.clone();
+            file.encode()?
+        } else {
+            toml::to_string_pretty(&b).map_err(data)?
+        };
+        self.replace_book(&path, b.clone(), &source, h)?;
         Ok(b)
     }
     pub fn add_chapter(&mut self, title: String) -> Result<Book> {
         let (path, mut b, h) = self.book.clone().ok_or(Error::Invalid("sin libro"))?;
-        verify(&path, h)?;
         let id = Id::fresh();
-        create_file(&chapter_path(&path, id), &format!("# {title}\n\n"))?;
+        if !native(&path) {
+            verify(&path, h)?;
+            create_file(&chapter_path(&path, id), &format!("# {title}\n\n"))?;
+        }
         b.chapters.push(Chapter {
             id,
             title,
@@ -70,19 +237,76 @@ impl Store {
         if !b.chapters.iter().any(|c| c.id == id) {
             return Err(Error::Invalid("capítulo desconocido"));
         }
-        Ok(chapter_path(p, id))
+        Ok(if native(p) {
+            p.clone()
+        } else {
+            chapter_path(p, id)
+        })
     }
-    /// Lee un capítulo cada vez. Una ausencia nunca cuenta como cero palabras.
+    pub fn open_chapter(&mut self, id: Id) -> Result<Page> {
+        let path = self.chapter(id)?;
+        if native(&path) {
+            let (_, _, digest) = self.book.as_ref().ok_or(Error::Conflict)?;
+            let source = verify(&path, *digest)?;
+            let text = body(&source, Some(id))?;
+            let mut e = self
+                .catalog
+                .entries
+                .iter()
+                .find(|e| e.chapter == Some(id) && e.path == path)
+                .cloned()
+                .unwrap_or_else(|| self.entry(path, Id::fresh()));
+            e.chapter = Some(id);
+            self.inherit(&mut e);
+            self.select(e, &text, false, hash(&source))
+        } else {
+            self.open(path)
+        }
+    }
+    pub fn recent(&mut self, id: Id) -> Result<Page> {
+        let e = self
+            .catalog
+            .entries
+            .iter()
+            .find(|e| e.id == id)
+            .cloned()
+            .ok_or(Error::Invalid("archivo desconocido"))?;
+        if let Some(ch) = e.chapter {
+            self.open_book(e.path)?;
+            self.open_chapter(ch)
+        } else {
+            self.open(e.path)
+        }
+    }
+    pub fn continue_chapter(&self) -> Option<Id> {
+        let (p, b, _) = self.book.as_ref()?;
+        self.catalog
+            .entries
+            .iter()
+            .find(|e| e.path == *p)
+            .and_then(|e| e.chapter)
+            .filter(|id| b.chapters.iter().any(|c| c.id == *id))
+            .or_else(|| b.chapters.first().map(|c| c.id))
+    }
+    fn contents(&self) -> Result<Option<Cw>> {
+        let (p, _, h) = self.book.as_ref().ok_or(Error::Invalid("sin libro"))?;
+        let source = verify(p, *h)?;
+        native(p).then(|| Cw::parse(&source)).transpose()
+    }
     pub fn chapter_counts(&mut self, id: Id) -> Result<Vec<(Id, Option<usize>)>> {
-        let (p, b, h) = self.book.as_ref().ok_or(Error::Invalid("sin libro"))?;
+        let file = self.contents()?;
+        let (p, b, _) = self.book.as_ref().ok_or(Error::Invalid("sin libro"))?;
         if b.id != id {
             return Err(Error::Conflict);
         }
-        verify(p, *h)?;
         Ok(b.chapters
             .iter()
             .map(|ch| {
-                let n = read(&chapter_path(p, ch.id)).ok().map(|s| {
+                let text = match &file {
+                    Some(cw) => cw.markdown.get(&ch.id).cloned(),
+                    None => read(&chapter_path(p, ch.id)).ok(),
+                };
+                let n = text.map(|s| {
                     let digest = hash(&s);
                     if let Some((old, n)) = self.counts.get(&ch.id)
                         && *old == digest
@@ -97,21 +321,67 @@ impl Store {
             })
             .collect())
     }
-    pub fn compile(&self, ids: &[Id]) -> Result<Vec<Document>> {
-        let (p, b, h) = self.book.as_ref().ok_or(Error::Invalid("sin libro"))?;
-        verify(p, *h)?;
+    fn texts(&self, ids: &[Id]) -> Result<Vec<(Id, String)>> {
+        let mut file = self.contents()?;
+        let (p, b, _) = self.book.as_ref().ok_or(Error::Invalid("sin libro"))?;
         let mut docs = vec![];
         let mut size = 0;
         for c in &b.chapters {
             if ids.is_empty() || ids.contains(&c.id) {
-                let text = read(&self.chapter(c.id)?)?;
+                let text = match &mut file {
+                    Some(cw) => cw.markdown.remove(&c.id).ok_or(Error::Conflict)?,
+                    None => read(&chapter_path(p, c.id))?,
+                };
                 size += text.len();
                 if size as u64 > MAX {
                     return Err(Error::Invalid("manuscrito superior a 16 MiB"));
                 }
-                docs.push(Document::parse(&text));
+                docs.push((c.id, text));
             }
         }
         Ok(docs)
+    }
+    pub fn compile(&self, ids: &[Id]) -> Result<Vec<Document>> {
+        Ok(self
+            .texts(ids)?
+            .into_iter()
+            .map(|(_, text)| Document::parse(&text))
+            .collect())
+    }
+    pub fn copy_book(&self, path: &Path) -> Result<()> {
+        let mut file = Cw::new(self.active().ok_or(Error::Invalid("sin libro"))?.clone());
+        file.markdown = self.texts(&[])?.into_iter().collect();
+        create_file(path, &file.encode()?)
+    }
+    pub fn save_cw(&mut self, s: Snapshot, path: PathBuf) -> Result<Page> {
+        let title = if s.doc.title.trim().is_empty() {
+            path.file_stem()
+                .unwrap_or_default()
+                .to_string_lossy()
+                .into_owned()
+        } else {
+            s.doc.title.clone()
+        };
+        let id = Id::fresh();
+        let mut file = Cw::new(Book {
+            version: 1,
+            id: Id::fresh(),
+            title: title.clone(),
+            author: String::new(),
+            target: 0,
+            language: "es-MX".into(),
+            chapters: vec![Chapter {
+                id,
+                title,
+                done: false,
+            }],
+        });
+        file.markdown.insert(id, s.doc.markdown());
+        create_file(&path, &file.encode()?)?;
+        self.open_book(path)?;
+        let mut page = self.open_chapter(id)?;
+        self.position(s.view.clone())?;
+        page.entry.view = s.view;
+        Ok(page)
     }
 }

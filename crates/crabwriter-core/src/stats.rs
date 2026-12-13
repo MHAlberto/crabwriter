@@ -4,6 +4,10 @@ use std::collections::{BTreeMap, HashSet};
 
 #[derive(Default)]
 pub struct Summary {
+    pub pasted: usize,
+    pub recovered: usize,
+    pub longest: u64,
+    pub documents: usize,
     pub days: BTreeMap<Date, usize>,
     pub total: usize,
     pub best: usize,
@@ -21,10 +25,16 @@ impl Summary {
     pub fn calculate(rows: &[Record], today: Date) -> Self {
         let mut out = Self::default();
         let mut seen = HashSet::<Id>::new();
+        let mut documents = HashSet::new();
         for r in rows {
             if !seen.insert(r.id) {
                 continue;
             }
+            documents.insert(r.document);
+            out.documents = documents.len();
+            out.pasted += r.pasted;
+            out.recovered += r.recovered;
+            out.longest = out.longest.max(r.active_seconds);
             out.sessions += 1;
             out.total += r.written;
             out.retained += r.retained;
@@ -143,5 +153,9 @@ mod tests {
         assert_eq!(b.best, 7);
         assert_eq!(a.milestones(), b.milestones());
         assert_eq!(b.total, 700);
+        assert_eq!(
+            (b.pasted, b.sessions, b.documents, b.longest),
+            (70, 7, 7, 30)
+        );
     }
 }
