@@ -1,5 +1,13 @@
 # Historial
 
+## 0.2.0-dev · compilación local
+
+- Comparación de revisiones, recuperación a Markdown, respaldo externo y copias de proyecto cifradas.
+- Búsqueda en capítulos, papelera reversible, etiquetas, portadas, fichas, cronología y plan de entrega con días de descanso.
+- Revisión de todo el cuerpo con F7, sugerencias en grupos, glosario local, reglas de concordancia y estimación de diálogo.
+- Notas, lectura en voz alta, sonido local, Pomodoro, mapa anual, horarios y ajustes para PDF y Typst.
+- Perfil 6 con migración de versiones anteriores. Lectura de proyectos .cw 1 y 2. Guía de inicio, asistente de instalación revisado y búsqueda manual de versiones anteriores.
+
 ## 0.1.2-dev · preliminar
 
 - Un menú con doce secciones, cabecera común y selector compacto.

@@ -310,9 +310,48 @@ impl Writer {
                     if out.response.changed() {
                         self.touch();
                     }
+                    if self.view.workspace.pages {
+                        for (n, row) in out.galley.rows.iter().enumerate().step_by(28).skip(1) {
+                            let y = out.galley_pos.y + row.rect().top();
+                            if y >= ui.clip_rect().top() && y <= ui.clip_rect().bottom() {
+                                let x = out.galley_pos.x;
+                                ui.painter().hline(
+                                    x..=x + width,
+                                    y,
+                                    egui::Stroke::new(1., desk::muted(ui).gamma_multiply(0.25)),
+                                );
+                                ui.painter().text(
+                                    egui::pos2(x + width + 6., y),
+                                    egui::Align2::LEFT_CENTER,
+                                    format!("{}", 1 + n / 28),
+                                    egui::FontId::proportional(12.),
+                                    desk::muted(ui),
+                                );
+                            }
+                        }
+                    }
                     let mut popup = None;
                     if self.marks_visible() && self.sheet == Sheet::None {
-                        for (index, issue) in self.proof.issues.iter().enumerate() {
+                        let clip = ui.clip_rect().expand(60.);
+                        let top = out
+                            .galley
+                            .cursor_from_pos(clip.left_top() - out.galley_pos)
+                            .index
+                            .0;
+                        let last = out
+                            .galley
+                            .cursor_from_pos(clip.right_bottom() - out.galley_pos)
+                            .index
+                            .0;
+                        let first = self.proof.issues.partition_point(|w| w.range.end < top);
+                        for (index, issue) in self
+                            .proof
+                            .issues
+                            .iter()
+                            .enumerate()
+                            .skip(first)
+                            .take_while(|(_, w)| w.range.start <= last)
+                        {
                             let caret = |i| {
                                 out.galley
                                     .pos_from_cursor(CCursor::new(i))
@@ -358,6 +397,15 @@ impl Writer {
                                 }
                             }
                         }
+                    }
+                    if popup.is_none()
+                        && self.sheet == Sheet::None
+                        && !self.session.running()
+                        && out.response.secondary_clicked()
+                        && let Some(point) = out.response.interact_pointer_pos()
+                    {
+                        let i = out.galley.cursor_from_pos(point - out.galley_pos).index.0;
+                        self.lookup_word(i);
                     }
                     if out.response.lost_focus() {
                         self.composing = false;
@@ -409,7 +457,19 @@ impl Writer {
                             ui.scroll_to_rect(rect, Some(egui::Align::Center));
                         }
                     }
+                    if let Some((stamp, r)) = self.studio.lookup.clone()
+                        && stamp == self.stamp()
+                        && self.sheet == Sheet::None
+                    {
+                        let point = out
+                            .galley
+                            .pos_from_cursor(CCursor::new(r.start))
+                            .translate(out.galley_pos.to_vec2())
+                            .left_bottom();
+                        self.lookup_panel(ui, r, point);
+                    }
                     if let Some((index, line)) = popup {
+                        self.studio.lookup = None;
                         self.word_popup(ui, index, line);
                     } else {
                         self.proof.popup = None;

@@ -42,11 +42,17 @@ pub(super) enum Action {
     Shortcuts,
     Spell,
     Updates,
+    Notes,
+    Speak,
+    Welcome,
     Menu,
 }
 use Action::*;
 pub(super) const COMMANDS: &[(Action, &str, &str)] = &[
     (Menu, "Menú", "M"),
+    (Notes, "Notas al margen", "+C"),
+    (Speak, "Leer en voz alta o detener", "+Q"),
+    (Welcome, "Guía de inicio", "+1"),
     (Tools, "Escritura", "+H"),
     (Shortcuts, "Atajos", "+0"),
     (Spell, "Ortografía", "+O"),
@@ -119,7 +125,21 @@ impl Writer {
         )
     }
     pub(super) fn shortcuts(&mut self, ctx: &Context) {
+        if self.session.running() && ctx.input(|i| i.key_pressed(Key::F12)) {
+            self.stop(ctx, crabwriter_core::Event::Emergency);
+            return;
+        }
+        if self.studio.welcome {
+            if ctx.input(|i| i.key_pressed(Key::Escape)) {
+                self.studio.welcome = false;
+                self.select = true;
+            }
+            return;
+        }
         if ctx.input(|i| i.key_pressed(Key::Escape)) {
+            if self.studio.lookup.take().is_some() {
+                return;
+            }
             if self.proof.popup.take().is_some() {
                 return;
             }
@@ -136,14 +156,8 @@ impl Writer {
             }
             return;
         }
-        if self.session.running() {
-            if ctx.input(|i| i.key_pressed(Key::F12)) {
-                self.stop(ctx, crabwriter_core::Event::Emergency);
-                return;
-            }
-            if !self.goal.allow_paste {
-                ctx.input_mut(|i| i.events.retain(|ev| !matches!(ev, egui::Event::Paste(_))));
-            }
+        if self.session.running() && !self.goal.allow_paste {
+            ctx.input_mut(|i| i.events.retain(|ev| !matches!(ev, egui::Event::Paste(_))));
         }
         if self.loading || self.closing || self.next.is_some() {
             return;
@@ -199,7 +213,9 @@ impl Writer {
             {
                 continue;
             }
-            if (title || self.sheet != Sheet::None)
+            if (title
+                || self.sheet != Sheet::None
+                || ctx.memory(|m| m.has_focus(egui::Id::new(("note", self.generation)))))
                 && matches!(
                     a,
                     Undo | Redo | Bold | Italic | Strike | H1 | H2 | H3 | Bullets | Numbers
@@ -253,6 +269,7 @@ impl Writer {
         {
             return;
         }
+        self.studio.lookup = None;
         self.fields.capture = None;
         if self.sheet == Sheet::Goal {
             self.session.apply(crabwriter_core::Event::Cancel);
@@ -300,6 +317,12 @@ impl Writer {
                 self.sheet = Sheet::Menu;
                 self.send(Task::List);
             }
+            Notes => self.studio.notes = !self.studio.notes,
+            Welcome => {
+                self.studio.tutorial = 0;
+                self.studio.welcome = true;
+            }
+            Speak => self.voice(ctx),
             Tools => self.sheet = Sheet::Tools,
             Shortcuts => self.sheet = Sheet::Shortcuts,
             Spell => self.sheet = Sheet::Spell,
@@ -307,10 +330,10 @@ impl Writer {
             Palette => self.sheet = Sheet::Palette,
             Settings => self.sheet = Sheet::Settings,
             Library | Progress | Books | Stats => {
-                if a == Books && self.book.is_some() {
+                if matches!(a, Books | Progress) && self.book.is_some() {
                     self.recount = true;
                 }
-                if matches!(a, Progress | Stats) {
+                if matches!(a, Progress | Stats | Books) {
                     self.finish_record(None);
                 }
                 self.sheet = match a {
@@ -322,7 +345,9 @@ impl Writer {
                 self.send(Task::List);
             }
             Versions => {
+                self.studio.comparison = None;
                 self.sheet = Sheet::Versions;
+                self.send(Task::List);
                 self.send(Task::Backups);
             }
             Review => {
@@ -345,7 +370,10 @@ impl Writer {
             Focus => self.modes.focus = !self.modes.focus,
             Typewriter => self.modes.typewriter = !self.modes.typewriter,
             Minimal => self.modes.minimal = !self.modes.minimal,
-            Night => self.view.dark = !self.view.dark,
+            Night => {
+                self.view.workspace.tint = 0;
+                self.view.dark = !self.view.dark;
+            }
             Read => self.modes.read = !self.modes.read,
             Draft => self.modes.draft = !self.modes.draft,
             Styled => self.modes.styled = !self.modes.styled,

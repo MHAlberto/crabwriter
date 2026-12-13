@@ -205,6 +205,8 @@ impl Session {
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct Record {
+    #[serde(default)]
+    pub hour: Option<u8>,
     pub id: Id,
     pub document: Id,
     pub date: Date,
@@ -225,6 +227,10 @@ pub struct Chapter {
 }
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct Book {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub plan: Option<Plan>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub cards: Vec<Card>,
     pub version: u32,
     pub id: Id,
     pub title: String,
@@ -232,6 +238,65 @@ pub struct Book {
     pub language: String,
     pub target: usize,
     pub chapters: Vec<Chapter>,
+}
+#[derive(Clone, Debug, Serialize, Deserialize, Default, PartialEq, Eq)]
+pub struct Card {
+    pub kind: u8,
+    pub name: String,
+    pub detail: String,
+    pub when: String,
+}
+#[derive(Clone, Copy, Debug, Serialize, Deserialize, PartialEq, Eq)]
+pub struct Plan {
+    pub deadline: Date,
+    pub days: [bool; 7],
+}
+impl Plan {
+    /// Cuenta ambos extremos sin recorrer todos los días hasta la entrega.
+    pub fn remaining_days(&self, today: Date) -> usize {
+        if today > self.deadline {
+            return 0;
+        }
+        let count = today
+            .until(self.deadline)
+            .expect("fechas civiles válidas")
+            .get_days() as usize
+            + 1;
+        let start = today.weekday().to_monday_zero_offset() as usize;
+        (count / 7) * self.days.iter().filter(|b| **b).count()
+            + (0..count % 7)
+                .filter(|i| self.days[(start + i) % 7])
+                .count()
+    }
+    pub fn due_today(&self, today: Date, missing: usize) -> Option<usize> {
+        if missing == 0 {
+            return Some(0);
+        }
+        let n = self.remaining_days(today);
+        if n == 0 {
+            return None;
+        }
+        if !self.days[today.weekday().to_monday_zero_offset() as usize] {
+            return Some(0);
+        }
+        Some(missing.div_ceil(n))
+    }
+}
+#[test]
+fn writing_days_include_deadline_and_skip_rest() {
+    let fri = Date::new(2026, 12, 11).unwrap();
+    let sun = Date::new(2026, 12, 13).unwrap();
+    let mon = Date::new(2026, 12, 14).unwrap();
+    let p = Plan {
+        deadline: mon,
+        days: [true, true, true, true, true, false, false],
+    };
+    assert_eq!(p.remaining_days(Date::new(2026, 12, 4).unwrap()), 7);
+    assert_eq!(p.due_today(fri, 11), Some(6));
+    assert_eq!(p.due_today(sun, 11), Some(0));
+    assert_eq!(p.due_today(mon, 11), Some(11));
+    assert_eq!(p.due_today(mon.tomorrow().unwrap(), 11), None);
+    assert_eq!(p.due_today(mon.tomorrow().unwrap(), 0), Some(0));
 }
 impl Book {
     pub fn reorder(&mut self, from: usize, to: usize) -> bool {

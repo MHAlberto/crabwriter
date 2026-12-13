@@ -467,3 +467,23 @@ fn secondary_click_corrects_without_leaving_the_page() -> Result<(), Box<dyn std
     assert_eq!(app.body.text(), "arbol");
     Ok(())
 }
+#[test]
+fn pomodoro_preserves_focus_across_break_and_stop() -> Result<(), Box<dyn std::error::Error>> {
+    let dir = tempfile::tempdir()?;
+    let ctx = Context::default();
+    let mut app = Writer::new(&ctx, Some(dir.path().into()))?;
+    wait(&mut app, &ctx);
+    app.start_clock(&ctx);
+    assert!(app.modes.focus);
+    app.studio.clock.until = Some(Instant::now());
+    app.tick_timer(&ctx);
+    assert!(app.studio.clock.rest && !app.modes.focus);
+    app.studio.clock.until = Some(Instant::now());
+    app.tick_timer(&ctx);
+    assert!(app.studio.clock.until.is_none());
+    app.modes.focus = true;
+    app.start_clock(&ctx);
+    app.end_clock(false);
+    assert!(app.modes.focus && app.studio.clock.until.is_none());
+    Ok(())
+}

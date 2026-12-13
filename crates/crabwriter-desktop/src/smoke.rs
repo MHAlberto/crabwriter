@@ -4,6 +4,7 @@ pub(super) struct Walk {
     app: Writer,
     _dir: tempfile::TempDir,
     frame: usize,
+    entered: Instant,
     step: usize,
     waiting: bool,
 }
@@ -15,6 +16,7 @@ impl Walk {
             app: Writer::new(ctx, Some(dir.path().into()))?,
             _dir: dir,
             frame: 0,
+            entered: Instant::now(),
             step: 0,
             waiting: false,
         })
@@ -73,6 +75,18 @@ impl eframe::App for Walk {
             "atajos",
             "corregir-en-texto",
             "marcas-noche",
+            "notas",
+            "notas-compactas",
+            "guia",
+            "revisiones",
+            "pomodoro",
+            "impresion",
+            "escritura",
+            "papel",
+            "archivo",
+            "plan",
+            "entrega",
+            "revision-comparada",
         ];
         if self.step >= names.len() {
             self.app.allow_close = true;
@@ -103,6 +117,7 @@ impl eframe::App for Walk {
             return;
         }
         if self.frame == 0 {
+            self.entered = Instant::now();
             let a = &mut self.app;
             a.dismiss();
             match self.step {
@@ -243,6 +258,50 @@ impl eframe::App for Walk {
                     a.proof.popup = None;
                     a.view.dark = true;
                 }
+                44 => {
+                    a.view.dark = false;
+                    a.view.workspace.tint = 1;
+                    a.view.workspace.pages = true;
+                    a.set_selection(0..5);
+                    a.action(&ctx, Action::Notes);
+                }
+                45 => ctx.send_viewport_cmd(ViewportCommand::InnerSize(egui::vec2(430., 640.))),
+                46 => {
+                    a.studio.notes = false;
+                    a.action(&ctx, Action::Welcome);
+                }
+                47 => {
+                    a.studio.welcome = false;
+                    ctx.send_viewport_cmd(ViewportCommand::InnerSize(egui::vec2(1080., 800.)));
+                    a.action(&ctx, Action::Versions);
+                }
+                48 => a.start_clock(&ctx),
+                49 => {
+                    a.end_clock(false);
+                    a.action(&ctx, Action::Export);
+                }
+                50 => a.action(&ctx, Action::Tools),
+                51 => a.action(&ctx, Action::Settings),
+                52 => a.action(&ctx, Action::Menu),
+                53 => {
+                    let mut b = a.book.clone().unwrap();
+                    b.plan = Some(crabwriter_core::Plan {
+                        deadline: jiff::Zoned::now()
+                            .date()
+                            .checked_add(jiff::Span::new().days(90))
+                            .unwrap(),
+                        days: [true, true, true, true, true, false, false],
+                    });
+                    a.action(&ctx, Action::Books);
+                    a.send(Task::UpdateBook(b));
+                }
+                54 => a.action(&ctx, Action::Progress),
+                55 => {
+                    a.action(&ctx, Action::Versions);
+                    if let Some(p) = a.versions.first() {
+                        a.send(Task::Compare(p.clone(), a.snapshot().doc));
+                    }
+                }
                 _ => (),
             }
         }
@@ -250,6 +309,7 @@ impl eframe::App for Walk {
         assert!(self.app.error.is_empty(), "{}", self.app.error);
         if (self.app.sheet != Sheet::Spell || self.app.spelling_ready())
             && self.frame >= 6
+            && self.entered.elapsed() >= Duration::from_millis(320)
             && self.app.busy == 0
             && self.app.next.is_none()
         {

@@ -154,7 +154,7 @@ impl Writer {
         egui::Panel::top("header")
             .show_separator_line(false)
             .exact_size(HEIGHT + if pinned { 37. } else { 0. })
-            .frame(Frame::NONE.fill(theme::paper(dark)))
+            .frame(Frame::NONE.fill(self.paper()))
             .show(ui, |ui| {
                 let mut row = ui.max_rect();
                 row.max.y = row.top() + HEIGHT;
@@ -335,7 +335,7 @@ impl Writer {
                     if clipped && !title.has_focus() {
                         let mut tail = field;
                         tail.min.x = tail.right() - 18.;
-                        ui.painter().rect_filled(tail, 0., theme::paper(dark));
+                        ui.painter().rect_filled(tail, 0., self.paper());
                         ui.painter().text(
                             tail.center(),
                             Align2::CENTER_CENTER,

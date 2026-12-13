@@ -1,4 +1,16 @@
-# Validación · 12 de diciembre de 2026
+# Validación · 13 de diciembre de 2026
+
+## 0.2.0-dev · entrega local para Windows x64
+
+**Pruebas automatizadas.** cargo xtask verify comprobó formato, Clippy, 59 pruebas ordinarias, compilación de entrega y documentación. Se ejecutó Clippy también con todas las características. La suite con --include-ignored verificó además el PDF real de Typst. El caso opcional de GitHub regresa sin efectuar solicitudes cuando falta CRABWRITER_TEST_GITHUB. Esta validación no acredita descargas desde la red.
+
+Se probaron el respaldo previo del esquema 5, las notas por documento, la papelera reversible, la búsqueda en capítulos sin abrir, un original de solo lectura, la carpeta de respaldo sin permisos, copia externa modificada por terceros y portadas. El descifrado con una clave errónea no creó el destino. El proyecto descifrado con la clave correcta conservó sus fichas. Se verificaron plazos inclusivos con días de descanso, pausa y restauración del foco, Unicode descompuesto, mil marcas y sugerencias del segundo grupo.
+
+**Inspección visual.** Se generaron 56 capturas con visual-smoke en un perfil temporal. Se revisaron, entre otras, [guía estrecha](screenshots/guia.png), [notas](screenshots/notas.png), [notas en ventana estrecha](screenshots/notas-compactas.png), [plan](screenshots/plan.png), [calendario](screenshots/entrega.png), [comparación](screenshots/revision-comparada.png), [escritura](screenshots/escritura.png) y ortografía. Se corrigió la superposición de la barra de formato al tomar notas y se centró la guía en una ventana modal. El recorrido deja estabilizar la animación antes de tomar cada captura.
+
+**Instalación.** Se generaron el binario, el instalador NSIS y el ZIP. Se verificaron los SHA-256 de ambos paquetes y la igualdad del ejecutable extraído con el de distribución. La instalación silenciosa, apertura de la copia de ejemplo, cierre, reinstalación en la misma ruta, reinicio usando DatosCrabWriter junto al ejecutable y desinstalación conservaron el perfil de prueba y los bytes del proyecto. Esta prueba se realizó en una carpeta aislada sin registrar asociaciones de archivos del usuario.
+
+**Pendiente.** Prueba auditiva de las voces y ambientes en equipos finales, registro de asociaciones en el instalador interactivo, actualización en línea desde esta compilación, pruebas de larga duración, cuota global de respaldos, firma, notarización y validación de la versión nueva en Linux y macOS. Los resultados de las versiones anteriores que siguen son históricos.
 
 ## 0.1.2-dev · menú, ortografía y actualizaciones
 

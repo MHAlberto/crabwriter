@@ -1,3 +1,5 @@
+mod review;
+pub use review::lexical;
 mod spelling;
 use crabwriter_application::{Analysis, Catalog};
 pub use spelling::{Issue, proofread};
@@ -80,6 +82,8 @@ pub fn analyze(text: &str, library: &Catalog, lexicon: &str) -> Analysis {
     top.sort_by(|a, b| b.1.cmp(&a.1).then_with(|| a.0.cmp(&b.0)));
     top.truncate(20);
     Analysis {
+        advice: review::suggestions(text),
+        dialogue: review::dialogue_words(text),
         unknown,
         loaded: !lexicon.is_empty(),
         personal,

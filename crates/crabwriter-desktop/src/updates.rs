@@ -21,6 +21,7 @@ pub(super) struct Updater {
     state: State,
     job: Option<Job<State>>,
     install: bool,
+    rollback: bool,
     pub(super) launch: Option<SyncSender<Ready>>,
 }
 impl Updater {
@@ -77,7 +78,14 @@ impl Writer {
                 ui.spinner();
                 ui.label("Consultando versiones en GitHub…");
             }
-            State::Current => desk::section(ui, "No hay una versión más reciente."),
+            State::Current => desk::section(
+                ui,
+                if self.updater.rollback {
+                    "No hay una publicación anterior disponible."
+                } else {
+                    "No hay una versión más reciente."
+                },
+            ),
             State::Error(message) => {
                 desk::section(ui, "No se completó la actualización");
                 ui.label(*message);
@@ -113,6 +121,9 @@ impl Writer {
                 if cfg!(windows) {
                     ui.label("Si usas una copia portátil, el instalador crea una instalación de usuario independiente.");
                 }
+                if self.updater.rollback {
+                    ui.strong("Versión anterior. Respalda el perfil antes de instalar.");
+                }
                 if self.blocked
                     || self.composing
                     || self.loading
@@ -132,6 +143,7 @@ impl Writer {
             State::Idle | State::Current | State::Error(_)
         ) && desk::primary(ui, "Buscar actualizaciones")
         {
+            self.updater.rollback = false;
             self.updater
                 .start(&ctx, State::Checking, || match updates::check() {
                     Ok(None) => State::Current,
@@ -139,6 +151,14 @@ impl Writer {
                     Err(e) => State::Error(e),
                 });
         }
+        ui.collapsing("Volver a una versión anterior",|ui|{
+            ui.label("La versión anterior puede rechazar el perfil nuevo y perder campos de los proyectos. Conserva una copia completa. Para volver usa el respaldo de su esquema con los documentos correspondientes. El instalador no revierte tus datos.");
+            if self.updater.job.is_none()&&ui.button("Buscar instalador anterior").clicked(){
+                self.updater.rollback=true;
+                self.updater.start(&ctx,State::Checking,||match updates::previous(){Ok(Some(pkg))=>State::Available(pkg),Ok(None)=>State::Current,Err(e)=>State::Error(e)});
+            }
+            if self.updater.job.is_none()&&ui.button("Cancelar selección y volver al inicio").clicked(){self.updater.state=State::Idle;self.updater.rollback=false;}
+        });
         ui.add_space(20.);
         desk::section(ui, "Cómo funciona");
         ui.label("La búsqueda es manual. Puedes seguir escribiendo mientras se consulta GitHub o se descarga el paquete.");

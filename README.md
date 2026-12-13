@@ -6,15 +6,28 @@
 
 **El oficio de escribir.** · M. H. Alberto
 
-Editor nativo local para Windows, Linux y macOS en desarrollo, versión 0.1.2-dev. Se abre sobre una hoja en blanco o en el último texto. Escribe en el cuerpo o pulsa el título. El menú se abre arriba a la izquierda o con Ctrl+M. El contador a la derecha del título mide el cuerpo. Pasa el puntero sobre la cifra para localizar el archivo o pulsa para consultar el calendario.
+Editor nativo local para Windows, Linux y macOS en desarrollo, versión local 0.2.0-dev. Se abre sobre una hoja en blanco o en el último texto. Escribe en el cuerpo o pulsa el título. El menú se abre arriba a la izquierda o con Ctrl+M. El contador a la derecha del título mide el cuerpo. Pasa el puntero sobre la cifra para localizar el archivo o pulsa para consultar el calendario.
 
-**Perfil de desarrollo.** Esta compilación migra el perfil local al esquema 5 al abrirlo. Antes de actualizar la base de datos se crea una copia en backups/. El ejecutable anterior no reconoce esa versión. Si quieres poder volver atrás, conserva una copia del perfil con CrabWriter cerrado. Los archivos .md y .txt se mantienen en su ubicación. Los proyectos nuevos usan .cw.
+**Perfil de desarrollo.** Esta compilación migra el perfil local al esquema 6 al abrirlo. Antes de actualizar la base de datos se crea una copia en backups/. El ejecutable anterior no reconoce esa versión. Si quieres poder volver atrás, conserva una copia del perfil con CrabWriter cerrado. Los archivos .md y .txt se mantienen en su ubicación. Los proyectos nuevos usan .cw.
+
+## Qué puedes hacer desde el menú
+
+- **Archivo** incluye Primeros pasos. Para proteger un proyecto abre Copias de proyecto con contraseña. Crea un archivo nuevo .cw.age con una contraseña de 12 caracteres o más. Descifrar requiere la contraseña y un destino .cw nuevo. **El original, las notas, el perfil y los respaldos automáticos permanecen sin cifrar.**
+- **Revisiones** muestra las diferencias antes de restaurar y permite exportar la versión elegida en Markdown. Para guardar otra copia al trabajar, elige una carpeta fuera del perfil. Los respaldos de sesiones anteriores se conservan.
+- **Biblioteca** busca dentro de los textos y capítulos registrados. Organiza entradas con carpetas, colecciones y etiquetas. La papelera es reversible y deja los archivos en su ubicación.
+- **Proyectos** permite elegir una portada local, arrastrar capítulos al organizarlos, guardar fichas y ordenar sucesos por fecha. En Plan de escritura y entrega selecciona los días, la fecha límite y el total de palabras. Calendario calcula lo que falta hoy. El proyecto pasa al formato .cw 2 al guardar fichas o un plan.
+- **Escritura** incluye notas al margen (Ctrl+Shift+C), lectura en voz alta (Ctrl+Shift+Q), temporizador de escritura y descanso, lluvia y mar. Las notas guardadas se quedan en el perfil. El lector utiliza la voz del sistema. En Linux se requieren espeak-ng para voz y aplay para ambiente.
+- **Apariencia** permite cambiar el margen, el papel y las guías de página. Los folios son una referencia visual. Para el PDF y la fuente Typst puedes ajustar tamaño, margen, cuerpo de letra y portadilla en Exportar.
+- **Análisis** propone correcciones puntuales de concordancia, repetición y puntuación, y estima cuántas palabras están en diálogo. El glosario de clic derecho incluye 28 entradas propias. **Estadísticas** incluye un mapa anual y agrupa palabras por la hora de inicio de cada sesión que dispone de ese dato.
+- **Actualizar** permite buscar un instalador anterior. Conserva un perfil compatible para usarlo. Reinstalar el ejecutable no revierte los datos.
+
+[Plan de proyecto](docs/screenshots/plan.png) · [Notas](docs/screenshots/notas.png) · [Comparar revisiones](docs/screenshots/revision-comparada.png) · [Calendario de entrega](docs/screenshots/entrega.png)
 
 ## Menú único y ortografía
 
 Pulsa **Ctrl+M** para ver las doce secciones. En una ventana estrecha se eligen en el desplegable superior. Usa **Esc** o **Volver al texto** para retomar la edición.
 
-En **Ortografía** (Ctrl+Shift+O) puedes aplicar una sugerencia, ir al texto, omitir una palabra o añadirla a tu vocabulario. Haz clic derecho sobre la línea ondulada roja para corregir la palabra sin salir de la hoja. Ctrl+Z deshace la sustitución en la hoja. El [diccionario de español de México](https://github.com/wooorm/dictionaries/tree/8cfea406b505e4d7df52d5a19bce525df98c54ab/dictionaries/es-MX) funciona sin conexión. Se revisa el cuerpo en grupos de hasta 32 apariciones. Puede haber nombres propios válidos entre los resultados.
+En **Ortografía** (Ctrl+Shift+O) puedes aplicar una sugerencia, ir al texto, omitir una palabra o añadirla a tu vocabulario. Haz clic derecho sobre la línea ondulada roja para corregir la palabra sin salir de la hoja. Ctrl+Z deshace la sustitución en la hoja. El [diccionario de español de México](https://github.com/wooorm/dictionaries/tree/8cfea406b505e4d7df52d5a19bce525df98c54ab/dictionaries/es-MX) funciona sin conexión. El subrayado cubre el cuerpo completo y las sugerencias se calculan en grupos de 32. En el panel usa F7 y Mayús+F7 para recorrer las apariciones y abre Omisiones temporales para reincorporar palabras. Puede haber nombres propios válidos entre los resultados.
 
 En **Escritura → Cuándo revisar** elige cuándo ver las marcas. Por defecto aparecen tras una pausa y se ocultan en concentración hasta volver a la escritura normal. También puedes mantenerlas durante la concentración o revisar únicamente al abrir Ortografía. La preferencia se guarda con la vista del documento.
 

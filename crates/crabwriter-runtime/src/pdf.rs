@@ -93,6 +93,14 @@ mod tests {
                 Document::parse("# Segundo\n\nOtro capítulo."),
             ],
             Format::Typst,
+            &crabwriter_application::Print {
+                size: 2,
+                margin: 14,
+                cover: true,
+                title: "Libro".into(),
+                author: "Autor".into(),
+                ..Default::default()
+            },
         );
         compile(&source, &path)?;
         assert!(fs::read(&path)?.starts_with(b"%PDF-"));

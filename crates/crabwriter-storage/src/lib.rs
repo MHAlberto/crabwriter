@@ -1,6 +1,8 @@
 mod books;
 mod db;
+mod library;
 mod profile;
+mod vault;
 use crabwriter_application::{Catalog, Entry, Page, Problem, Snapshot, View};
 use crabwriter_core::{Book, Document, Id};
 use directories::ProjectDirs;
@@ -104,6 +106,7 @@ pub struct Store {
     catalog: Catalog,
     current: Option<(Entry, Hash)>,
     book: Option<(PathBuf, Book, Hash)>,
+    mirrors: std::collections::HashMap<PathBuf, (PathBuf, Hash)>,
     counts: std::collections::HashMap<Id, (Hash, usize)>,
 }
 impl Store {
@@ -162,6 +165,7 @@ impl Store {
             catalog,
             current: None,
             book: None,
+            mirrors: Default::default(),
             counts: Default::default(),
         };
         store.relocate(None)?;
@@ -183,6 +187,7 @@ impl Store {
             .first()
             .map(|e| e.view.clone())
             .unwrap_or_default();
+        view.annotations.clear();
         view.cursor = 0;
         view.scroll = 0.;
         Entry {
@@ -194,6 +199,7 @@ impl Store {
             view,
             favorite: false,
             archived: false,
+            trashed: false,
         }
     }
     fn select(
@@ -204,6 +210,7 @@ impl Store {
         digest: Hash,
     ) -> Result<Page> {
         let doc = Document::parse(text);
+        entry.trashed = false;
         entry.title = doc.title.clone();
         entry.words = Some(crabwriter_editor::words(&doc.body));
         self.remember(entry.clone())?;
@@ -217,7 +224,7 @@ impl Store {
     }
     pub fn resume(&mut self) -> Result<Page> {
         self.restore_book();
-        if let Some(entry) = self.catalog.entries.first().cloned() {
+        if let Some(entry) = self.catalog.entries.iter().find(|e| !e.trashed).cloned() {
             let pending = self.recovery(entry.id);
             if pending.try_exists()? {
                 let text = read(&pending)?;
@@ -273,6 +280,7 @@ impl Store {
     fn inherit(&self, entry: &mut Entry) {
         if let Some(last) = self.catalog.entries.first() {
             entry.view = View {
+                annotations: entry.view.annotations.clone(),
                 cursor: entry.view.cursor,
                 scroll: entry.view.scroll,
                 ..last.view.clone()

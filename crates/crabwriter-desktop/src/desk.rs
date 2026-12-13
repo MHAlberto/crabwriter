@@ -271,41 +271,68 @@ impl Writer {
             area.min.x = rail.right() + if full > 975. { 54. } else { 30. };
         }
         let sheet = self.sheet;
-        ui.scope_builder(egui::UiBuilder::new().max_rect(area),|ui|{
-            egui::ScrollArea::vertical().id_salt(("desk",sheet as u8,self.fields.showing_books)).auto_shrink([false,false]).show(ui,|ui|{
-                ui.set_width(area.width()-12.);
-                ui.spacing_mut().item_spacing=vec2(10.,10.);
-                ui.spacing_mut().button_padding=vec2(9.,6.);
-                ui.spacing_mut().interact_size.y=29.;
-                ui.style_mut().text_styles.insert(egui::TextStyle::Button,FontId::proportional(15.));
-                ui.style_mut().text_styles.insert(egui::TextStyle::Body,FontId::proportional(15.));
-                ui.add_space(if wide{24.}else{6.});
-                if !wide{ui.horizontal_wrapped(|ui|{ui.spacing_mut().item_spacing=vec2(4.,3.);self.nav(ui,false);});ui.add_space(6.);}
-
-                match self.sheet{
-                    Sheet::Menu=>{title(ui,"Archivo");self.files(ui);}
-                    Sheet::Tools=>{title(ui,"Escritura");self.tools(ui);}
-                    Sheet::Settings=>{title(ui,"Apariencia");self.settings(ui);}
-                    Sheet::Shortcuts=>{title(ui,"Atajos");self.bindings(ui);}
-                    Sheet::Spell=>self.spelling_panel(ui),
-                    Sheet::Updates=>self.updates_panel(ui),
-                    Sheet::Library=>self.library(ui),
-                    Sheet::Books=>self.books(ui),
-                    Sheet::Stats|Sheet::Progress=>self.progress(ui),
-                    Sheet::Review=>self.review(ui),
-                    Sheet::Versions=>{
-                        title(ui,"Revisiones");
-                        caption(ui,"Elige una versión para recuperar su texto. Las fechas están en UTC.");
-                        if self.versions.is_empty(){ui.label("Aún no hay versiones anteriores.");}
-                        for p in self.versions.clone(){
-                            let file=p.file_name().unwrap_or_default().to_string_lossy();
-                            if ui.button(file.chars().take(19).collect::<String>()).clicked(){self.send(Task::Restore(p));}
+        if self.studio.transition.is_none_or(|(last, _)| last != sheet) {
+            self.studio.transition = Some((sheet, Instant::now()));
+        }
+        ui.scope_builder(egui::UiBuilder::new().max_rect(area), |ui| {
+            egui::ScrollArea::vertical()
+                .id_salt(("desk", sheet as u8, self.fields.showing_books))
+                .auto_shrink([false, false])
+                .show(ui, |ui| {
+                    if let Some((_, start)) = self.studio.transition {
+                        let t = start.elapsed().as_secs_f32() / 0.12;
+                        if t < 1.0 {
+                            ui.multiply_opacity(0.7 + 0.3 * t);
+                            ui.ctx().request_repaint();
                         }
                     }
-                    _=>()
-                }
-                ui.add_space(45.);
-            });
+                    ui.set_width(area.width() - 12.);
+                    ui.spacing_mut().item_spacing = vec2(10., 10.);
+                    ui.spacing_mut().button_padding = vec2(9., 6.);
+                    ui.spacing_mut().interact_size.y = 29.;
+                    ui.style_mut()
+                        .text_styles
+                        .insert(egui::TextStyle::Button, FontId::proportional(15.));
+                    ui.style_mut()
+                        .text_styles
+                        .insert(egui::TextStyle::Body, FontId::proportional(15.));
+                    ui.add_space(if wide { 24. } else { 6. });
+                    if !wide {
+                        ui.horizontal_wrapped(|ui| {
+                            ui.spacing_mut().item_spacing = vec2(4., 3.);
+                            self.nav(ui, false);
+                        });
+                        ui.add_space(6.);
+                    }
+
+                    match self.sheet {
+                        Sheet::Menu => {
+                            title(ui, "Archivo");
+                            self.files(ui);
+                        }
+                        Sheet::Tools => {
+                            title(ui, "Escritura");
+                            self.tools(ui);
+                        }
+                        Sheet::Settings => {
+                            title(ui, "Apariencia");
+                            self.settings(ui);
+                        }
+                        Sheet::Shortcuts => {
+                            title(ui, "Atajos");
+                            self.bindings(ui);
+                        }
+                        Sheet::Spell => self.spelling_panel(ui),
+                        Sheet::Updates => self.updates_panel(ui),
+                        Sheet::Library => self.library(ui),
+                        Sheet::Books => self.books(ui),
+                        Sheet::Stats | Sheet::Progress => self.progress(ui),
+                        Sheet::Review => self.review(ui),
+                        Sheet::Versions => self.history_panel(ui),
+                        _ => (),
+                    }
+                    ui.add_space(45.);
+                });
         });
         true
     }

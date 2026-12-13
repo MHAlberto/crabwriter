@@ -4,14 +4,17 @@ use crabwriter_runtime::{Issue, Job, proofread};
 use egui::Ui;
 use std::sync::Arc;
 
+type ProofResult = (Stamp, Option<usize>, Vec<Issue>);
+
 #[derive(Default)]
 pub(super) struct Proof {
     dictionary: Option<Arc<(String, Vec<String>)>>,
     requested: bool,
     ignored: Vec<String>,
     checked: Option<Stamp>,
-    suggestions: bool,
-    job: Option<Job<(Stamp, bool, Vec<Issue>)>>,
+    page: usize,
+    suggestions: Option<usize>,
+    job: Option<Job<ProofResult>>,
     obsolete: bool,
     pub(super) popup: Option<usize>,
     pub(super) issues: Vec<Issue>,
@@ -20,6 +23,7 @@ pub(super) struct Proof {
 impl Proof {
     pub(super) fn clear_ignored(&mut self) {
         self.ignored.clear();
+        self.page = 0;
     }
     pub(super) fn reset(&mut self) {
         self.dictionary = None;
@@ -53,7 +57,7 @@ impl Writer {
         self.auto_spell() && self.proof.checked == Some(self.stamp())
     }
     pub(super) fn spelling_ready(&self) -> bool {
-        self.proof.checked == Some(self.stamp()) && self.proof.suggestions
+        self.proof.checked == Some(self.stamp()) && self.proof.suggestions == Some(self.proof.page)
     }
     pub(super) fn check_spelling(&mut self, ctx: &Context) {
         let stamp = self.stamp();
@@ -64,6 +68,7 @@ impl Writer {
                     if !self.proof.obsolete && s == stamp {
                         self.proof.checked = Some(s);
                         self.proof.suggestions = suggest;
+                        self.proof.page = self.proof.page.min(issues.len().saturating_sub(1) / 32);
                         self.proof.issues = issues;
                     }
                 }
@@ -76,6 +81,9 @@ impl Writer {
         if self.sheet != Sheet::None {
             self.proof.popup = None;
         }
+        if let Some(i) = self.proof.popup {
+            self.proof.page = i / 32;
+        }
         let manual = self.sheet == Sheet::Spell || self.proof.popup.is_some();
         if self.busy != 0
             || self.loading
@@ -87,7 +95,7 @@ impl Writer {
             || self.session.running()
             || (!manual
                 && (self.sheet != Sheet::None || !self.auto_spell() || self.body.text().is_empty()))
-            || (self.proof.checked == Some(stamp) && (!manual || self.proof.suggestions))
+            || (self.proof.checked == Some(stamp) && (!manual || self.spelling_ready()))
         {
             return;
         }
@@ -105,6 +113,7 @@ impl Writer {
             }
             return;
         };
+        let group = manual.then_some(self.proof.page);
         let ignored = self.proof.ignored.clone();
         let text = self.body.text().to_owned();
         let wake = ctx.clone();
@@ -112,7 +121,11 @@ impl Writer {
             move || {
                 let mut words = dict.1.clone();
                 words.extend(ignored);
-                (stamp, manual, proofread(&text, &dict.0, &words, manual))
+                (
+                    stamp,
+                    group,
+                    proofread(&text, &dict.0, &words, group.map(|i| i * 32)),
+                )
             },
             move || wake.request_repaint(),
         ) {
@@ -191,6 +204,29 @@ impl Writer {
                 self.send(Task::WordList);
             }
         });
+        if !self.proof.ignored.is_empty() {
+            ui.collapsing(
+                format!("Omisiones temporales   ·   {}", self.proof.ignored.len()),
+                |ui| {
+                    ui.horizontal_wrapped(|ui| {
+                        let mut remove = None;
+                        for (i, word) in self.proof.ignored.iter().enumerate() {
+                            if ui
+                                .button(format!("{word}  ×"))
+                                .on_hover_text("Volver a revisar")
+                                .clicked()
+                            {
+                                remove = Some(i);
+                            }
+                        }
+                        if let Some(i) = remove {
+                            self.proof.ignored.remove(i);
+                            self.proof.invalidate();
+                        }
+                    });
+                },
+            );
+        }
         if self.entry.is_none() {
             ui.label("Abre un documento para revisar.");
             return;
@@ -221,7 +257,7 @@ impl Writer {
             ui,
             match count {
                 1 => "Una palabra por revisar".into(),
-                32 => "Primeras 32 apariciones".into(),
+
                 _ => format!("{count} palabras por revisar"),
             }
             .as_str(),
@@ -234,7 +270,82 @@ impl Writer {
                 "Elige una sugerencia para sustituir solo esa aparición. Puedes deshacer el cambio en el editor."
             },
         );
-        let mut items: Vec<_> = self.proof.issues.clone().into_iter().enumerate().collect();
+        let current = self
+            .proof
+            .issues
+            .binary_search_by_key(&self.selection.start, |i| i.range.start)
+            .ok()
+            .filter(|&i| self.selection == self.proof.issues[i].range);
+        let mut direction = ui.input(|i| i.key_pressed(egui::Key::F7).then_some(i.modifiers.shift));
+        ui.horizontal_wrapped(|ui| {
+            if ui.button("Anterior").on_hover_text("Shift+F7").clicked() {
+                direction = Some(true);
+            }
+            if ui.button("Siguiente").on_hover_text("F7").clicked() {
+                direction = Some(false);
+            }
+            if let Some(i) = current {
+                ui.label(format!("{} de {count}", i + 1));
+            }
+        });
+        if let Some(back) = direction {
+            let i = if back {
+                current.map_or(count - 1, |i| (i + count - 1) % count)
+            } else {
+                current.map_or(self.proof.page * 32, |i| (i + 1) % count)
+            };
+            self.proof.page = i / 32;
+            self.set_selection(self.proof.issues[i].range.clone());
+            self.ask_focus = true;
+            ui.ctx().request_repaint();
+        }
+        if let Some(i) = current.filter(|i| i / 32 == self.proof.page) {
+            let r = &self.proof.issues[i].range;
+            let excerpt = self
+                .body
+                .text()
+                .chars()
+                .skip(r.start.saturating_sub(40))
+                .take(80 + r.len().min(40))
+                .collect::<String>();
+            ui.label(egui::RichText::new(excerpt).italics());
+        }
+        if count > 32 {
+            ui.horizontal_wrapped(|ui| {
+                if ui
+                    .add_enabled(self.proof.page > 0, egui::Button::new("‹ Anteriores"))
+                    .clicked()
+                {
+                    self.proof.page -= 1;
+                }
+                ui.label(format!(
+                    "Grupo {} de {}",
+                    self.proof.page + 1,
+                    count.div_ceil(32)
+                ));
+                if ui
+                    .add_enabled(
+                        self.proof.page + 1 < count.div_ceil(32),
+                        egui::Button::new("Siguientes ›"),
+                    )
+                    .clicked()
+                {
+                    self.proof.page += 1;
+                }
+            });
+            if !self.spelling_ready() {
+                return;
+            }
+        }
+        let mut items: Vec<_> = self
+            .proof
+            .issues
+            .iter()
+            .cloned()
+            .enumerate()
+            .skip(self.proof.page * 32)
+            .take(32)
+            .collect();
         if let Some(selected) = items.iter().position(|(_, i)| i.range == self.selection) {
             items.rotate_left(selected);
         }

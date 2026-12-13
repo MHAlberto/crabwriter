@@ -16,14 +16,15 @@ BrandingText "CrabWriter   ·   ${APP_VERSION}"
 !define MUI_HEADERIMAGE_RIGHT
 !define MUI_HEADERIMAGE_BITMAP "..\..\dist\header.bmp"
 !define MUI_ABORTWARNING
-!define MUI_WELCOMEPAGE_TITLE "CrabWriter ${APP_VERSION}"
-!define MUI_WELCOMEPAGE_TEXT "Instala o actualiza CrabWriter para tu usuario de Windows.$\r$\n$\r$\nGuarda tus cambios y cierra la aplicación antes de continuar. Tus proyectos y preferencias se conservarán.$\r$\n$\r$\nEl primer inicio respaldará la base de datos si necesita actualizarla. Conserva también una copia de tus manuscritos."
+!define MUI_WELCOMEPAGE_TITLE "Tu espacio de escritura"
+!define MUI_WELCOMEPAGE_TITLE_3LINES
+!define MUI_WELCOMEPAGE_TEXT "CrabWriter ${APP_VERSION} para tu cuenta de Windows.$\r$\n$\r$\nGuarda tus cambios y cierra la aplicación antes de continuar. Tus proyectos y preferencias se conservarán.$\r$\n$\r$\nAntes de actualizar, copia DatosCrabWriter y tus libros .cw a otra carpeta. Las versiones anteriores pueden requerir ese respaldo para abrir tu biblioteca."
 !insertmacro MUI_PAGE_WELCOME
 !define MUI_DIRECTORYPAGE_TEXT_TOP "Usa la misma carpeta para actualizar. La instalación personal guarda los proyectos nuevos en DatosCrabWriter cuando la carpeta permite escritura."
 !insertmacro MUI_PAGE_DIRECTORY
 !insertmacro MUI_PAGE_INSTFILES
 !define MUI_FINISHPAGE_TITLE "CrabWriter está listo"
-!define MUI_FINISHPAGE_TEXT "Abre CrabWriter desde Inicio. En el menú encontrarás tu biblioteca, los proyectos y la revisión de ortografía."
+!define MUI_FINISHPAGE_TEXT "Abre CrabWriter desde Inicio y pulsa Ctrl+M. En Archivo encontrarás Primeros pasos. En Revisiones puedes elegir otra carpeta para tus respaldos."
 !define MUI_FINISHPAGE_RUN "$INSTDIR\crabwriter.exe"
 !define MUI_FINISHPAGE_RUN_TEXT "Abrir CrabWriter"
 !define MUI_FINISHPAGE_SHOWREADME
@@ -52,6 +53,9 @@ FunctionEnd
 Section "CrabWriter"
   SetShellVarContext current
   SetOutPath "$INSTDIR"
+  IfFileExists "$INSTDIR\crabwriter.exe" 0 +2
+  DetailPrint "Actualizando CrabWriter en la carpeta existente"
+  DetailPrint "Se conservan la biblioteca y los manuscritos"
   File "${APP_BIN}"
   File "..\..\dist\THIRD_PARTY.txt"
   File "..\..\assets\fonts\*.txt"

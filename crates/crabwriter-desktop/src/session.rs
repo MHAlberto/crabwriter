@@ -11,6 +11,7 @@ impl Writer {
     pub(super) fn reset_clock(&mut self) {
         self.started = Instant::now();
         self.active = Duration::ZERO;
+        self.studio.hour = jiff::Zoned::now().hour();
         self.last_edit = None;
     }
     pub(super) fn finish_record(&mut self, result: Option<Outcome>) {
@@ -18,7 +19,11 @@ impl Writer {
             return;
         }
         let count = self.body.counts();
+        if self.studio.clock.until.is_some() && !self.studio.clock.rest {
+            self.studio.clock.words += count.written;
+        }
         self.send(Task::Activity(Record {
+            hour: Some(self.studio.hour as u8),
             id: Id::fresh(),
             document: self.stamp().document,
             date: if result.is_some() {
@@ -38,6 +43,10 @@ impl Writer {
         self.body.reset_session();
     }
     pub(super) fn begin(&mut self, ctx: &Context) {
+        if self.studio.clock.until.is_some() {
+            self.end_clock(false);
+        }
+        self.studio.voice = None;
         if !self.session.apply(Event::Start(self.goal)) {
             return;
         }
@@ -76,6 +85,13 @@ impl Writer {
                 Outcome::TimedOut => "Se alcanzó el límite de tiempo".into(),
                 _ => "Sesión finalizada".into(),
             };
+            self.studio.clock.summary = format!(
+                "{} · {} min · {} palabras nuevas · {} conservadas",
+                self.notice,
+                self.started.elapsed().as_secs() / 60,
+                self.body.counts().written,
+                written
+            );
             self.finish_record(Some(outcome));
             self.session.apply(Event::Restored);
             ctx.request_repaint();

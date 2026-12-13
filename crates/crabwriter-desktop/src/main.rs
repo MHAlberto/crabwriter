@@ -1,4 +1,8 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
+mod extras;
+mod sheets;
+mod studio;
+mod timer;
 mod vocabulary;
 
 mod actions;
@@ -126,6 +130,7 @@ struct Fields {
     new_book: bool,
 }
 struct Writer {
+    studio: studio::Studio,
     proof: spelling::Proof,
     updater: updates::Updater,
     integrated: bool,
@@ -191,6 +196,7 @@ impl Writer {
             .flatten();
         let worker = Worker::spawn(root, move || wake.request_repaint())?;
         let mut app = Self {
+            studio: Default::default(),
             proof: Default::default(),
             updater: Default::default(),
             integrated: titlebar::integrated(),
@@ -286,6 +292,7 @@ impl Writer {
                 | Task::Open(_)
                 | Task::OpenChapter(_)
                 | Task::New
+                | Task::Found(_)
                 | Task::Recent(_)
                 | Task::SaveCw(_)
         );
@@ -312,7 +319,7 @@ impl Writer {
         self.saving = false;
         self.loading = false;
     }
-    fn receive(&mut self) {
+    fn receive(&mut self, ctx: &Context) {
         while self.busy > 0 {
             let r = match self.worker.poll() {
                 Ok(Some(r)) => r,
@@ -343,6 +350,7 @@ impl Writer {
                 Update::Loaded(mut page) => {
                     self.loading = false;
                     self.generation += 1;
+                    self.studio.clear_document();
                     self.proof.reset();
                     self.proof.clear_ignored();
                     self.dirty = Dirty::default();
@@ -383,6 +391,14 @@ impl Writer {
                         self.navigate(Task::Open(Some(p)));
                     }
                 }
+                Update::Compared(diff) => {
+                    if r.stamp == self.stamp() {
+                        self.studio.comparison = Some((r.stamp, diff));
+                    }
+                }
+                Update::Matches(query, hits, missed) => {
+                    self.studio.found = Some((query, hits, missed))
+                }
                 Update::Saved(e) => {
                     self.saving = false;
                     self.first_dirty = Instant::now();
@@ -407,6 +423,7 @@ impl Writer {
                     self.closing = false;
                 }
                 Update::Library(c, r) => {
+                    self.studio.load_art(ctx, &c);
                     self.catalog = c;
                     self.records = r;
                 }
@@ -449,21 +466,13 @@ impl Writer {
                 Update::Analysis(a) => {
                     if r.stamp == self.stamp() {
                         self.analysis = a;
+                        self.studio.review_stamp = Some(r.stamp);
                     }
                 }
                 Update::Versions(v) => self.versions = v,
-                Update::Revision(d) => {
-                    if r.stamp == self.stamp() {
-                        let n = self.body.text().chars().count();
-                        self.body.boundary();
-                        self.body.replace(0..n, &d.body, Origin::Existing);
-                        self.doc.title = d.title;
-                        self.body.boundary();
-                        self.touch();
-                        self.sheet = Sheet::None;
-                        self.set_selection(0..0);
-                    }
-                }
+            }
+            if r.backup_failed {
+                self.error="El original está guardado. Falló el respaldo externo. Revisa la carpeta en Revisiones.".into();
             }
         }
     }
@@ -480,7 +489,7 @@ impl Writer {
             return;
         }
         if std::mem::take(&mut self.recount)
-            && self.sheet == Sheet::Books
+            && matches!(self.sheet, Sheet::Books | Sheet::Progress)
             && let Some(b) = &self.book
         {
             self.send(Task::ChapterCounts(b.id));
@@ -547,7 +556,7 @@ impl Writer {
     }
     fn frame(&mut self, ui: &mut egui::Ui) {
         let ctx = ui.ctx().clone();
-        self.receive();
+        self.receive(&ctx);
         self.updater.poll();
         if self.theme != Some(self.view.dark) {
             theme::apply(&ctx, self.view.dark);
@@ -560,17 +569,24 @@ impl Writer {
         }
         self.roll_day(jiff::Zoned::now().date());
         self.shortcuts(&ctx);
+        if self.sheet != Sheet::Menu {
+            self.studio.secret.clear();
+            self.studio.repeat.clear();
+        }
         self.tick(&ctx);
+        self.tick_timer(&ctx);
         self.chrome(ui);
-        egui::CentralPanel::default().frame(egui::Frame::NONE.fill(theme::paper(self.view.dark))).show(ui,|ui|{
+        self.side_notes(ui);
+        egui::CentralPanel::default().frame(egui::Frame::NONE.fill(self.paper())).show(ui,|ui|{
             if self.standalone(ui){return;}
             if self.entry.is_some(){
-                ui.add_enabled_ui(!self.loading && !self.closing && self.next.is_none() && matches!(self.sheet,Sheet::None|Sheet::Search),|ui|self.page(ui));
+                ui.add_enabled_ui(!self.studio.welcome && !self.loading && !self.closing && self.next.is_none() && matches!(self.sheet,Sheet::None|Sheet::Search),|ui|self.page(ui));
             }else if !self.loading{
                 ui.centered_and_justified(|ui|{ui.label("No se pudo restaurar el documento. Usa el menú para abrir otro archivo.");});
             }
         });
         self.dialog(&ctx);
+        self.welcome(&ctx);
         self.window_edges(ui);
         self.drive(&ctx);
         self.check_spelling(&ctx);

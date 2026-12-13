@@ -62,7 +62,7 @@ fn platform() -> Result<&'static str> {
         _ => Err("Aún no hay un instalador para esta plataforma."),
     }
 }
-fn select(data: &[u8], current: &Version, suffix: &str) -> Result<Option<Package>> {
+fn select(data: &[u8], current: &Version, suffix: &str, previous: bool) -> Result<Option<Package>> {
     let releases: Vec<Release> =
         serde_json::from_slice(data).map_err(|_| "GitHub devolvió una respuesta inesperada.")?;
     let latest = releases
@@ -72,7 +72,11 @@ fn select(data: &[u8], current: &Version, suffix: &str) -> Result<Option<Package
             (!r.draft
                 && (!current.pre.is_empty() || (!r.prerelease && v.pre.is_empty()))
                 && v.build.is_empty()
-                && v.cmp_precedence(current).is_gt())
+                && if previous {
+                    v.cmp_precedence(current).is_lt()
+                } else {
+                    v.cmp_precedence(current).is_gt()
+                })
             .then_some((v, r.assets))
         })
         .max_by(|a, b| a.0.cmp_precedence(&b.0));
@@ -154,7 +158,7 @@ fn fetch(url: &str, file: &NamedTempFile, max: u64, timeout: &str) -> Result<()>
     }
     Ok(())
 }
-fn query(current: &str) -> Result<Option<Package>> {
+fn query(current: &str, previous: bool) -> Result<Option<Package>> {
     let suffix = platform()?;
     let file = NamedTempFile::new().map_err(|_| IO)?;
     fetch(API, &file, 4 * 1024 * 1024, "25")?;
@@ -162,12 +166,16 @@ fn query(current: &str) -> Result<Option<Package>> {
         &fs::read(file.path()).map_err(|_| IO)?,
         &Version::parse(current).map_err(|_| INVALID)?,
         suffix,
+        previous,
     )
 }
 pub fn check() -> Result<Option<Package>> {
-    query(CURRENT)
+    query(CURRENT, false)
 }
 
+pub fn previous() -> Result<Option<Package>> {
+    query(CURRENT, true)
+}
 fn verify(file: &mut fs::File, pkg: &Package) -> Result<()> {
     file.rewind().map_err(|_| INVALID)?;
     if file.metadata().map_err(|_| INVALID)?.len() != pkg.size {
@@ -254,6 +262,7 @@ mod tests {
             json!([release]).to_string().as_bytes(),
             &Version::parse(v).unwrap(),
             "test",
+            false,
         )
     }
     #[test]
@@ -299,7 +308,7 @@ mod tests {
             return;
         }
         let dir = tempfile::tempdir().unwrap();
-        let pkg = query("0.0.0-dev").unwrap().unwrap();
+        let pkg = query("0.0.0-dev", false).unwrap().unwrap();
         println!("Paquete oficial {}", pkg.name());
         let ready = download_to(pkg, dir.path()).unwrap();
         verify(&mut fs::File::open(ready.path()).unwrap(), &ready.package).unwrap();

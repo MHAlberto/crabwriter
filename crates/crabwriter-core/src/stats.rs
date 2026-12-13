@@ -132,6 +132,7 @@ mod tests {
         let mut rows = vec![];
         for day in 0..7 {
             rows.push(Record {
+                hour: None,
                 id: Id::fresh(),
                 document: Id::fresh(),
                 date: today - jiff::Span::new().days(day),

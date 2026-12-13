@@ -86,6 +86,7 @@ impl Store {
             for e in &mut c.entries {
                 e.path = map(&e.path);
             }
+            c.covers = c.covers.into_iter().map(|(k, v)| (map(&k), v)).collect();
             c.active_book = c.active_book.as_ref().map(map);
             c.books = c.books.iter().map(map).collect();
             c.book_titles = c

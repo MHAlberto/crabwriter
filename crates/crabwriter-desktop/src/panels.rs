@@ -128,10 +128,7 @@ impl Writer {
         }
     }
     pub(super) fn settings(&mut self, ui: &mut Ui) {
-        ui.horizontal(|ui| {
-            ui.selectable_value(&mut self.view.dark, false, "Claro");
-            ui.selectable_value(&mut self.view.dark, true, "Oscuro");
-        });
+        self.paper_options(ui);
         ui.add_space(8.);
         ui.label(RichText::new("Tipografía").font(theme::serif(18.)));
         ui.horizontal_wrapped(|ui| {
@@ -227,6 +224,42 @@ impl Writer {
     }
     pub(super) fn export_panel(&mut self, ui: &mut Ui, book: bool) {
         ui.label("Usa un nombre nuevo. Para PDF se requiere Typst instalado.");
+        ui.collapsing("Maquetación de PDF y Typst", |ui| {
+            let layout = &mut self.view.workspace.typeset;
+            ui.horizontal_wrapped(|ui| {
+                for (n, s) in ["A5", "A4", "Carta"].iter().enumerate() {
+                    ui.selectable_value(&mut layout.size, n as u8, *s);
+                }
+            });
+            if layout.margin == 0 {
+                layout.margin = 20;
+            }
+            if layout.font == 0 {
+                layout.font = 11;
+            }
+            ui.add(
+                egui::Slider::new(&mut layout.margin, 10..=36)
+                    .suffix(" mm")
+                    .text("Margen"),
+            );
+            ui.add(
+                egui::Slider::new(&mut layout.font, 9..=18)
+                    .suffix(" pt")
+                    .text("Letra"),
+            );
+            ui.checkbox(&mut layout.cover, "Portadilla");
+            if layout.cover {
+                ui.add(egui::TextEdit::singleline(&mut layout.title).hint_text("Título"));
+                ui.add(egui::TextEdit::singleline(&mut layout.author).hint_text("Autoría"));
+                if let Some(b) = &self.book
+                    && book
+                    && ui.button("Usar los datos del proyecto").clicked()
+                {
+                    layout.title = b.title.clone();
+                    layout.author = b.author.clone();
+                }
+            }
+        });
         ui.horizontal_wrapped(|ui| {
             for (fmt, label) in [
                 (Format::Markdown, "Markdown"),
@@ -238,9 +271,17 @@ impl Writer {
             ] {
                 if ui.button(label).clicked() {
                     if book {
-                        self.navigate(Task::ExportBook(fmt, self.fields.selected.clone()));
+                        self.navigate(Task::ExportBook(
+                            fmt,
+                            self.fields.selected.clone(),
+                            Box::new(self.view.workspace.typeset.clone()),
+                        ));
                     } else {
-                        self.send(Task::Export(fmt, self.snapshot().doc));
+                        self.send(Task::Export(
+                            fmt,
+                            self.snapshot().doc,
+                            Box::new(self.view.workspace.typeset.clone()),
+                        ));
                         self.dismiss();
                     }
                 }

@@ -23,7 +23,12 @@ pub struct Issue {
 }
 
 // El corrector recibe una copia. Los índices siempre corresponden al texto original.
-pub fn proofread(text: &str, lexicon: &str, extra: &[String], suggest: bool) -> Vec<Issue> {
+pub fn proofread(
+    text: &str,
+    lexicon: &str,
+    extra: &[String],
+    suggest: Option<usize>,
+) -> Vec<Issue> {
     let known: HashSet<_> = lexicon
         .lines()
         .chain(extra.iter().map(String::as_str))
@@ -58,27 +63,34 @@ pub fn proofread(text: &str, lexicon: &str, extra: &[String], suggest: bool) -> 
                     if known.contains(&normal.to_lowercase()) || MEXICO.check(normal) {
                         return None;
                     }
-                    let mut choices = Vec::new();
-                    if suggest && normal.chars().count() <= 24 {
-                        MEXICO
-                            .suggester()
-                            .with_ngram_suggestions(false)
-                            .suggest(normal, &mut choices);
-                        choices.truncate(5);
-                    }
-                    Some(choices)
+                    Some(Vec::<String>::new())
                 });
-                if let Some(suggestions) = options {
+                if let Some(choices) = options {
+                    if suggest.is_some_and(|start| (start..start + 32).contains(&found.len()))
+                        && choices.is_empty()
+                    {
+                        let normal = word.nfc().collect::<String>();
+                        if normal.chars().count() <= 24 {
+                            MEXICO
+                                .suggester()
+                                .with_ngram_suggestions(false)
+                                .suggest(&normal, choices);
+                            choices.truncate(5);
+                        }
+                    }
                     cursor += piece[prev..i].chars().count();
                     prev = i;
                     found.push(Issue {
                         range: cursor..cursor + word.chars().count(),
                         word: word.into(),
-                        suggestions: suggestions.clone(),
+                        suggestions: if suggest
+                            .is_some_and(|start| (start..start + 32).contains(&found.len()))
+                        {
+                            choices.clone()
+                        } else {
+                            vec![]
+                        },
                     });
-                    if found.len() == 32 {
-                        return found;
-                    }
                 }
             }
             cursor += piece[prev..].chars().count();
@@ -94,18 +106,25 @@ mod tests {
     use super::*;
     #[test]
     fn ranges_with_punctuation_and_bounded_results() {
-        let errors = proofread("🌵 «arbol»,¿cancion? arbol", "", &[], false);
+        let errors = proofread("🌵 «arbol»,¿cancion? arbol", "", &[], None);
         assert_eq!(
             errors.iter().map(|i| i.range.clone()).collect::<Vec<_>>(),
             vec![3..8, 11..18, 20..25]
         );
         assert!(errors.iter().all(|i| i.suggestions.is_empty()));
-        assert_eq!(proofread(&"arbol ".repeat(1000), "", &[], false).len(), 32);
+        assert_eq!(proofread(&"arbol ".repeat(1000), "", &[], None).len(), 1000);
+        let batch = proofread(&"arbol ".repeat(70), "", &[], Some(32));
+        for (i, issue) in batch.iter().enumerate() {
+            assert_eq!(
+                issue.suggestions.iter().any(|w| w == "árbol"),
+                (32..64).contains(&i)
+            );
+        }
     }
     #[test]
     fn mexican_spanish_preserves_original_offsets_and_custom_words() {
         let text = "🌵 nin\u{303}o México escribimos arbol, cancion escrivir. Qzuno Qzdos https://qzzz.mx \x60zzzzz\x60";
-        let errors = proofread(text, "qzuno", &["Qzdos".into()], true);
+        let errors = proofread(text, "qzuno", &["Qzdos".into()], Some(0));
         assert_eq!(errors.len(), 3, "{errors:?}");
         for (issue, expected) in errors.iter().zip(["árbol", "canción", "escribir"]) {
             assert_eq!(

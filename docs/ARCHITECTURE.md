@@ -36,3 +36,13 @@ El [ADR 0010](adr/0010-proyectos.md) describe la biblioteca, la reubicación de 
 Véanse [informe inicial](INFORME_INICIAL.md), [decisiones](adr/0001-interfaz.md), [contrato del editor](EDITOR.md) y [persistencia](STORAGE.md).
 
 El [ADR 0011](adr/0011-menu.md) documenta el menú, la revisión en español de México y la actualización manual. La consulta del léxico pasa por Store. La comprobación y la actualización tienen cada una un trabajo independiente con un canal de respuesta único de capacidad uno. Las sugerencias quedan ligadas al documento, la generación y la revisión. El actualizador entrega el instalador a main después de completar el cierre.
+
+## Estudio y recuperación
+
+El [ADR 0012](adr/0012-estudio.md) describe el esquema 6, la evolución de .cw, la revisión por grupos y el ciclo de vida de respaldos, temporizador y audio.
+
+Dependencias de crates.io fijadas en Cargo.lock, con sus versiones y licencias en THIRD_PARTY.txt al empaquetar.
+
+- [age 0.11.5](https://github.com/str4d/rage), MIT o Apache-2.0, para copias protegidas con contraseña. [zeroize 1.9.2](https://github.com/RustCrypto/utils), MIT o Apache-2.0, limita la permanencia de la contraseña en el trabajador. No se garantiza el borrado de toda copia en memoria.
+- [similar 2.7.0](https://github.com/mitsuhiko/similar), Apache-2.0, compara líneas con un presupuesto de 400 ms.
+- [image 0.25.10](https://github.com/image-rs/image), MIT o Apache-2.0, decodifica portadas PNG y JPEG a 120 × 160 con límites de 8192 píxeles por lado y 128 MiB de asignación del decodificador. Las definiciones y las ondas de audio son propias.

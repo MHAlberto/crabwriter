@@ -4,16 +4,28 @@ use egui::{Align2, Color32, Frame, Rect, RichText, Stroke, Ui, vec2};
 
 impl Writer {
     pub(super) fn column(&self, available: f32) -> f32 {
-        (available - if self.modes.minimal { 54. } else { 108. })
-            .clamp(160., self.view.typography.column as f32)
+        (available
+            - if self.view.workspace.margin > 0 {
+                2. * f32::from(self.view.workspace.margin)
+            } else if self.modes.minimal {
+                54.
+            } else {
+                108.
+            })
+        .clamp(160., self.view.typography.column as f32)
     }
     pub(super) fn chrome(&mut self, ui: &mut Ui) {
         let ctx = ui.ctx().clone();
-        let paper = theme::paper(self.view.dark);
+        let paper = self.paper();
         let muted = theme::quiet(self.view.dark);
         self.header(ui);
         let progress = self.session.running() && self.goal.show_progress;
+        let timed = !self.session.running()
+            && (self.studio.clock.until.is_some()
+                || self.studio.voice.is_some()
+                || self.studio.ambience.is_some());
         if progress
+            || timed
             || !self.error.is_empty()
             || (!self.notice.is_empty() && !self.session.running())
         {
@@ -26,6 +38,9 @@ impl Writer {
                 )
                 .show(ui, |ui| {
                     ui.horizontal_wrapped(|ui| {
+                        if timed {
+                            self.timer_status(ui);
+                        }
                         if !self.error.is_empty() {
                             ui.label(&self.error);
                             if self.blocked && ui.button("Guardar como…").clicked() {
@@ -89,6 +104,8 @@ impl Writer {
             || self.modes.draft
             || self.modes.read
             || self.composing
+            || self.studio.notes
+            || self.studio.welcome
             || self.selection.is_empty()
             || self.sheet != Sheet::None
             || !ui.is_enabled()

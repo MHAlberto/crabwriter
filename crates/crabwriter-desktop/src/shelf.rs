@@ -1,7 +1,11 @@
 use super::*;
 use desk::*;
 use egui::{Align2, Color32, Frame, RichText, Stroke, Ui, pos2, vec2};
-fn cover(ui: &mut Ui, name: &str, width: f32) {
+fn cover(ui: &mut Ui, name: &str, width: f32, art: Option<egui::TextureId>) {
+    if let Some(texture) = art {
+        ui.image((texture, vec2(width, width * 1.34)));
+        return;
+    }
     let (r, _) = ui.allocate_exact_size(vec2(width, width * 1.34), egui::Sense::hover());
     let p = ui.painter().with_clip_rect(r);
     let seed = name
@@ -54,7 +58,13 @@ fn entry_title(e: &Entry) -> String {
         file.into_owned()
     }
 }
-fn feature(ui: &mut Ui, name: &str, info: &str, action: impl FnOnce(&mut Ui)) {
+fn feature(
+    ui: &mut Ui,
+    name: &str,
+    info: &str,
+    art: Option<egui::TextureId>,
+    action: impl FnOnce(&mut Ui),
+) {
     let wide = ui.available_width() > 490.;
     Frame::new()
         .fill(shade(ui))
@@ -64,7 +74,7 @@ fn feature(ui: &mut Ui, name: &str, info: &str, action: impl FnOnce(&mut Ui)) {
             ui.set_width(ui.available_width());
             ui.horizontal_top(|ui| {
                 ui.spacing_mut().item_spacing.x = if wide { 24. } else { 14. };
-                cover(ui, name, if wide { 98. } else { 67. });
+                cover(ui, name, if wide { 98. } else { 67. }, art);
                 ui.vertical(|ui| {
                     ui.set_width(ui.available_width());
                     ui.add(
@@ -114,25 +124,37 @@ impl Writer {
                     "Guardado"
                 }
             );
-            feature(ui, &name, &info, |ui| {
-                ui.horizontal_wrapped(|ui| {
-                    if primary(ui, "Continuar") {
-                        self.dismiss();
-                    }
-                    if ui.button("Analizar").clicked() {
-                        self.action(ui.ctx(), Action::Review);
-                    }
-                });
-            });
+            feature(
+                ui,
+                &name,
+                &info,
+                self.studio.cover.get(&e.path).map(|t| t.id()),
+                |ui| {
+                    ui.horizontal_wrapped(|ui| {
+                        if primary(ui, "Continuar") {
+                            self.dismiss();
+                        }
+                        if ui.button("Analizar").clicked() {
+                            self.action(ui.ctx(), Action::Review);
+                        }
+                    });
+                },
+            );
         }
-        let count = self.catalog.entries.iter().filter(|e| !e.archived).count();
+        let count = self
+            .catalog
+            .entries
+            .iter()
+            .filter(|e| !e.archived && !e.trashed)
+            .count();
         let fav = self
             .catalog
             .entries
             .iter()
-            .filter(|e| e.favorite && !e.archived)
+            .filter(|e| e.favorite && !e.archived && !e.trashed)
             .count();
-        let archived = self.catalog.entries.len() - count;
+        let trashed = self.catalog.entries.iter().filter(|e| e.trashed).count();
+        let archived = self.catalog.entries.len() - count - trashed;
         ui.add_space(6.);
         ui.horizontal_wrapped(|ui| {
             if ui.button("+  Nuevo texto").clicked() {
@@ -152,7 +174,7 @@ impl Writer {
             [ui.available_width(), 36.],
             egui::TextEdit::singleline(&mut self.fields.filter)
                 .margin(egui::Margin::symmetric(12, 9))
-                .hint_text("Buscar por título o archivo"),
+                .hint_text("Título, archivo, carpeta, colección o etiqueta"),
         );
         ui.horizontal_wrapped(|ui| {
             for (s, a, f) in [
@@ -161,25 +183,69 @@ impl Writer {
                 (format!("Archivados  {archived}"), true, false),
             ] {
                 if ui
-                    .selectable_label((self.fields.archive, self.fields.favorites) == (a, f), s)
+                    .selectable_label(
+                        !self.studio.trash
+                            && (self.fields.archive, self.fields.favorites) == (a, f),
+                        s,
+                    )
                     .clicked()
                 {
+                    self.studio.trash = false;
                     self.fields.archive = a;
                     self.fields.favorites = f;
                 }
             }
+            if ui
+                .selectable_label(self.studio.trash, format!("Papelera  {trashed}"))
+                .clicked()
+            {
+                self.studio.trash = true;
+            }
+            ui.toggle_value(&mut self.view.workspace.shelf, "Estantería");
             ui.toggle_value(&mut self.fields.alphabetical, "A–Z")
                 .on_hover_text("Ordenar por título");
         });
+        self.global_search(ui);
+        self.label_panel(ui);
+        if self.studio.trash {
+            caption(
+                ui,
+                "Las entradas se ocultan de la biblioteca. Los archivos originales siguen en disco.",
+            );
+            for e in self
+                .catalog
+                .entries
+                .clone()
+                .into_iter()
+                .filter(|e| e.trashed)
+            {
+                ui.horizontal_wrapped(|ui| {
+                    if ui.button("Restaurar").clicked() {
+                        self.send(Task::Trash(e.id));
+                    }
+                    ui.label(entry_title(&e));
+                });
+            }
+            return;
+        }
         let query = self.fields.filter.to_lowercase();
         let mut rows: Vec<_> = self
             .catalog
             .entries
             .iter()
-            .filter(|e| e.archived == self.fields.archive && (!self.fields.favorites || e.favorite))
+            .filter(|e| {
+                !e.trashed
+                    && e.archived == self.fields.archive
+                    && (!self.fields.favorites || e.favorite)
+            })
             .filter_map(|e| {
                 let name = entry_title(e);
                 if !query.is_empty()
+                    && !self.catalog.labels.get(&e.id).is_some_and(|l| {
+                        format!("{} {} {}", l.folder, l.collection, l.tags)
+                            .to_lowercase()
+                            .contains(&query)
+                    })
                     && !name.to_lowercase().contains(&query)
                     && !e
                         .path
@@ -218,6 +284,45 @@ impl Writer {
             };
             caption(ui, format!("{} palabras   ·   {details}", number(total)));
         }
+        if self.view.workspace.shelf {
+            let columns = ((ui.available_width() / 145.) as usize).clamp(2, 5);
+            let w = (ui.available_width() - (columns - 1) as f32 * ui.spacing().item_spacing.x)
+                / columns as f32;
+            for chunk in rows.chunks(columns) {
+                ui.horizontal_top(|ui| {
+                    for (id, name, _, path, words, _) in chunk {
+                        ui.vertical_centered(|ui| {
+                            ui.set_width(w);
+                            let art = self.studio.cover.get(path).map(|t| t.id());
+                            let response = ui
+                                .scope(|ui| cover(ui, name, w.min(118.), art))
+                                .response
+                                .interact(egui::Sense::click());
+                            let open = ui
+                                .add(
+                                    egui::Button::new(RichText::new(name).font(theme::serif(17.)))
+                                        .truncate(),
+                                )
+                                .on_hover_text(name);
+                            if open.clicked() || response.clicked() {
+                                self.navigate(Task::Recent(*id));
+                            }
+                            if let Some(n) = words {
+                                caption(ui, format!("{} pal.", number(*n)));
+                            }
+                            if ui.button("Organizar").clicked() {
+                                self.studio.label = Some((
+                                    *id,
+                                    self.catalog.labels.get(id).cloned().unwrap_or_default(),
+                                ));
+                            }
+                        });
+                    }
+                });
+                ui.separator();
+            }
+            return;
+        }
         let mut activity = std::collections::HashMap::new();
         for r in &self.records {
             let item = activity.entry(r.document).or_insert((0, r.date));
@@ -246,7 +351,7 @@ impl Writer {
                     } else {
                         "Archivar"
                     };
-                    let w = (ui.available_width() - 101.).max(80.);
+                    let w = (ui.available_width() - 153.).max(80.);
                     let date = activity.get(&id).map_or_else(String::new, |(n, d)| {
                         format!(
                             "   ·   {}   ·   {n} {}",
@@ -280,10 +385,31 @@ impl Writer {
                     {
                         self.navigate(Task::Recent(id));
                     }
+                    if ui
+                        .button("•••")
+                        .on_hover_text("Carpeta, colección, etiquetas y papelera")
+                        .clicked()
+                    {
+                        self.studio.label = Some((
+                            id,
+                            self.catalog.labels.get(&id).cloned().unwrap_or_default(),
+                        ));
+                    }
                     if ui.add_sized([82., 31.], egui::Button::new(label)).clicked() {
                         self.send(Task::Archive(id));
                     }
                 });
+                if let Some(l) = self.catalog.labels.get(&id) {
+                    let line = [&l.folder, &l.collection, &l.tags]
+                        .into_iter()
+                        .filter(|s| !s.is_empty())
+                        .map(String::as_str)
+                        .collect::<Vec<_>>()
+                        .join("   ·   ");
+                    if !line.is_empty() {
+                        caption(ui, line);
+                    }
+                }
             });
         }
         ui.add_space(10.);
@@ -373,7 +499,7 @@ impl Writer {
                     .cloned()
                     .unwrap_or_else(|| "Sin título".into());
                 ui.horizontal(|ui| {
-                    cover(ui, &name, 43.);
+                    cover(ui, &name, 43., self.studio.cover.get(&path).map(|t| t.id()));
                     let label = if path
                         .extension()
                         .is_some_and(|s| s.eq_ignore_ascii_case("cw"))
@@ -456,38 +582,95 @@ impl Writer {
             b.chapters.len(),
             done
         );
-        feature(ui, &b.title, &info, |ui| {
-            if let Some(n) = total {
-                if b.target > 0 {
-                    bar(ui, n as f32 / b.target as f32);
+        feature(
+            ui,
+            &b.title,
+            &info,
+            self.catalog
+                .active_book
+                .as_ref()
+                .and_then(|p| self.studio.cover.get(p))
+                .map(|t| t.id()),
+            |ui| {
+                if let Some(n) = total {
+                    if b.target > 0 {
+                        bar(ui, n as f32 / b.target as f32);
+                        caption(
+                            ui,
+                            format!(
+                                "{} de {} palabras   ·   {:.1} %",
+                                number(n),
+                                number(b.target),
+                                n as f64 * 100. / b.target as f64
+                            ),
+                        );
+                    } else {
+                        caption(ui, format!("{} palabras", number(n)));
+                    }
+                } else {
                     caption(
                         ui,
-                        format!(
-                            "{} de {} palabras   ·   {:.1} %",
-                            number(n),
-                            number(b.target),
-                            n as f64 * 100. / b.target as f64
-                        ),
+                        if self.busy > 0 {
+                            "Contando…"
+                        } else {
+                            "Recuento incompleto"
+                        },
                     );
-                } else {
-                    caption(ui, format!("{} palabras", number(n)));
                 }
+                if let Some(id) = resume
+                    && primary(ui, "Continuar libro")
+                {
+                    self.navigate(Task::OpenChapter(id));
+                }
+            },
+        );
+        self.plan_editor(ui, &b, total);
+        self.planning(ui, &b);
+        if let Some(n) = total
+            && b.plan.is_none()
+            && b.target > n
+        {
+            let docs = self
+                .catalog
+                .entries
+                .iter()
+                .filter(|e| self.catalog.active_book.as_ref() == Some(&e.path))
+                .map(|e| e.id)
+                .collect::<std::collections::HashSet<_>>();
+            let mut dates = std::collections::HashSet::new();
+            let mut written = 0;
+            for r in self
+                .records
+                .iter()
+                .filter(|r| docs.contains(&r.document) && r.written > 0)
+            {
+                dates.insert(r.date);
+                written += r.written;
+            }
+            if written > 0 && dates.len() >= 3 {
+                caption(
+                    ui,
+                    format!(
+                        "Faltan {} palabras · Unos {} días de escritura al ritmo de este proyecto",
+                        number(b.target - n),
+                        (b.target - n).saturating_mul(dates.len()).div_ceil(written)
+                    ),
+                );
+            } else if self.view.daily > 0 {
+                caption(
+                    ui,
+                    format!(
+                        "Unos {} días si cumples tu meta diaria",
+                        (b.target - n).div_ceil(self.view.daily)
+                    ),
+                );
             } else {
                 caption(
                     ui,
-                    if self.busy > 0 {
-                        "Contando…"
-                    } else {
-                        "Recuento incompleto"
-                    },
+                    "Tras tres días de escritura verás una estimación basada en tu ritmo.",
                 );
             }
-            if let Some(id) = resume
-                && primary(ui, "Continuar libro")
-            {
-                self.navigate(Task::OpenChapter(id));
-            }
-        });
+        }
         if let Some(p) = self.catalog.active_book.as_ref() {
             ui.horizontal_wrapped(|ui| {
                 if ui.button("Copiar ruta").clicked() {
@@ -530,6 +713,7 @@ impl Writer {
         } else {
             self.fields.selected.clear();
         }
+        let max_words = counts.iter().flatten().copied().max().unwrap_or(0).max(1);
         for (i, ch) in b.chapters.iter().enumerate() {
             if !self.fields.organize {
                 let count = counts[i].map_or_else(|| "—".into(), |n| format!("{} pal.", number(n)));
@@ -560,25 +744,50 @@ impl Writer {
                 {
                     self.navigate(Task::OpenChapter(ch.id));
                 }
+                if let Some(n) = counts[i] {
+                    bar(ui, n as f32 / max_words as f32);
+                }
                 continue;
             }
-            ui.horizontal_wrapped(|ui| {
-                let mut selected = self.fields.selected.contains(&ch.id);
-                if ui.checkbox(&mut selected, "").changed() {
-                    if selected {
-                        self.fields.selected.push(ch.id);
-                    } else {
-                        self.fields.selected.retain(|x| *x != ch.id);
+            let response = ui
+                .horizontal_wrapped(|ui| {
+                    ui.dnd_drag_source(egui::Id::new(("move_chapter", ch.id)), i, |ui| {
+                        ui.label("⠿ Arrastrar");
+                    });
+                    let mut selected = self.fields.selected.contains(&ch.id);
+                    if ui.checkbox(&mut selected, "").changed() {
+                        if selected {
+                            self.fields.selected.push(ch.id);
+                        } else {
+                            self.fields.selected.retain(|x| *x != ch.id);
+                        }
                     }
-                }
-                if ui.button(&ch.title).clicked() {
-                    self.navigate(Task::OpenChapter(ch.id));
-                }
-                ui.label(
-                    RichText::new(counts[i].map_or_else(|| "—".into(), |n| format!("{n} pal.")))
+                    if ui.button(&ch.title).clicked() {
+                        self.navigate(Task::OpenChapter(ch.id));
+                    }
+                    ui.label(
+                        RichText::new(
+                            counts[i].map_or_else(|| "—".into(), |n| format!("{n} pal.")),
+                        )
                         .color(theme::quiet(self.view.dark)),
+                    );
+                })
+                .response;
+            if response.dnd_hover_payload::<usize>().is_some() {
+                ui.painter().hline(
+                    response.rect.x_range(),
+                    response.rect.top(),
+                    Stroke::new(2., ink(ui)),
                 );
-            });
+            }
+            if let Some(from) = response.dnd_release_payload::<usize>()
+                && *from != i
+                && self.busy == 0
+            {
+                let mut next = b.clone();
+                next.reorder(*from, i);
+                self.send(Task::UpdateBook(next));
+            }
             ui.horizontal_wrapped(|ui| {
                 for (key, j) in [("Subir", i.wrapping_sub(1)), ("Bajar", i + 1)] {
                     if ui
@@ -602,5 +811,140 @@ impl Writer {
         if !b.chapters.is_empty() {
             ui.collapsing("Exportar proyecto", |ui| self.export_panel(ui, true));
         }
+    }
+}
+impl Writer {
+    fn plan_status(&self, ui: &mut Ui, b: &Book, total: Option<usize>) {
+        let Some(plan) = b.plan else {
+            return;
+        };
+        let Some(total) = total else {
+            caption(ui, "Faltan recuentos de capítulos para calcular la meta.");
+            return;
+        };
+        let missing = b.target.saturating_sub(total);
+        let today = jiff::Zoned::now().date();
+        let active = self.catalog.active_book.as_ref();
+        let ids = self
+            .catalog
+            .entries
+            .iter()
+            .filter(|e| b.chapters.iter().any(|ch| book_entry(e, ch.id, active)))
+            .map(|e| e.id)
+            .collect::<std::collections::HashSet<_>>();
+        let written = self
+            .records
+            .iter()
+            .filter(|r| r.date == today && ids.contains(&r.document))
+            .map(|r| r.written)
+            .sum::<usize>();
+        let status = match plan.due_today(today, missing.saturating_add(written)) {
+            _ if missing == 0 => "Meta alcanzada".into(),
+            None => "No quedan días de escritura. Ajusta la fecha en Proyectos.".into(),
+            Some(0) => "Día de descanso".into(),
+            Some(n) if n <= written => "Meta de hoy alcanzada".into(),
+            Some(n) => format!("Para hoy quedan {} palabras", number(n - written)),
+        };
+        ui.strong(format!("{}   ·   {}", b.title, status));
+        caption(
+            ui,
+            format!(
+                "Entrega {}   ·   {} días de escritura restantes   ·   {} palabras por escribir",
+                plan.deadline.strftime("%d/%m/%Y"),
+                plan.remaining_days(today),
+                number(missing)
+            ),
+        );
+    }
+    pub(super) fn calendar_plan(&self, ui: &mut Ui) {
+        if let Some(b) = &self.book
+            && b.plan.is_some()
+        {
+            let total =
+                b.chapters
+                    .iter()
+                    .map(|ch| {
+                        if self.entry.as_ref().is_some_and(|e| {
+                            book_entry(e, ch.id, self.catalog.active_book.as_ref())
+                        }) {
+                            Some(self.body.counts().total)
+                        } else {
+                            self.chapter_counts
+                                .iter()
+                                .find(|(id, _)| *id == ch.id)
+                                .and_then(|(_, n)| *n)
+                        }
+                    })
+                    .sum::<Option<usize>>();
+            self.plan_status(ui, b, total);
+        }
+    }
+    fn plan_editor(&mut self, ui: &mut Ui, b: &Book, total: Option<usize>) {
+        self.plan_status(ui, b, total);
+        egui::CollapsingHeader::new("Plan de escritura y entrega")
+            .id_salt(("plan", b.id))
+            .show(ui, |ui| {
+                if self.studio.plan.as_ref().is_none_or(|p| p.0 != b.id) {
+                    self.studio.plan = Some((
+                        b.id,
+                        b.plan.map_or_else(String::new, |p| p.deadline.to_string()),
+                        b.plan.map_or([true; 7], |p| p.days),
+                        b.target,
+                    ));
+                }
+                let (_, date, days, words) = self.studio.plan.as_mut().unwrap();
+                ui.horizontal_wrapped(|ui| {
+                    ui.label("Meta del proyecto");
+                    ui.add(
+                        egui::DragValue::new(words)
+                            .range(0..=10_000_000)
+                            .suffix(" palabras"),
+                    );
+                    ui.label("Entrega");
+                    ui.add(
+                        egui::TextEdit::singleline(date)
+                            .desired_width(110.)
+                            .hint_text("AAAA-MM-DD"),
+                    );
+                });
+                ui.horizontal_wrapped(|ui| {
+                    for (day, label) in days
+                        .iter_mut()
+                        .zip(["Lun", "Mar", "Mié", "Jue", "Vie", "Sáb", "Dom"])
+                    {
+                        ui.toggle_value(day, label);
+                    }
+                });
+                let parsed = date.trim().parse::<jiff::civil::Date>().ok();
+                let valid = parsed.is_some_and(|d| d >= jiff::Zoned::now().date())
+                    && *words > 0
+                    && days.contains(&true);
+                if !valid {
+                    caption(
+                        ui,
+                        "Elige una fecha vigente, al menos un día y una meta mayor que cero.",
+                    );
+                }
+                let mut next = b.clone();
+                next.target = *words;
+                next.plan = parsed.map(|deadline| crabwriter_core::Plan {
+                    deadline,
+                    days: *days,
+                });
+                ui.horizontal_wrapped(|ui| {
+                    if ui
+                        .add_enabled(valid && self.busy == 0, egui::Button::new("Guardar plan"))
+                        .clicked()
+                    {
+                        self.send(Task::UpdateBook(next));
+                    }
+                    if b.plan.is_some() && self.busy == 0 && ui.button("Quitar plan").clicked() {
+                        let mut next = b.clone();
+                        next.plan = None;
+                        self.studio.plan = None;
+                        self.send(Task::UpdateBook(next));
+                    }
+                });
+            });
     }
 }

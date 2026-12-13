@@ -1,5 +1,8 @@
-## Novedades de CrabWriter 0.1.2-dev
+## Novedades de CrabWriter 0.2.0-dev
 
+- Compara revisiones y guarda respaldos automáticos en otra carpeta. Las copias .cw.age llevan contraseña. El original permanece sin cifrar.
+- Planifica fechas y días de escritura, consulta las metas en Calendario y organiza proyectos con fichas y portadas. Los proyectos con planes o fichas requieren un lector compatible con .cw 2.
+- Notas, voz local, intervalos de concentración, revisión en grupos y portadilla para Typst y PDF.
 - Doce secciones en un solo menú y un selector para ventanas estrechas.
 - Corrección local en español de México. Haz clic derecho en el subrayado rojo. Las marcas se ocultan al concentrarte salvo que elijas verlas.
 - Proyectos portátiles .cw, biblioteca, análisis del texto, estadísticas y calendario.
@@ -13,6 +16,6 @@ Versión de desarrollo para Windows x64, Ubuntu 24.04 x64 y macOS universal (App
 
 Los descargadores son herramientas opcionales de consola. Descargan el instalador de esta versión desde GitHub mediante curl, comprueban su SHA-256 y lo dejan en Descargas sin ejecutarlo. Los archivos directos permiten instalar sin ese paso.
 
-La escritura y la corrección ortográfica funcionan sin conexión. Para buscar una versión posterior abre Actualizar y pulsa Buscar actualizaciones. La descarga usa curl del sistema y requiere acceso a GitHub. El botón Guardar, cerrar e instalar se ofrece después de verificar el paquete. Para exportar PDF requiere Typst local. El autoguardado modifica el documento abierto. Respalda tus manuscritos y el perfil antes de actualizar. Las vistas del perfil pasan al esquema 5 y la versión anterior no lo lee.
+La escritura y la corrección ortográfica funcionan sin conexión. Para buscar una versión posterior abre Actualizar y pulsa Buscar actualizaciones. La descarga usa curl del sistema y requiere acceso a GitHub. El botón Guardar, cerrar e instalar se ofrece después de verificar el paquete. Para exportar PDF requiere Typst local. El autoguardado modifica el documento abierto. Respalda tus manuscritos y el perfil antes de actualizar. Las vistas del perfil pasan al esquema 6 y la versión anterior no lo lee.
 
 [Guía de uso](https://github.com/MHAlberto/crabwriter#readme) · [Plan de mejoras](https://github.com/MHAlberto/crabwriter/blob/main/docs/ROADMAP.md)

@@ -62,6 +62,7 @@ fn activity_is_idempotent() -> Result<()> {
     let dir = tempfile::tempdir()?;
     let s = Store::new(dir.path().into())?;
     let r = Record {
+        hour: None,
         id: Id::fresh(),
         document: Id::fresh(),
         date: jiff::Zoned::now().date(),
@@ -298,6 +299,8 @@ fn legacy_book(store: &mut Store) -> Result<Book> {
     fs::create_dir_all(dir.join("chapters"))?;
     let path = dir.join("book.toml");
     let book = Book {
+        plan: None,
+        cards: vec![],
         version: 1,
         id: Id::fresh(),
         title: "Libro anterior".into(),
@@ -477,5 +480,128 @@ fn schema_four_defaults_to_quiet_focus_and_retains_preferences() -> Result<()> {
         Store::new(dir.path().into())?.resume()?.entry.view.spelling,
         SpellMode::Manual
     );
+    Ok(())
+}
+#[test]
+fn schema_five_annotations_and_trash_are_isolated() -> Result<()> {
+    let tmp = tempfile::tempdir()?;
+    let mut s = Store::new(tmp.path().into())?;
+    let first = s.blank()?.entry.id;
+    s.save(snapshot("hola"), None)?;
+    let mut old = serde_json::to_value(s.catalog()).map_err(data)?;
+    old["entries"][0]["view"] = serde_json::json!({"cursor":2});
+    let w = s.db.begin_write().map_err(data)?;
+    {
+        let mut table = w
+            .open_table(redb::TableDefinition::<&str, &str>::new("meta"))
+            .map_err(data)?;
+        table.insert("schema", "5").map_err(data)?;
+        table
+            .insert("catalog", old.to_string().as_str())
+            .map_err(data)?;
+    }
+    w.commit().map_err(data)?;
+    drop(s);
+    let mut s = Store::new(tmp.path().into())?;
+    let mut view = s.resume()?.entry.view;
+    assert_eq!(view.cursor, 2);
+    assert!(view.annotations.is_empty());
+    assert!(
+        fs::read_dir(tmp.path().join("backups"))?
+            .flatten()
+            .any(|p| p.file_name().to_string_lossy().starts_with("activity-v5-"))
+    );
+    view.annotations.push(crabwriter_application::Annotation {
+        start: 0,
+        quote: "hola".into(),
+        text: "Nota".into(),
+    });
+    s.position(view)?;
+    assert!(s.trash(first).is_err());
+    assert!(s.blank()?.entry.view.annotations.is_empty());
+    s.trash(first)?;
+    assert!(s.search_all("hola").0.is_empty());
+    s.trash(first)?;
+    assert_eq!(s.recent(first)?.entry.view.annotations.len(), 1);
+    Ok(())
+}
+#[test]
+fn comparison_backup_and_search_in_unopened_chapters() -> Result<()> {
+    let dir = tempfile::tempdir()?;
+    let extra = tempfile::tempdir()?;
+    let mut s = Store::new(dir.path().into())?;
+    s.blank()?;
+    s.save(snapshot("uno\ndos"), None)?;
+    s.save(snapshot("uno\ntres"), None)?;
+    let diff = s.compare(&s.versions()?[0], Document::parse("uno\ntres"))?;
+    assert_eq!((diff.inserted, diff.removed), (1, 1));
+    assert_eq!(s.resume()?.doc.body, "uno\ntres");
+    assert!(s.backup_folder(Some(dir.path().into())).is_err());
+    s.backup_folder(Some(extra.path().into()))?;
+    s.backup_current()?;
+    assert_eq!(
+        read(&fs::read_dir(extra.path())?.next().unwrap()?.path())?,
+        "uno\ntres"
+    );
+    s.save(snapshot("cuatro"), None)?;
+    s.backup_current()?;
+    assert_eq!(fs::read_dir(extra.path())?.count(), 1);
+    let dest = fs::read_dir(extra.path())?.next().unwrap()?.path();
+    assert_eq!(read(&dest)?, "cuatro");
+    fs::write(&dest, "externo")?;
+    assert!(s.backup_current().is_err());
+    assert_eq!(read(&dest)?, "externo");
+    s.create_book("Uno".into(), String::new(), 0)?;
+    s.add_chapter("Monte Azul".into())?;
+    assert_eq!(s.search_all("azul").0.len(), 1);
+    Ok(())
+}
+#[test]
+fn protected_project_needs_password_and_new_path() -> Result<()> {
+    let dir = tempfile::tempdir()?;
+    let mut s = Store::new(dir.path().into())?;
+    let mut b = s.create_book("Libro".into(), String::new(), 0)?;
+    b.cards.push(crabwriter_core::Card {
+        name: "Personaje".into(),
+        ..Default::default()
+    });
+    s.update_book(b.clone())?;
+    s.add_chapter("Texto protegido".into())?;
+    let seal = dir.path().join("libro.cw.age");
+    let copy = dir.path().join("copia.cw");
+    let password = "ejemplo exclusivo para pruebas";
+    s.protect(b.id, password.into(), &seal)?;
+    assert!(Store::unlock(&seal, "fallo".into(), &copy).is_err());
+    assert!(!copy.exists());
+    Store::unlock(&seal, password.into(), &copy)?;
+    let mut json: serde_json::Value = serde_json::from_str(&read(&copy)?).unwrap();
+    assert_eq!(json["version"], 2);
+    json["version"] = 1.into();
+    assert!(books::Cw::parse(&json.to_string()).is_err());
+    assert_eq!(s.open_book(copy)?.cards, b.cards);
+    Ok(())
+}
+#[test]
+fn cover_is_a_local_thumbnail_and_book_backups_follow_metadata() -> Result<()> {
+    let dir = tempfile::tempdir()?;
+    let other = tempfile::tempdir()?;
+    let mut s = Store::new(dir.path().into())?;
+    s.create_book("Proyecto".into(), String::new(), 0)?;
+    s.backup_folder(Some(other.path().into()))?;
+    s.backup_book()?;
+    let path = dir.path().join("portada.png");
+    image::RgbImage::new(24, 32).save(&path).unwrap();
+    s.cover(Some(path))?;
+    assert_eq!(
+        s.catalog.covers.values().next().unwrap().len(),
+        120 * 160 * 3
+    );
+    s.cover(None)?;
+    assert!(s.catalog.covers.is_empty());
+    s.add_chapter("Prueba de capítulo".into())?;
+    s.backup_book()?;
+    assert_eq!(fs::read_dir(other.path())?.count(), 1);
+    let text = read(&fs::read_dir(other.path())?.next().unwrap()?.path())?;
+    assert_eq!(books::Cw::parse(&text)?.book.chapters.len(), 1);
     Ok(())
 }

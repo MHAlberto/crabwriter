@@ -1,6 +1,6 @@
 # Ruta de mejoras de CrabWriter
 
-12 de diciembre de 2026 · **0.1.2-dev**, preliminar para Windows x64, Ubuntu 24.04 x64 y macOS universal. Las fases siguientes se ordenan por riesgo para el manuscrito y por frecuencia de uso. No tienen fechas comprometidas.
+13 de diciembre de 2026 · **0.2.0-dev**, compilación local de Windows x64. La publicación anterior sigue en GitHub. Las fases siguientes se ordenan por riesgo para el manuscrito y por frecuencia de uso. No tienen fechas comprometidas.
 
 ## Qué cambió y cómo probarlo
 
@@ -11,13 +11,15 @@
 5. **Actividad.** Abre el calendario con el contador. Fija metas diaria y semanal en Todo y filtra por fecha, documento o proyecto abierto. La actividad ordinaria se divide a medianoche. Un compromiso se atribuye al día en que termina.
 6. **Distribución.** Cada plataforma tiene instalador, alternativa portátil y descargador de consola con verificación SHA-256. La [web](https://mhalberto.github.io/crabwriter/) muestra los tamaños publicados y capturas reales de la aplicación.
 
-## Qué conviene mejorar después de 0.1.2
+## Avance en 0.2.0-dev
 
-1. **Comparar antes de restaurar.** Hoy Revisiones permite elegir una fecha sin previsualizar los cambios. [Scrivener compara instantáneas](https://www.literatureandlatte.com/blog/how-to-manage-compare-and-restore-snapshots-in-your-scrivener-projects). Para CrabWriter, mostrar las líneas añadidas y retiradas junto al texto actual y permitir recuperar una copia separada. Verificar con un capítulo que contenga ñ descompuesta y otro editado fuera de la app.
-2. **Respaldar fuera del disco de trabajo.** Las copias junto a la instalación comparten el riesgo de fallo del disco. Tomar como referencia la [guía de respaldos de Scrivener](https://www.literatureandlatte.com/blog/how-to-back-up-your-scrivener-projects). Permitir elegir una segunda carpeta local, limitar las copias por espacio y ensayar una restauración en un perfil vacío.
-3. **Planificar por fecha de entrega.** [Ulysses permite elegir días de escritura y fecha límite](https://help.ulysses.app/en_US/the-dashboard/goals). En Proyectos, repartir las palabras que faltan entre los días seleccionados y mostrar la meta de hoy en Calendario. Cubrir días de descanso, plazos vencidos y metas cumplidas sin modificar el historial.
-4. **Recorrer la ortografía con teclado.** Agregar siguiente y anterior, contexto por aparición y una lista editable de omisiones. Verificar 100 000 palabras, IME, acentos combinados, temas claro y oscuro y el retorno a la posición después de Deshacer.
-5. **Verificar el origen de los paquetes.** Priorizar firma de Windows, notarización de macOS y manifiesto firmado para los tres sistemas. Probar en una máquina limpia tanto el rechazo de una firma inválida como la actualización conservando un proyecto y su cursor.
+| Área | Disponible para probar | Validación pendiente |
+| --- | --- | --- |
+| Revisiones | Comparar por líneas, exportar otra copia y restaurar con confirmación | Comparación por palabras y por libro completo |
+| Respaldos | Carpeta secundaria, detección de conflictos y copia cifrada .cw.age | Cuotas globales, disco lleno y restauración en otra máquina |
+| Plan | Días elegidos y fecha de entrega en Proyectos, meta de hoy en Calendario | Semanas de vacaciones y calendario de excepciones |
+| Corrección | F7 y Mayús+F7, contexto, omisiones editables, sugerencias por grupos y glosario propio | Medir el uso de memoria del diccionario y de los resultados en libros largos |
+| Distribución | Asistente de Windows, instalación por usuario y selección de una versión anterior | Firma de Windows, notarización de macOS y validación en equipos limpios |
 
 ## Próximas entregas
 
@@ -32,7 +34,7 @@
 | P2 · Español | Seleccionar fuentes con licencia de redistribución para definiciones y sinónimos de español de México. | Consultar flexiones sin conexión desde la selección, mostrar procedencia y volver al mismo cursor sin alterar el vocabulario personal. |
 | P2 · Audio | Probar voces del sistema y sonidos de ambiente autorizados, con silencio inicial. | Iniciar, detener, reanudar y ajustar volumen sin conexión. Comunicar cuándo no hay voces instaladas. |
 
-## Alcance por versión
+## Alcance histórico por versión antes de 0.2.0-dev
 
 La numeración describe las metas del producto. Sólo se entrega 0.1.0-dev, con recorridos experimentales de etapas posteriores.
 

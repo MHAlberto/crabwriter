@@ -6,22 +6,26 @@ use std::collections::{HashMap, HashSet};
 /// Los UUID identifican capítulos, nunca rutas suministradas por el archivo.
 #[derive(Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
-struct Cw {
+pub(super) struct Cw {
     format: String,
     version: u32,
-    book: Book,
-    markdown: HashMap<Id, String>,
+    pub(super) book: Book,
+    pub(super) markdown: HashMap<Id, String>,
 }
 impl Cw {
     fn new(book: Book) -> Self {
         Self {
             format: "CrabWriter".into(),
-            version: 1,
+            version: if book.cards.is_empty() && book.plan.is_none() {
+                1
+            } else {
+                2
+            },
             book,
             markdown: HashMap::new(),
         }
     }
-    fn parse(text: &str) -> Result<Self> {
+    pub(super) fn parse(text: &str) -> Result<Self> {
         let file: Self =
             serde_json::from_str(text).map_err(|_| Error::Invalid("archivo .cw ilegible"))?;
         file.validate()?;
@@ -29,7 +33,8 @@ impl Cw {
     }
     fn validate(&self) -> Result<()> {
         validate(&self.book)?;
-        if self.version != 1
+        if !matches!(self.version, 1 | 2)
+            || (self.version == 1 && (!self.book.cards.is_empty() || self.book.plan.is_some()))
             || self.format != "CrabWriter"
             || self.markdown.len() != self.book.chapters.len()
             || self
@@ -63,7 +68,7 @@ fn validate(b: &Book) -> Result<()> {
 pub(super) fn native(p: &Path) -> bool {
     p.extension().is_some_and(|x| x.eq_ignore_ascii_case("cw"))
 }
-fn chapter_path(manifest: &Path, id: Id) -> PathBuf {
+pub(super) fn chapter_path(manifest: &Path, id: Id) -> PathBuf {
     manifest
         .with_file_name("chapters")
         .join(format!("{}.md", id.0))
@@ -84,6 +89,8 @@ impl Store {
     }
     pub fn create_book(&mut self, title: String, author: String, target: usize) -> Result<Book> {
         let b = Book {
+            plan: None,
+            cards: vec![],
             version: 1,
             id: Id::fresh(),
             title,
@@ -209,6 +216,9 @@ impl Store {
                 file.markdown
                     .entry(ch.id)
                     .or_insert_with(|| format!("# {}\n\n", ch.title));
+            }
+            if !b.cards.is_empty() || b.plan.is_some() {
+                file.version = 2;
             }
             file.book = b.clone();
             file.encode()?
@@ -348,10 +358,13 @@ impl Store {
             .map(|(_, text)| Document::parse(&text))
             .collect())
     }
-    pub fn copy_book(&self, path: &Path) -> Result<()> {
+    pub(super) fn package(&self) -> Result<String> {
         let mut file = Cw::new(self.active().ok_or(Error::Invalid("sin libro"))?.clone());
         file.markdown = self.texts(&[])?.into_iter().collect();
-        create_file(path, &file.encode()?)
+        file.encode()
+    }
+    pub fn copy_book(&self, path: &Path) -> Result<()> {
+        create_file(path, &self.package()?)
     }
     pub fn save_cw(&mut self, s: Snapshot, path: PathBuf) -> Result<Page> {
         let title = if s.doc.title.trim().is_empty() {
@@ -364,6 +377,8 @@ impl Store {
         };
         let id = Id::fresh();
         let mut file = Cw::new(Book {
+            plan: None,
+            cards: vec![],
             version: 1,
             id: Id::fresh(),
             title: title.clone(),

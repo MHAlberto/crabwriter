@@ -122,6 +122,7 @@ impl Writer {
         } else {
             caption(ui, "Escribe en el cuerpo para consultar las frecuencias.");
         }
+        self.advice_panel(ui);
         self.vocabulary(ui);
     }
     fn fortnight(&mut self, ui: &mut Ui, stats: &Summary, today: jiff::civil::Date) {
@@ -304,6 +305,7 @@ impl Writer {
                     ),
                 );
             }
+            self.annual(ui, days, &records, today);
             section(ui, "Origen del texto");
             numbers(
                 ui,
@@ -337,6 +339,9 @@ impl Writer {
                 }
             });
         } else {
+            if self.fields.scope != 1 {
+                self.calendar_plan(ui);
+            }
             self.calendar(ui, days);
         }
         if self.fields.scope == 0 {

@@ -6,6 +6,8 @@ use std::path::PathBuf;
 #[derive(Default, Clone, Debug, Serialize, Deserialize, PartialEq)]
 #[serde(default)]
 pub struct View {
+    pub workspace: Preferences,
+    pub annotations: Vec<Annotation>,
     pub spelling: SpellMode,
     pub typography: Typography,
     pub pinned: bool,
@@ -55,6 +57,8 @@ impl Typography {
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct Entry {
     #[serde(default)]
+    pub trashed: bool,
+    #[serde(default)]
     pub chapter: Option<Id>,
     #[serde(default)]
     pub words: Option<usize>,
@@ -70,6 +74,9 @@ pub struct Entry {
 #[derive(Debug, Default, Clone, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Catalog {
+    pub labels: std::collections::HashMap<Id, Labels>,
+    pub covers: std::collections::HashMap<std::path::PathBuf, Vec<u8>>,
+    pub backup: Option<PathBuf>,
     pub root: PathBuf,
     pub active_book: Option<PathBuf>,
     pub vocabulary: std::collections::BTreeMap<String, Meaning>,
@@ -111,8 +118,76 @@ pub enum Format {
     Docx,
     Epub,
 }
+#[derive(Default, Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(default)]
+pub struct Preferences {
+    pub tint: u8,
+    pub margin: u16,
+    pub pages: bool,
+    pub shelf: bool,
+    pub guided: bool,
+    pub work: u16,
+    pub rest: u16,
+    pub typeset: Print,
+}
+#[derive(Default, Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(default)]
+pub struct Print {
+    pub size: u8,
+    pub margin: u8,
+    pub font: u8,
+    pub cover: bool,
+    pub author: String,
+    pub title: String,
+}
+#[derive(Default, Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
+pub struct Labels {
+    pub folder: String,
+    pub tags: String,
+    pub collection: String,
+}
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
+pub struct Annotation {
+    pub start: usize,
+    pub quote: String,
+    pub text: String,
+}
+#[derive(Clone, Debug)]
+pub struct Hit {
+    pub path: PathBuf,
+    pub chapter: Option<Id>,
+    pub title: String,
+    pub excerpt: String,
+}
+#[derive(Clone, Debug)]
+pub struct Advice {
+    pub range: std::ops::Range<usize>,
+    pub rule: &'static str,
+    pub replacement: String,
+}
+#[derive(Debug)]
+pub struct Comparison {
+    pub old: Document,
+    pub changes: Vec<(char, String)>,
+    pub inserted: usize,
+    pub removed: usize,
+}
+pub struct Secret(pub String);
+impl std::fmt::Debug for Secret {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("[oculto]")
+    }
+}
 #[derive(Debug)]
 pub enum Task {
+    Label(Id, Labels),
+    Trash(Id),
+    FindAll(String),
+    Found(Hit),
+    Cover(bool),
+    Backup(bool),
+    Compare(PathBuf, Document),
+    Vault(Option<Id>, Secret),
     Resume,
     New,
     Open(Option<PathBuf>),
@@ -132,17 +207,18 @@ pub enum Task {
     UpdateBook(Book),
     AddChapter(String),
     OpenChapter(Id),
-    Export(Format, Document),
-    ExportBook(Format, Vec<Id>),
+    Export(Format, Document, Box<Print>),
+    ExportBook(Format, Vec<Id>, Box<Print>),
     Dictionary,
     Inspect(String),
     Learn(String, Meaning),
     WordList,
     Backups,
-    Restore(PathBuf),
 }
 #[derive(Debug)]
 pub enum Update {
+    Matches(String, Vec<Hit>, usize),
+    Compared(Box<Comparison>),
     Loaded(Page),
     Saved(Entry),
     Done,
@@ -155,10 +231,11 @@ pub enum Update {
     Dictionary(String, Vec<String>),
     Analysis(Analysis),
     Versions(Vec<PathBuf>),
-    Revision(Document),
 }
 #[derive(Debug, Default, Clone)]
 pub struct Analysis {
+    pub advice: Vec<Advice>,
+    pub dialogue: usize,
     pub characters: usize,
     pub compact: usize,
     pub lines: usize,
@@ -181,6 +258,7 @@ pub struct Request {
 }
 #[derive(Debug)]
 pub struct Reply {
+    pub backup_failed: bool,
     pub stamp: Stamp,
     pub result: Result<Update, Problem>,
 }
