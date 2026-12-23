@@ -512,14 +512,16 @@ fn dialogue_shortcuts_preserve_decomposed_text_and_undo() -> Result<(), Box<dyn 
     app.set_selection(11..11);
     let modifiers = Modifiers::COMMAND | Modifiers::SHIFT;
     let input = RawInput {
-        modifiers,
-        events: vec![Event::Key {
-            key: Key::A,
-            physical_key: Some(Key::Num2),
-            pressed: true,
-            repeat: false,
-            modifiers,
-        }],
+        events: vec![
+            Event::ModifiersChanged(modifiers),
+            Event::Key {
+                key: Key::A,
+                physical_key: Some(Key::Num2),
+                pressed: true,
+                repeat: false,
+                modifiers,
+            },
+        ],
         ..Default::default()
     };
     let _ = ctx.run_ui(input, |_| app.shortcuts(&ctx));
