@@ -2,6 +2,8 @@
 
 ## 0.2.0 · diálogo y puntuación
 
+GitHub Actions publicó los paquetes de Windows, Ubuntu y macOS universal como [v0.2.0](https://github.com/MHAlberto/crabwriter/releases/tag/v0.2.0). Las diez descargas coincidieron con la lista de huellas SHA-256 y con las huellas de GitHub. El ejecutor macOS Intel compiló y verificó el binario universal.
+
 En Windows se ejecutaron cargo xtask verify y las pruebas opcionales, incluida la exportación real con Typst. La prueba de diálogo simula un atajo con tecla física, convierte el guion inicial, añade comillas españolas sobre una selección que contiene Unicode descompuesto, verifica deshacer y comprueba dónde queda el cursor al insertar ¿?.
 
 El recorrido nativo se ejecutó con un perfil temporal y documentos de ejemplo. Se inspeccionaron el [menú Escritura](screenshots/escritura.png) y la barra de formato. La validación física de distribuciones de teclado y las pruebas prolongadas de diálogos siguen en el plan de mejoras.
