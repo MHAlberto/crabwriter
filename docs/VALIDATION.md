@@ -1,5 +1,11 @@
 # Validación · 13 de diciembre de 2026
 
+## 0.2.0 · diálogo y puntuación
+
+En Windows se ejecutaron cargo xtask verify y las pruebas opcionales, incluida la exportación real con Typst. La prueba de diálogo simula un atajo con tecla física, convierte el guion inicial, añade comillas españolas sobre una selección que contiene Unicode descompuesto, verifica deshacer y comprueba dónde queda el cursor al insertar ¿?.
+
+El recorrido nativo se ejecutó con un perfil temporal y documentos de ejemplo. Se inspeccionaron el [menú Escritura](screenshots/escritura.png) y la barra de formato. La validación física de distribuciones de teclado y las pruebas prolongadas de diálogos siguen en el plan de mejoras.
+
 ## 0.2.0-dev · publicación para Windows, Linux y macOS
 
 El 13 de diciembre se publicó [v0.2.0-dev](https://github.com/MHAlberto/crabwriter/releases/tag/v0.2.0-dev) desde el commit `dbef2aa`. Pasaron la [validación en tres sistemas](https://github.com/MHAlberto/crabwriter/actions/runs/49116754034), el [empaquetado y la auditoría](https://github.com/MHAlberto/crabwriter/actions/runs/49116774442) y la [publicación de la web](https://github.com/MHAlberto/crabwriter/actions/runs/49117571917). Tras el aviso de la primera auditoría se actualizó age a 0.13.0 y curve25519-dalek a 5.1.0.
