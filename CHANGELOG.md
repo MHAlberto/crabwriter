@@ -1,5 +1,12 @@
 # Historial
 
+## 0.2.0
+
+- Atajos, botones de formato y comandos para diálogo narrativo y puntuación en español.
+- Inicia un parlamento con raya o convierte un guion inicial simple o doble mediante una acción explícita.
+- Selecciona texto para añadir comillas españolas, interrogación o exclamación. Inserta también raya, guion, doble guion y puntos suspensivos.
+- Primera publicación oficial de la serie 0.2.
+
 ## 0.2.0-dev · versión preliminar
 
 - Comparación de revisiones, recuperación a Markdown, respaldo externo y copias de proyecto cifradas.

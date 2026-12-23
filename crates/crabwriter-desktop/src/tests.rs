@@ -487,3 +487,47 @@ fn pomodoro_preserves_focus_across_break_and_stop() -> Result<(), Box<dyn std::e
     assert!(app.modes.focus && app.studio.clock.until.is_none());
     Ok(())
 }
+
+#[test]
+fn dialogue_shortcuts_preserve_decomposed_text_and_undo() -> Result<(), Box<dyn std::error::Error>>
+{
+    let dir = tempfile::tempdir()?;
+    let ctx = Context::default();
+    let mut app = Writer::new(&ctx, Some(dir.path().into()))?;
+    wait(&mut app, &ctx);
+    let original = "  -- nin\u{303}o\n- ¿Vienes?\nA-B -- C";
+    app.body.replace(0..0, original, Origin::Typed);
+    let selection = 5..10;
+    app.set_selection(selection);
+    app.action(&ctx, Action::Dialogue);
+    assert_eq!(app.body.text(), "  —nin\u{303}o\n- ¿Vienes?\nA-B -- C");
+    app.set_selection(3..8);
+    app.action(&ctx, Action::SpanishQuotes);
+    assert_eq!(app.selected(), "nin\u{303}o");
+    assert_eq!(app.body.text(), "  —«nin\u{303}o»\n- ¿Vienes?\nA-B -- C");
+    app.action(&ctx, Action::Undo);
+    assert_eq!(app.body.text(), "  —nin\u{303}o\n- ¿Vienes?\nA-B -- C");
+    app.action(&ctx, Action::Undo);
+    assert_eq!(app.body.text(), original);
+    app.set_selection(11..11);
+    let modifiers = Modifiers::COMMAND | Modifiers::SHIFT;
+    let input = RawInput {
+        modifiers,
+        events: vec![Event::Key {
+            key: Key::A,
+            physical_key: Some(Key::Num2),
+            pressed: true,
+            repeat: false,
+            modifiers,
+        }],
+        ..Default::default()
+    };
+    let _ = ctx.run_ui(input, |_| app.shortcuts(&ctx));
+    assert_eq!(app.body.text(), "  -- nin\u{303}o\n—¿Vienes?\nA-B -- C");
+    app.set_selection(0..0);
+    app.action(&ctx, Action::Question);
+    assert_eq!(app.selection, 1..1);
+    assert!(app.body.text().starts_with("¿?"));
+
+    Ok(())
+}

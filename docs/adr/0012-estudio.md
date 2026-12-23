@@ -16,6 +16,10 @@ El trabajador de almacenamiento procesa búsqueda, comparación, miniaturas, res
 
 La voz y el ambiente tienen cada uno una tarea cancelable con una respuesta. La voz recibe texto por entrada estándar. La interfaz no lee archivos. Las sugerencias de ortografía se calculan por grupos de 32 y se conservan los rangos del cuerpo. Las reglas editoriales son heurísticas. El usuario elige cada cambio.
 
+## Puntuación narrativa
+
+La edición aplica signos Unicode al cuerpo con las operaciones de selección, sustitución y deshacer existentes. Abrir parlamento actúa sobre el párrafo actual y conserva la sangría. Los signos por pares conservan el fragmento seleccionado y colocan el cursor entre ambos si la selección está vacía. Los comandos respetan lectura, composición IME, reasignaciones de teclado y la salida F12 del compromiso.
+
 ## Límites
 
 Las copias independientes se conservan sin cuota global. Las estimaciones no contemplan el trabajo futuro de reescritura. Los folios del editor dependen del ajuste en pantalla. Las notas locales buscan la cita más cercana si cambió la posición. Una versión anterior del programa requiere datos compatibles. El instalador no revierte la base ni el formato de libro.

@@ -72,6 +72,14 @@ impl Writer {
     }
     pub(super) fn tools(&mut self, ui: &mut Ui) {
         self.clock_controls(ui);
+        egui::CollapsingHeader::new("Diálogo y puntuación en español").default_open(true).show(ui, |ui| {
+            desk::caption(ui, "Usa Abrir parlamento para insertar una raya al inicio del párrafo o convertir un guion inicial. Selecciona texto para rodearlo con comillas o signos.");
+            ui.add_enabled_ui(self.entry.is_some() && !self.modes.read && !self.composing, |ui| {
+                for a in [Dialogue, Dash, SpanishQuotes, Question, Exclamation, Ellipsis, Hyphen, DoubleHyphen] {
+                    self.row(ui, a, false);
+                }
+            });
+        });
         let m = self.modes;
         for (a, on) in [
             (Focus, m.focus),

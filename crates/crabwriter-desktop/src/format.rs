@@ -1,6 +1,51 @@
 use super::*;
 use crabwriter_editor::{byte, scalar};
 impl Writer {
+    pub(super) fn punctuate(&mut self, action: Action) {
+        use Action::*;
+        let selection = self.selection.clone();
+        match action {
+            Dialogue => {
+                let text = self.body.text();
+                let start = byte(text, selection.start);
+                let line_start = text[..start].rfind('\n').map_or(0, |end| end + 1);
+                let line = text[line_start..].split('\n').next().unwrap_or_default();
+                let trimmed = line.trim_start_matches([' ', '\t']);
+                let prefix = scalar(text, line_start + line.len() - trimmed.len());
+                let old = ["--", "-", "—"]
+                    .into_iter()
+                    .find(|mark| {
+                        trimmed
+                            .strip_prefix(mark)
+                            .is_some_and(|rest| *mark == "—" || !rest.starts_with('-'))
+                    })
+                    .map_or("", |mark| {
+                        &trimmed[..trimmed.len()
+                            - trimmed[mark.len()..].trim_start_matches([' ', '\t']).len()]
+                    });
+                let length = old.chars().count();
+                let move_cursor = |pos: usize| prefix + 1 + pos.saturating_sub(prefix + length);
+                self.set_selection(prefix..prefix + length);
+                self.substitute("—");
+                self.set_selection(move_cursor(selection.start)..move_cursor(selection.end));
+            }
+            SpanishQuotes | Question | Exclamation => {
+                let (left, right) = match action {
+                    SpanishQuotes => ("«", "»"),
+                    Question => ("¿", "?"),
+                    _ => ("¡", "!"),
+                };
+                let surround = format!("{left}{}{right}", self.selected());
+                self.substitute(&surround);
+                self.set_selection(selection.start + 1..selection.end + 1);
+            }
+            Dash => self.substitute("—"),
+            Hyphen => self.substitute("-"),
+            DoubleHyphen => self.substitute("--"),
+            Ellipsis => self.substitute("…"),
+            _ => {}
+        }
+    }
     pub(super) fn format_action(&mut self, action: Action) {
         use Action::*;
         self.body.boundary();

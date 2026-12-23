@@ -69,7 +69,22 @@ impl Writer {
     }
     pub(super) fn toolbar(&mut self, ui: &mut Ui, rect: Rect, floating: bool) {
         let actions = [
-            Bold, Italic, Strike, H1, H2, H3, Bullets, Numbers, Undo, Redo, Goal, Full, Find, Pin,
+            Bold,
+            Italic,
+            Strike,
+            H1,
+            H2,
+            H3,
+            Bullets,
+            Numbers,
+            Dialogue,
+            SpanishQuotes,
+            Undo,
+            Redo,
+            Goal,
+            Full,
+            Find,
+            Pin,
         ];
         let step = (rect.width() / actions.len() as f32).min(31.);
         let color = theme::ink(self.view.dark ^ floating);
@@ -215,6 +230,8 @@ fn glyph(ui: &mut Ui, r: Rect, a: Action, up: bool, color: Color32) -> egui::Res
                 }
             }
         }
+        Dialogue => line(-7., 0., 7., 0.),
+        SpanishQuotes => letter("«»", 16., 0., 0.),
         Find => {
             p.circle_stroke(c - vec2(1.5, 1.5), 5., stroke);
             line(2., 2., 7., 7.);

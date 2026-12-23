@@ -617,7 +617,7 @@ dependencies = [
 
 [[package]]
 name = "crabwriter-application"
-version = "0.2.0-dev"
+version = "0.2.0"
 dependencies = [
  "crabwriter-core",
  "crabwriter-editor",
@@ -626,7 +626,7 @@ dependencies = [
 
 [[package]]
 name = "crabwriter-core"
-version = "0.2.0-dev"
+version = "0.2.0"
 dependencies = [
  "jiff",
  "serde",
@@ -635,7 +635,7 @@ dependencies = [
 
 [[package]]
 name = "crabwriter-desktop"
-version = "0.2.0-dev"
+version = "0.2.0"
 dependencies = [
  "crabwriter-application",
  "crabwriter-core",
@@ -649,7 +649,7 @@ dependencies = [
 
 [[package]]
 name = "crabwriter-editor"
-version = "0.2.0-dev"
+version = "0.2.0"
 dependencies = [
  "proptest",
  "unicode-segmentation",
@@ -657,7 +657,7 @@ dependencies = [
 
 [[package]]
 name = "crabwriter-language"
-version = "0.2.0-dev"
+version = "0.2.0"
 dependencies = [
  "crabwriter-application",
  "spellbook",
@@ -667,7 +667,7 @@ dependencies = [
 
 [[package]]
 name = "crabwriter-runtime"
-version = "0.2.0-dev"
+version = "0.2.0"
 dependencies = [
  "crabwriter-application",
  "crabwriter-core",
@@ -687,7 +687,7 @@ dependencies = [
 
 [[package]]
 name = "crabwriter-storage"
-version = "0.2.0-dev"
+version = "0.2.0"
 dependencies = [
  "age",
  "crabwriter-application",
@@ -4444,7 +4444,7 @@ checksum = "e450f9b2ed1dff33c94c12589a87338689467b9c4f5d8a5710bd09a847d2c8a7"
 
 [[package]]
 name = "xtask"
-version = "0.2.0-dev"
+version = "0.2.0"
 dependencies = [
  "directories",
  "image",

@@ -11,6 +11,17 @@
 5. **Actividad.** Abre el calendario con el contador. Fija metas diaria y semanal en Todo y filtra por fecha, documento o proyecto abierto. La actividad ordinaria se divide a medianoche. Un compromiso se atribuye al día en que termina.
 6. **Distribución.** Cada plataforma tiene instalador, alternativa portátil y descargador de consola con verificación SHA-256. La [web](https://mhalberto.github.io/crabwriter/) muestra los tamaños publicados y capturas reales de la aplicación.
 
+## Escritura narrativa en español
+
+| En 0.2.0 | Mejora por validar |
+| --- | --- |
+| Convertir - y -- al comienzo de un parlamento con un comando deliberado | Conversión automática opcional con pruebas de listas Markdown, separadores, pegado e IME |
+| Añadir rayas de inciso, «comillas», ¿preguntas?, ¡exclamaciones! y puntos suspensivos | Revisar las rayas de inciso y los signos desparejados mediante avisos que el autor pueda descartar |
+| Usar el menú Escritura, la barra de formato y atajos reasignables | Validar los atajos con distribuciones físicas de teclado de México, España e internacional |
+| Mantener una sola copia editable en Unicode | Verificar el resultado con diálogos largos en DOCX, EPUB y lectores independientes |
+
+La [RAE](https://www.rae.es/dpd/raya) documenta cuándo unir la raya a la intervención y cómo puntuar los incisos. Las [comillas angulares](https://www.rae.es/dpd/comillas) y los [signos de apertura](https://www.rae.es/dpd/interrogaci%C3%B3n%20y%20exclamaci%C3%B3n) se insertan como caracteres del manuscrito.
+
 ## Avance en 0.2.0-dev
 
 | Área | Disponible para probar | Validación pendiente |

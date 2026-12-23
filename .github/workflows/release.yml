@@ -97,4 +97,8 @@ jobs:
           test "$(find . -type f | wc -l)" -eq 10
           sha256sum * > SHA256SUMS.txt
           sha256sum -c SHA256SUMS.txt
-          gh release create "v$version" * --prerelease --target "$GITHUB_SHA" --title "CrabWriter $version" --notes-file ../installer/NOTAS.md
+          channel=(--latest)
+          if [[ "$version" == *-* ]]; then
+            channel=(--prerelease --latest=false)
+          fi
+          gh release create "v$version" * "${channel[@]}" --target "$GITHUB_SHA" --title "CrabWriter $version" --notes-file ../installer/NOTAS.md

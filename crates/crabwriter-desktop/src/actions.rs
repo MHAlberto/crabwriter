@@ -18,6 +18,14 @@ pub(super) enum Action {
     H2,
     H3,
     Bullets,
+    Dialogue,
+    Dash,
+    Hyphen,
+    DoubleHyphen,
+    SpanishQuotes,
+    Question,
+    Exclamation,
+    Ellipsis,
     Numbers,
     Pin,
     Library,
@@ -48,6 +56,28 @@ pub(super) enum Action {
     Menu,
 }
 use Action::*;
+impl Action {
+    fn punctuation(self) -> bool {
+        matches!(
+            self,
+            Dialogue
+                | Dash
+                | SpanishQuotes
+                | Question
+                | Exclamation
+                | Ellipsis
+                | Hyphen
+                | DoubleHyphen
+        )
+    }
+    fn edits_body(self) -> bool {
+        self.punctuation()
+            || matches!(
+                self,
+                Undo | Redo | Bold | Italic | Strike | H1 | H2 | H3 | Bullets | Numbers
+            )
+    }
+}
 pub(super) const COMMANDS: &[(Action, &str, &str)] = &[
     (Menu, "Menú", "M"),
     (Notes, "Notas al margen", "+C"),
@@ -77,6 +107,14 @@ pub(super) const COMMANDS: &[(Action, &str, &str)] = &[
     (H3, "Encabezado 3", "3"),
     (Bullets, "Lista con viñetas", "8"),
     (Numbers, "Lista numerada", "7"),
+    (Dialogue, "Abrir parlamento con raya —", "+2"),
+    (Dash, "Insertar raya —", "+3"),
+    (SpanishQuotes, "Comillas españolas « »", "+4"),
+    (Question, "Interrogación ¿ ?", "+5"),
+    (Exclamation, "Exclamación ¡ !", "+6"),
+    (Ellipsis, "Puntos suspensivos …", "+7"),
+    (Hyphen, "Insertar guion -", "+8"),
+    (DoubleHyphen, "Insertar doble guion --", "+9"),
     (Pin, "Fijar barra de formato", "+K"),
     (Styled, "Estilo Markdown", "+D"),
     (Minimal, "Minimalista", "+M"),
@@ -101,15 +139,19 @@ impl Writer {
             .get(&format!("{a:?}"))
             .cloned()
             .unwrap_or_else(|| {
-                COMMANDS
-                    .iter()
-                    .find(|c| c.0 == a)
-                    .map_or("", |c| c.2)
-                    .to_owned()
+                let default = COMMANDS.iter().find(|c| c.0 == a).map_or("", |c| c.2);
+                if a.punctuation() && self.view.keys.values().any(|assigned| assigned == default) {
+                    String::new()
+                } else {
+                    default.to_owned()
+                }
             })
     }
     pub(super) fn shortcut_label(&self, a: Action) -> String {
         let k = self.key(a);
+        if k.is_empty() {
+            return "Sin atajo".into();
+        }
         if k == "F11" {
             return k;
         }
@@ -205,21 +247,13 @@ impl Writer {
             return;
         }
         for &(a, _, _) in COMMANDS {
-            if self.session.running()
-                && !matches!(
-                    a,
-                    Undo | Redo | Bold | Italic | Strike | H1 | H2 | H3 | Bullets | Numbers | Save
-                )
-            {
+            if self.session.running() && a != Save && !a.edits_body() {
                 continue;
             }
             if (title
                 || self.sheet != Sheet::None
                 || ctx.memory(|m| m.has_focus(egui::Id::new(("note", self.generation)))))
-                && matches!(
-                    a,
-                    Undo | Redo | Bold | Italic | Strike | H1 | H2 | H3 | Bullets | Numbers
-                )
+                && a.edits_body()
             {
                 continue;
             }
@@ -235,7 +269,23 @@ impl Writer {
                 Modifiers::COMMAND
             };
             if ctx.input_mut(|i| {
-                i.modifiers.shift == mods.shift && !i.modifiers.alt && i.consume_key(mods, k)
+                if i.modifiers.shift != mods.shift || i.modifiers.alt {
+                    return false;
+                }
+                if i.consume_key(mods, k) {
+                    return true;
+                }
+                // Algunas distribuciones envían el signo impreso sobre la tecla numérica.
+                let use_digit = a.punctuation() && key.as_bytes().last().is_some_and(u8::is_ascii_digit)
+                    && key.trim_start_matches('+').len() == 1;
+                if use_digit && let Some(event) = i.events.iter().position(|event| {
+                    matches!(event, egui::Event::Key {physical_key:Some(digit),pressed:true,modifiers,..}
+                        if *digit == k && modifiers.command && modifiers.shift==mods.shift && !modifiers.alt)
+                }) {
+                    i.events.remove(event);
+                    return true;
+                }
+                false
             }) {
                 self.action(ctx, a);
                 break;
@@ -261,12 +311,7 @@ impl Writer {
         }
     }
     pub(super) fn action(&mut self, ctx: &Context, a: Action) {
-        if self.session.running()
-            && !matches!(
-                a,
-                Undo | Redo | Bold | Italic | Strike | H1 | H2 | H3 | Bullets | Numbers | Save
-            )
-        {
+        if self.session.running() && a != Save && !a.edits_body() {
             return;
         }
         self.studio.lookup = None;
@@ -305,6 +350,16 @@ impl Writer {
                 if !self.modes.read && !self.modes.draft && !self.composing =>
             {
                 self.format_action(a)
+            }
+            a if a.punctuation()
+                && self.entry.is_some()
+                && !self.modes.read
+                && !self.composing
+                && !self.loading
+                && !self.closing
+                && self.next.is_none() =>
+            {
+                self.punctuate(a);
             }
             Pin => self.view.pinned = !self.view.pinned,
             Find | Replace => {

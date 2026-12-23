@@ -40,6 +40,17 @@ Fija una fecha de entrega y los días que puedes escribir. El calendario calcula
 
 **[Explorar la galería completa →](docs/GALERIA.md)**
 
+## Escribir diálogo en español
+
+Abre **Escritura → Diálogo y puntuación en español** o busca los comandos en la paleta. Los atajos usan Ctrl en Windows y Linux y ⌘ en macOS. Puedes reasignarlos en Atajos.
+
+- **Ctrl+Mayús+2** inicia un parlamento con raya. Si la línea empieza por - o --, convierte ese prefijo al pulsar el atajo. La raya se une a la primera palabra.
+- **Ctrl+Mayús+3** inserta una raya en el cursor. Puedes usarla para las intervenciones del narrador, como en «—¿Vienes? —preguntó Inés».
+- **Ctrl+Mayús+4** rodea la selección con comillas españolas. Si no seleccionas texto, el cursor queda entre « y ».
+- **Ctrl+Mayús+5** y **Ctrl+Mayús+6** insertan los pares ¿? y ¡!. **Ctrl+Mayús+7** inserta … y **Ctrl+Mayús+8** y **Ctrl+Mayús+9** insertan - y --.
+
+Cada comando se puede deshacer. Los guiones que escribes normalmente conservan su función en listas Markdown y palabras compuestas.
+
 ## Empezar con CrabWriter
 
 1. [Elige tu instalador o paquete portátil](https://mhalberto.github.io/crabwriter/#descargas). En [GitHub Releases](https://github.com/MHAlberto/crabwriter/releases) encontrarás los archivos y sus huellas SHA-256.
@@ -47,7 +58,7 @@ Fija una fecha de entrega y los días que puedes escribir. El calendario calcula
 3. Pulsa **Ctrl+M** para abrir el menú y **Esc** para volver a la hoja. El autoguardado modifica el archivo abierto. Usa **Ctrl+Shift+S** para trabajar sobre una copia.
 
 > [!IMPORTANT]
-> **Versión preliminar 0.2.0-dev.** Antes de actualizar, cierra la aplicación y [respalda el perfil y tus libros](docs/STORAGE.md). Esta versión migra el perfil al esquema 6. Las versiones anteriores no podrán abrirlo. Solo las copias **.cw.age** están cifradas. Los instaladores aún carecen de firma de distribución y notarización.
+> **Versión 0.2.0.** Antes de actualizar, cierra la aplicación y [respalda el perfil y tus libros](docs/STORAGE.md). Esta versión migra el perfil al esquema 6. Las versiones anteriores no podrán abrirlo. Solo las copias **.cw.age** están cifradas. Los instaladores aún carecen de firma de distribución y notarización.
 
 <details>
 <summary><strong>Manual de uso y atajos de teclado</strong></summary>
