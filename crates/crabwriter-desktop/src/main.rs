@@ -13,6 +13,8 @@ mod drawer;
 mod format;
 mod page;
 mod panels;
+mod pictures;
+mod preferences;
 mod reports;
 mod session;
 mod shelf;
@@ -132,6 +134,7 @@ struct Fields {
 struct Writer {
     studio: studio::Studio,
     proof: spelling::Proof,
+    pictures: pictures::Pictures,
     updater: updates::Updater,
     integrated: bool,
     worker: Worker,
@@ -198,6 +201,7 @@ impl Writer {
         let mut app = Self {
             studio: Default::default(),
             proof: Default::default(),
+            pictures: Default::default(),
             updater: Default::default(),
             integrated: titlebar::integrated(),
             worker,
@@ -263,7 +267,6 @@ impl Writer {
         Snapshot {
             doc,
             view: self.view.clone(),
-            counts: self.body.counts(),
         }
     }
     fn touch(&mut self) {
@@ -351,6 +354,7 @@ impl Writer {
                     self.loading = false;
                     self.generation += 1;
                     self.studio.clear_document();
+                    self.pictures = Default::default();
                     self.proof.reset();
                     self.proof.clear_ignored();
                     self.dirty = Dirty::default();
@@ -569,6 +573,7 @@ impl Writer {
         }
         self.roll_day(jiff::Zoned::now().date());
         self.shortcuts(&ctx);
+        self.update_pictures(&ctx);
         if self.sheet != Sheet::Menu {
             self.studio.secret.clear();
             self.studio.repeat.clear();

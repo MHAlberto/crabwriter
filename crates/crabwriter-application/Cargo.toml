@@ -11,5 +11,4 @@ workspace=true
 
 [dependencies]
 crabwriter-core={path="../crabwriter-core"}
-crabwriter-editor={path="../crabwriter-editor"}
 serde.workspace=true

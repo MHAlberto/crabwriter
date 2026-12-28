@@ -87,6 +87,14 @@ impl eframe::App for Walk {
             "plan",
             "entrega",
             "revision-comparada",
+            "apariencia-noche",
+            "compromiso-noche",
+            "ortografia-vacia",
+            "ortografia-noche",
+            "ilustracion",
+            "apariencia-compacta",
+            "compromiso-compacto",
+            "contexto",
         ];
         if self.step >= names.len() {
             self.app.allow_close = true;
@@ -302,12 +310,68 @@ impl eframe::App for Walk {
                         a.send(Task::Compare(p.clone(), a.snapshot().doc));
                     }
                 }
+                56 => {
+                    a.notice.clear();
+                    a.view.dark = true;
+                    a.view.workspace.pages = false;
+                    a.action(&ctx, Action::Settings);
+                }
+                57 => a.action(&ctx, Action::Goal),
+                58 => {
+                    a.body = Buffer::new(String::new());
+                    a.touch();
+                    a.action(&ctx, Action::Spell);
+                }
+                59 => {
+                    a.body=Buffer::new("—¿Que hora es?\n—Las cinco. El arbol ya da sombra.\nTu eres quien escribe la historia.".into());
+                    a.touch();
+                    a.action(&ctx, Action::Spell);
+                }
+                60 => {
+                    a.view.workspace.tint = 0;
+                    a.view.dark = false;
+                    a.body =
+                        Buffer::new("—¿Qué hora es?\n—Las cinco. El árbol ya da sombra.\n".into());
+                    a.touch();
+                    let end = a.body.text().chars().count();
+                    a.set_selection(end..end);
+                    let im =
+                        image::load_from_memory(include_bytes!("../../../assets/brand/icon.png"))
+                            .unwrap()
+                            .thumbnail(240, 240)
+                            .into_rgba8();
+                    let pic = crabwriter_runtime::pictures::encode(
+                        im.width(),
+                        im.height(),
+                        im.into_raw(),
+                    )
+                    .unwrap();
+                    a.insert_picture(a.stamp(), a.selection.clone(), pic);
+                    a.substitute("«Un cuaderno abierto y una pluma».");
+                    a.set_selection(0..0);
+                    a.restore = true;
+                    a.view.scroll = 0.;
+                }
+                61 => {
+                    ctx.send_viewport_cmd(ViewportCommand::InnerSize(egui::vec2(430., 640.)));
+                    a.action(&ctx, Action::Settings);
+                }
+                62 => a.action(&ctx, Action::Goal),
+                63 => {
+                    ctx.send_viewport_cmd(ViewportCommand::InnerSize(egui::vec2(1080., 800.)));
+                    a.view.dark = true;
+                    a.body=Buffer::new("—¿Que hora es?\n—Las cinco. El arbol ya da sombra.\nTu eres quien escribe la historia.".into());
+                    a.touch();
+                    a.changed = Instant::now() - Duration::from_secs(1);
+                    a.set_selection(0..0);
+                }
                 _ => (),
             }
         }
         self.frame += 1;
         assert!(self.app.error.is_empty(), "{}", self.app.error);
         if (self.app.sheet != Sheet::Spell || self.app.spelling_ready())
+            && (self.step != 63 || self.app.marks_visible())
             && self.frame >= 6
             && self.entered.elapsed() >= Duration::from_millis(320)
             && self.app.busy == 0

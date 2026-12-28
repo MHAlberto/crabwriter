@@ -2,6 +2,7 @@ pub mod media;
 mod office;
 mod output;
 mod pdf;
+pub mod pictures;
 pub mod updates;
 use crabwriter_application::{Format, Problem, Reply, Request, Task, Update};
 use crabwriter_storage::{Store, create_file};

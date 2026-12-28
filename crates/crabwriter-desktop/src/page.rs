@@ -199,6 +199,8 @@ impl Writer {
                     }
                     let modes = self.modes;
                     let cursor = self.view.cursor;
+                    let gap = (size * self.view.typography.paragraph as f32 / 100.).round();
+                    let mut drawings = vec![];
                     let mut layout = |ui: &egui::Ui, t: &dyn TextBuffer, max: f32| {
                         let mut job = LayoutJob::default();
                         job.wrap.max_width = max;
@@ -264,6 +266,10 @@ impl Writer {
                                         f.italics = true;
                                     }
                                 }
+                                if crabwriter_core::picture_ref(line).is_some() {
+                                    f.font_id = egui::FontId::proportional(13.);
+                                    f.color = theme::quiet(dark);
+                                }
                                 if modes.styled && !modes.draft {
                                     inline(&mut job, &text[a..b], f);
                                 } else {
@@ -276,7 +282,9 @@ impl Writer {
                         if text.is_empty() {
                             job.append("", 0., format(ink));
                         }
-                        ui.fonts_mut(|fonts| fonts.layout_job(job))
+                        let mut galley = ui.fonts_mut(|fonts| fonts.layout_job(job));
+                        self.pictures.arrange(&mut galley, gap, max, &mut drawings);
+                        galley
                     };
                     let editor = |b: &mut dyn TextBuffer| {
                         TextEdit::multiline(b)
@@ -304,6 +312,14 @@ impl Writer {
                         })
                     };
                     out.state.clear_undoer();
+                    for (rect, texture) in drawings {
+                        ui.painter().image(
+                            texture,
+                            rect.translate(out.galley_pos.to_vec2()),
+                            egui::Rect::from_min_max(egui::Pos2::ZERO, egui::pos2(1., 1.)),
+                            egui::Color32::WHITE,
+                        );
+                    }
                     if separate {
                         self.body.boundary();
                     }
@@ -382,7 +398,7 @@ impl Writer {
                                 if !ui.clip_rect().intersects(line) {
                                     continue;
                                 }
-                                spelling::wave(ui, line, size);
+                                spelling::wave(ui, line, size, issue.rule.is_some());
                                 if ui.input(|i| {
                                     i.pointer.secondary_clicked()
                                         && i.pointer.interact_pos().is_some_and(|p| {

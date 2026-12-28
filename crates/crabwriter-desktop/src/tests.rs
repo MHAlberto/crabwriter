@@ -35,6 +35,67 @@ fn key(key: Key) -> Event {
     }
 }
 #[test]
+fn picture_survives_undo_and_restart_and_rejects_late_paste()
+-> Result<(), Box<dyn std::error::Error>> {
+    let dir = tempfile::tempdir()?;
+    let ctx = Context::default();
+    let mut app = Writer::new(&ctx, Some(dir.path().into()))?;
+    wait(&mut app, &ctx);
+    let stale = app.stamp();
+    app.substitute("nin\u{303}o");
+    let pic = crabwriter_runtime::pictures::encode(2, 2, vec![122; 16]).unwrap();
+    app.insert_picture(stale, app.selection.clone(), pic.clone());
+    assert!(app.doc.pictures.is_empty());
+    app.insert_picture(app.stamp(), app.selection.clone(), pic.clone());
+    let saved = app.snapshot().doc.markdown();
+    assert!(saved.contains("data:image/png;base64,"));
+    app.action(&ctx, Action::Undo);
+    assert_eq!(app.snapshot().doc.markdown(), "nin\u{303}o");
+    app.action(&ctx, Action::Redo);
+    assert_eq!(app.snapshot().doc.markdown(), saved);
+    app.request_close(&ctx);
+    wait(&mut app, &ctx);
+    drop(app);
+    let mut app = Writer::new(&ctx, Some(dir.path().into()))?;
+    wait(&mut app, &ctx);
+    assert_eq!(app.doc.pictures, vec![pic]);
+    assert_eq!(app.snapshot().doc.markdown(), saved);
+    Ok(())
+}
+#[test]
+fn text_paste_and_commitment_do_not_request_an_image() -> Result<(), Box<dyn std::error::Error>> {
+    let dir = tempfile::tempdir()?;
+    let ctx = Context::default();
+    let mut app = Writer::new(&ctx, Some(dir.path().into()))?;
+    wait(&mut app, &ctx);
+    draw(
+        &mut app,
+        &ctx,
+        vec![Event::Paste("Una línea\nOtra línea".into())],
+    );
+    draw(
+        &mut app,
+        &ctx,
+        vec![Event::Key {
+            key: Key::V,
+            physical_key: Some(Key::V),
+            pressed: false,
+            repeat: false,
+            modifiers: Modifiers::COMMAND,
+        }],
+    );
+    assert_eq!(app.body.text(), "Una línea\nOtra línea");
+    assert!(app.notice.is_empty());
+    let pic = crabwriter_runtime::pictures::encode(1, 1, vec![100; 4]).unwrap();
+    app.action(&ctx, Action::Goal);
+    app.begin(&ctx);
+    app.insert_picture(app.stamp(), app.selection.clone(), pic);
+    assert!(app.doc.pictures.is_empty());
+    draw(&mut app, &ctx, vec![key(Key::F12)]);
+    assert!(!app.session.running());
+    Ok(())
+}
+#[test]
 fn real_widget_and_reopen() -> Result<(), Box<dyn std::error::Error>> {
     let dir = tempfile::tempdir()?;
     let ctx = Context::default();

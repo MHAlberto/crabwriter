@@ -26,7 +26,14 @@ impl Writer {
             return;
         }
         let wake = ctx.clone();
-        match Playback::start(text.to_owned(), None, move || wake.request_repaint()) {
+        let spoken = text
+            .split_inclusive('\n')
+            .map(|line| {
+                crabwriter_core::picture_ref(line)
+                    .map_or_else(|| line.to_owned(), |(alt, _)| format!("{alt}\n"))
+            })
+            .collect();
+        match Playback::start(spoken, None, move || wake.request_repaint()) {
             Ok(player) => self.studio.voice = Some(player),
             Err(_) => self.error = "No se pudo iniciar el lector.".into(),
         }

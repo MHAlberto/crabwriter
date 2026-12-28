@@ -1,5 +1,13 @@
 # Historial
 
+## 0.3.0
+
+- Espaciado entre párrafos independiente, con vista previa en Apariencia y migración respaldada del perfil al esquema 7.
+- Imágenes PNG integradas en la hoja, el archivo .cw, Markdown y las exportaciones ilustradas.
+- Ortografía con revisión contextual local en amarillo y propuestas ordenadas por similitud de acentos.
+- Metas rápidas en Compromiso, revisión de la búsqueda y controles adaptables a ventanas estrechas.
+- Se retiró el contador sin uso de las instantáneas de guardado y la dependencia de application sobre editor.
+
 ## 0.2.0
 
 - Atajos, botones de formato y comandos para diálogo narrativo y puntuación en español.

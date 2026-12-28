@@ -1,8 +1,19 @@
-# CrabWriter en 20 capturas
+# CrabWriter en 26 capturas
 
 [Volver a la portada](../README.md) · [Descargar](https://mhalberto.github.io/crabwriter/#descargas) · [Proyecto de ejemplo](../examples/Mi%20primer%20libro.cw)
 
-Un recorrido por CrabWriter 0.2.0-dev en Windows. Las capturas muestran «La casa del viento» en un perfil de prueba. Selecciona cualquier imagen para verla a tamaño completo.
+Un recorrido por CrabWriter 0.3.0 en Windows. Las capturas muestran «La casa del viento» en un perfil de prueba. Selecciona cualquier imagen para verla a tamaño completo.
+
+## Novedades de la 0.3
+
+<table>
+<tr><td width="50%"><a href="screenshots/apariencia-noche.png"><img src="screenshots/apariencia-noche.png" width="100%" alt="Apariencia con muestra de diálogo"></a><br><strong>Apariencia con muestra de diálogo</strong></td>
+<td width="50%"><a href="screenshots/compromiso-noche.png"><img src="screenshots/compromiso-noche.png" width="100%" alt="Compromiso y metas rápidas"></a><br><strong>Compromiso y metas rápidas</strong></td></tr>
+<tr><td width="50%"><a href="screenshots/ortografia-noche.png"><img src="screenshots/ortografia-noche.png" width="100%" alt="Revisión por contexto"></a><br><strong>Revisión por contexto</strong></td>
+<td width="50%"><a href="screenshots/ilustracion.png"><img src="screenshots/ilustracion.png" width="100%" alt="Ilustración entre párrafos"></a><br><strong>Ilustración entre párrafos</strong></td></tr>
+<tr><td width="50%"><a href="screenshots/contexto.png"><img src="screenshots/contexto.png" width="100%" alt="Subrayados de ortografía y contexto"></a><br><strong>Subrayados de ortografía y contexto</strong></td>
+<td width="50%"><a href="screenshots/ortografia-vacia.png"><img src="screenshots/ortografia-vacia.png" width="100%" alt="Ortografía en una hoja nueva"></a><br><strong>Ortografía en una hoja nueva</strong></td></tr>
+</table>
 
 ## Escribir y concentrarse
 

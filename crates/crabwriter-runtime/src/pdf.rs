@@ -80,6 +80,24 @@ mod tests {
     use super::*;
     #[test]
     #[ignore = "requiere el compilador Typst en PATH"]
+    fn typst_with_image() -> io::Result<()> {
+        let p = crate::pictures::encode(20, 15, vec![120; 1200]).unwrap();
+        let mut doc = crabwriter_core::Document::parse(&format!("![Imagen][cw-{}]", p.key));
+        doc.pictures.push(p);
+        let source = crate::output::render(
+            &[doc],
+            crabwriter_application::Format::Pdf,
+            &Default::default(),
+        );
+        assert!(source.contains("image(bytes("));
+        let dir = tempfile::tempdir()?;
+        let path = dir.path().join("imagen.pdf");
+        compile(&source, &path)?;
+        assert!(fs::read(&path)?.windows(6).any(|w| w == b"/Image"));
+        Ok(())
+    }
+    #[test]
+    #[ignore = "requiere el compilador Typst en PATH"]
     fn typst_literal() -> io::Result<()> {
         use crabwriter_application::Format;
         use crabwriter_core::Document;

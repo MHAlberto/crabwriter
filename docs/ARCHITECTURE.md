@@ -7,11 +7,13 @@ desktop     -> application, core, editor, runtime
 runtime     -> application, core, language, storage
 language    -> application
 storage     -> application, core, editor
-application -> core, editor
+application -> core
 editor      -> sin dependencias internas
 core        -> sin dependencias internas
 xtask       -> sin dependencias internas
 ```
+
+El [ADR 0013](adr/0013-escritura.md) describe los cambios de la 0.3. Las instantáneas contienen el documento y su vista. El trabajador calcula la extensión del texto al guardarlo. Los contadores de sesión se envían con el registro de actividad.
 
 ## Responsabilidades
 

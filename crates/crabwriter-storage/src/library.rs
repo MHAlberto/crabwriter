@@ -71,12 +71,17 @@ impl Store {
             if trash.contains(&(p, id)) || hits.len() >= 200 {
                 return;
             }
-            if let Some(line) = source.lines().find(|l| l.to_lowercase().contains(&needle)) {
+            let doc = Document::parse(source);
+            if let Some(line) = doc
+                .source()
+                .lines()
+                .find(|l| l.to_lowercase().contains(&needle))
+            {
                 let lower = line.to_lowercase();
                 let offset = lower
                     .find(&needle)
                     .map_or(0, |i| lower[..i].chars().count().saturating_sub(36));
-                let title = Document::parse(source).title;
+                let title = doc.title;
                 hits.push(Hit {
                     path: p.clone(),
                     chapter: id,
@@ -125,8 +130,8 @@ impl Store {
         let old = self.revision(path)?;
         let mut changes = vec![];
         let (mut inserted, mut removed) = (0, 0);
-        let a = old.markdown();
-        let b = now.markdown();
+        let a = old.source();
+        let b = now.source();
         let diff = TextDiff::configure()
             .timeout(std::time::Duration::from_millis(400))
             .diff_lines(&a, &b);
