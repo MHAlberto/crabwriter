@@ -21,9 +21,7 @@ impl Writer {
         self.header(ui);
         let progress = self.session.running() && self.goal.show_progress;
         let timed = !self.session.running()
-            && (self.studio.clock.until.is_some()
-                || self.studio.voice.is_some()
-                || self.studio.ambience.is_some());
+            && (self.studio.voice.is_some() || self.studio.ambience.is_some());
         if progress
             || timed
             || !self.error.is_empty()

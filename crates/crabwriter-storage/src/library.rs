@@ -1,5 +1,5 @@
 use super::*;
-use crabwriter_application::{Comparison, Hit, Labels};
+use crabwriter_application::{Comparison, Hit, Labels, WordDiff};
 use similar::{ChangeTag, TextDiff};
 use std::collections::HashSet;
 impl Store {
@@ -132,9 +132,8 @@ impl Store {
         let (mut inserted, mut removed) = (0, 0);
         let a = old.source();
         let b = now.source();
-        let diff = TextDiff::configure()
-            .timeout(std::time::Duration::from_millis(400))
-            .diff_lines(&a, &b);
+        let deadline = std::time::Instant::now() + std::time::Duration::from_millis(400);
+        let diff = TextDiff::configure().deadline(deadline).diff_lines(&a, &b);
         for line in diff.iter_all_changes() {
             let tag = match line.tag() {
                 ChangeTag::Equal => continue,
@@ -159,6 +158,8 @@ impl Store {
             }
         }
         Ok(Comparison {
+            revision: path.to_owned(),
+            words: word_diff(&diff, deadline),
             old,
             changes,
             inserted,
@@ -225,4 +226,69 @@ impl Store {
         }
         Ok(())
     }
+}
+// Compara únicamente los bloques de líneas cambiados. Los límites afectan
+// al resumen en pantalla, nunca al original que se exporta o restaura.
+fn word_diff(lines: &TextDiff<'_, '_, '_, str>, deadline: std::time::Instant) -> WordDiff {
+    use similar::DiffTag;
+    use unicode_segmentation::UnicodeSegmentation;
+    let mut out = WordDiff::default();
+    let mut budget = 256 * 1024usize;
+    let mut display = 24_000usize;
+    for op in lines.ops().iter().filter(|op| op.tag() != DiffTag::Equal) {
+        let a = &lines.old_slices()[op.old_range()];
+        let b = &lines.new_slices()[op.new_range()];
+        let bytes = a.iter().chain(b).map(|s| s.len()).sum::<usize>();
+        if bytes > budget || std::time::Instant::now() >= deadline {
+            out.truncated = true;
+            break;
+        }
+        budget -= bytes;
+        let (a, b) = (a.concat(), b.concat());
+        let a = a.split_word_bounds().collect::<Vec<_>>();
+        let b = b.split_word_bounds().collect::<Vec<_>>();
+        let words = TextDiff::configure().deadline(deadline).diff_slices(&a, &b);
+        if std::time::Instant::now() >= deadline {
+            out.truncated = true;
+            break;
+        }
+        for group in words.grouped_ops(24) {
+            let mut spans = Vec::<(char, String)>::new();
+            for change in group.iter().flat_map(|op| words.iter_changes(op)) {
+                let value = change.value();
+                let tag = match change.tag() {
+                    ChangeTag::Equal => ' ',
+                    ChangeTag::Insert => {
+                        out.added += crabwriter_editor::words(value);
+                        '+'
+                    }
+                    ChangeTag::Delete => {
+                        out.removed += crabwriter_editor::words(value);
+                        '−'
+                    }
+                };
+                if value.len() > display || out.excerpts.len() >= 80 {
+                    out.truncated = true;
+                    display = 0;
+                    continue;
+                }
+                display -= value.len();
+                if let Some((_, s)) = spans.last_mut().filter(|(kind, _)| *kind == tag) {
+                    s.push_str(value);
+                } else {
+                    spans.push((tag, value.to_owned()));
+                }
+            }
+            if !spans.is_empty() {
+                if group.first().is_some_and(|op| op.old_range().start > 0) {
+                    spans.insert(0, (' ', "… ".into()));
+                }
+                if group.last().is_some_and(|op| op.old_range().end < a.len()) || display == 0 {
+                    spans.push((' ', " …".into()));
+                }
+                out.excerpts.push(spans);
+            }
+        }
+    }
+    out
 }

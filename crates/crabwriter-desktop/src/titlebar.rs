@@ -295,6 +295,19 @@ impl Writer {
                     let stats = Rect::from_min_size(pos2(end, row.top() + 5.), vec2(metrics, 38.));
                     self.status_button(ui, stats, available);
                     let left = x.max(start);
+                    if end - left >= 110. {
+                        let timer_width = if end - left < 195. {
+                            34.
+                        } else if self.studio.clock.until.is_some() && end - left >= 250. {
+                            164.
+                        } else {
+                            92.
+                        };
+                        end -= timer_width;
+                        let timer =
+                            Rect::from_min_size(pos2(end, row.top() + 8.), vec2(timer_width, 32.));
+                        self.time_button(ui, timer, available);
+                    }
                     let max = (end - left - 40.).max(40.);
                     let id = egui::Id::new(("title", self.generation));
                     let font = theme::face(self.view.font, if compact { 16. } else { 19. });

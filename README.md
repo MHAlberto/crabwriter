@@ -5,7 +5,7 @@
 <p align="center"><strong>Escribe a tu ritmo.</strong> Organiza capítulos, revisa en español de México y conserva tus libros en tu equipo.</p>
 <p align="center">
   <a href="https://mhalberto.github.io/crabwriter/#descargas"><strong>Descargar para Windows, Linux y macOS</strong></a> &nbsp;·&nbsp;
-  <a href="docs/GALERIA.md">Ver 26 capturas</a> &nbsp;·&nbsp;
+  <a href="docs/GALERIA.md">Ver 28 capturas</a> &nbsp;·&nbsp;
   <a href="CHANGELOG.md">Novedades</a>
 </p>
 
@@ -18,7 +18,25 @@
 
 CrabWriter abre una hoja en blanco o el último capítulo que estabas escribiendo. Funciona sin cuenta, sin conexión y sin telemetría. Puedes guardar un libro completo en un archivo **.cw** o trabajar directamente con Markdown y texto plano.
 
-## Novedades de la 0.3
+## Tiempo de escritura en la 0.3.5
+
+Pulsa el reloj junto al recuento de palabras o usa **Ctrl+T** (⌘+T en Mac). El reloj empieza al editar. Se pausa al salir de la hoja o al alcanzar el límite de inactividad que eliges en Apariencia. Al regresar a un capítulo recuperas sus minutos y palabras hasta cerrar la aplicación. **Nueva sesión** reinicia ese contador y conserva el historial del calendario.
+
+Para escribir por intervalos, elige **15/3, 25/5 o 50/10 minutos** o ajusta ambas duraciones. El Pomodoro cuenta hacia atrás aunque dejes de teclear. Puedes pausarlo, reanudarlo o terminarlo. Al acabar, el descanso empieza en silencio. En el calendario puedes consultar el tiempo activo del mes o elegir una fecha y filtrar por documento o proyecto.
+
+| Sesión del documento | Pomodoro en curso |
+| --- | --- |
+| ![Tiempo activo, palabras y duración de los intervalos](docs/screenshots/sesion.png) | ![Progreso y controles de pausa en modo oscuro](docs/screenshots/intervalo.png) |
+
+## Comparar versiones y consultar el tiempo del libro
+
+En **Revisiones** (Ctrl+Shift+V o ⌘+Shift+V), pulsa **Guardar revisión** antes de reescribir. Elige una fecha y pulsa **Comparar**. En **Palabras** verás lo eliminado tachado y lo añadido subrayado, con su contexto. **Líneas** muestra renglones completos. Comparar deja intacta la hoja. Puedes exportar el guardado o restaurarlo.
+
+Cada texto conserva hasta 10 revisiones manuales y 30 automáticas en el perfil local. **Proyectos** suma el tiempo de escritura del libro y de cada capítulo. En **Calendario**, elige **Tiempo** y pulsa una fecha para ver cuánto dedicaste a cada texto. El historial de tiempo y las revisiones se quedan en el perfil de este equipo.
+
+[Ver la comparación](docs/screenshots/revision-comparada.png) · [Ver el calendario por tiempo](docs/screenshots/calendario.png)
+
+## Edición y revisión en la 0.3
 
 - **Un Enter por párrafo.** En Apariencia ajusta *Entre párrafos* por separado del interlineado. El valor inicial equivale al 65 % del tamaño de letra. Con cero recuperas la vista anterior. Las líneas vacías que ya tengas se respetan.
 - **Imágenes dentro de la hoja.** Copia una captura y pulsa Ctrl+V (⌘+V en Mac). Si también hay texto en el portapapeles, usa **Escritura → Pegar imagen** o Ctrl+J (⌘+J). Edita la descripción dentro de los primeros corchetes. Conserva el identificador y deja la referencia en su propio renglón. Para quitarla, borra esa línea. Ctrl+Z deshace la operación.
@@ -71,7 +89,7 @@ Cada comando se puede deshacer. Los guiones que escribes normalmente conservan s
 3. Pulsa **Ctrl+M** para abrir el menú y **Esc** para volver a la hoja. El autoguardado modifica el archivo abierto. Usa **Ctrl+Shift+S** para trabajar sobre una copia.
 
 > [!IMPORTANT]
-> **Versión 0.3.0.** Antes de actualizar, cierra la aplicación y [respalda el perfil y tus libros](docs/STORAGE.md). Esta versión migra el perfil al esquema 7. Las versiones anteriores no podrán abrirlo. Solo las copias **.cw.age** están cifradas. Los instaladores aún carecen de firma de distribución y notarización.
+> **Versión 0.3.5.** Antes de actualizar, cierra la aplicación y [respalda el perfil y tus libros](docs/STORAGE.md). Se conserva el esquema 7 de la 0.3.0. Si vienes de una versión anterior a la 0.3, el perfil se migra y esas versiones ya no podrán abrirlo. Solo las copias **.cw.age** están cifradas. Los instaladores aún carecen de firma de distribución y notarización.
 
 <details>
 <summary><strong>Manual de uso y atajos de teclado</strong></summary>

@@ -1,8 +1,16 @@
-# CrabWriter en 26 capturas
+# CrabWriter en 28 capturas
 
 [Volver a la portada](../README.md) · [Descargar](https://mhalberto.github.io/crabwriter/#descargas) · [Proyecto de ejemplo](../examples/Mi%20primer%20libro.cw)
 
-Un recorrido por CrabWriter 0.3.0 en Windows. Las capturas muestran «La casa del viento» en un perfil de prueba. Selecciona cualquier imagen para verla a tamaño completo.
+Un recorrido por CrabWriter 0.3 y 0.3.5 en Windows. Las capturas muestran «La casa del viento» en un perfil de prueba. Selecciona cualquier imagen para verla a tamaño completo.
+
+## Tiempo de escritura en la 0.3.5
+
+El reloj de la cabecera abre la sesión de este capítulo. Los tiempos de estas capturas se simularon en el perfil temporal del recorrido.
+
+| Sesión del documento | Pomodoro en curso |
+| --- | --- |
+| ![Tiempo activo, palabras y duración de los intervalos](screenshots/sesion.png) | ![Progreso y controles de pausa en modo oscuro](screenshots/intervalo.png) |
 
 ## Novedades de la 0.3
 
@@ -53,7 +61,7 @@ En Proyectos puedes ordenar capítulos, fijar una fecha de entrega y marcar los 
 
 ## Corregir y recuperar
 
-Haz clic derecho en el subrayado rojo para elegir otra palabra. En Ortografía, F7 y Mayús+F7 recorren las apariciones. En Revisiones puedes comparar el texto antes de restaurarlo.
+Haz clic derecho en el subrayado rojo para elegir otra palabra. En Ortografía, F7 y Mayús+F7 recorren las apariciones. En Revisiones guarda una copia antes de editar y compara por palabras o líneas. El tachado indica lo que quitaste y el subrayado muestra lo nuevo.
 
 <table>
 <tr>
@@ -65,7 +73,7 @@ Haz clic derecho en el subrayado rojo para elegir otra palabra. En Ortografía, 
 <table>
 <tr>
 <td width="50%" valign="top"><a href="screenshots/notas.png"><img src="screenshots/notas.png" width="100%" alt="Selección y panel lateral de notas sobre papel sepia"></a><br><strong>Notas al margen</strong></td>
-<td width="50%" valign="top"><a href="screenshots/revision-comparada.png"><img src="screenshots/revision-comparada.png" width="100%" alt="Líneas añadidas y opciones para restaurar o exportar una revisión"></a><br><strong>Comparación de revisiones</strong></td>
+<td width="50%" valign="top"><a href="screenshots/revision-comparada.png"><img src="screenshots/revision-comparada.png" width="100%" alt="Palabras retiradas y añadidas con contexto"></a><br><strong>Comparación de revisiones</strong></td>
 </tr>
 </table>
 
@@ -82,7 +90,7 @@ Análisis describe el texto abierto. Estadísticas y Calendario permiten consult
 
 <table>
 <tr>
-<td width="50%" valign="top"><a href="screenshots/calendario.png"><img src="screenshots/calendario.png" width="100%" alt="Calendario con palabras escritas y promedio por día activo"></a><br><strong>Actividad mensual</strong></td>
+<td width="50%" valign="top"><a href="screenshots/calendario.png"><img src="screenshots/calendario.png" width="100%" alt="Tiempo de escritura del capítulo por fecha"></a><br><strong>Actividad mensual</strong></td>
 <td width="50%" valign="top"><a href="screenshots/escritura.png"><img src="screenshots/escritura.png" width="100%" alt="Concentración, Pomodoro y lectura en voz alta"></a><br><strong>Sesiones de escritura</strong></td>
 </tr>
 </table>

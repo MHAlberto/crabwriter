@@ -667,3 +667,46 @@ fn cover_is_a_local_thumbnail_and_book_backups_follow_metadata() -> Result<()> {
     assert_eq!(books::Cw::parse(&text)?.book.chapters.len(), 1);
     Ok(())
 }
+#[test]
+fn manual_revision_compares_unicode_words_without_changing_the_saved_text() -> Result<()> {
+    let dir = tempfile::tempdir()?;
+    let mut s = Store::new(dir.path().into())?;
+    s.blank()?;
+    s.save(snapshot("En disco"), None)?;
+    let old = Document::parse("El nin\u{303}o llegó ayer.\n—¿Vienes?");
+    s.checkpoint(&old)?;
+    let path = s.versions()?.remove(0);
+    let current = Document::parse("El nin\u{303}o volvió hoy.\n—¿Vienes?");
+    let d = s.compare(&path, current)?;
+    assert_eq!((d.words.added, d.words.removed), (2, 2));
+    assert!(!d.words.truncated);
+    let spans = &d.words.excerpts[0];
+    assert!(
+        spans
+            .iter()
+            .any(|(tag, v)| *tag == ' ' && v.contains("nin\u{303}o"))
+    );
+    assert!(
+        spans
+            .iter()
+            .any(|(tag, v)| *tag == '−' && v.contains("llegó"))
+    );
+    assert!(
+        spans
+            .iter()
+            .any(|(tag, v)| *tag == '+' && v.contains("volvió"))
+    );
+    assert!(s.compare(&path, old.clone())?.words.excerpts.is_empty());
+    assert!(
+        s.compare(&path, Document::parse(&"x".repeat(270_000)))?
+            .words
+            .truncated
+    );
+    assert_eq!(s.resume()?.doc.body, "En disco");
+    for i in 0..31 {
+        s.save(snapshot(&i.to_string()), None)?;
+    }
+    assert_eq!(s.versions()?.len(), 31);
+    assert_eq!(s.revision(&path)?, old);
+    Ok(())
+}

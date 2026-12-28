@@ -1,6 +1,8 @@
 # Ruta de mejoras de CrabWriter
 
-**0.3.0** · Versión estable para Windows, Linux y macOS. Las fases siguientes se ordenan por riesgo para el manuscrito y por frecuencia de uso. No tienen fechas comprometidas.
+**0.3.5** · Versión estable para Windows, Linux y macOS. Las fases siguientes se ordenan por riesgo para el manuscrito y por frecuencia de uso. No tienen fechas comprometidas.
+
+El [reloj por documento](adr/0014-tiempo.md) ya permite distinguir el tiempo activo del intervalo de concentración. La siguiente comprobación es medir el costo de los repintados con manuscritos extensos y validar los cambios de foco en los tres escritorios.
 
 ## Siguiente etapa de escritura
 

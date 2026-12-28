@@ -4,6 +4,7 @@ mod sheets;
 mod studio;
 mod timer;
 mod vocabulary;
+mod writing_time;
 
 mod actions;
 mod calendar;
@@ -16,6 +17,7 @@ mod panels;
 mod pictures;
 mod preferences;
 mod reports;
+mod revisions;
 mod session;
 mod shelf;
 #[cfg(feature = "visual-smoke")]
@@ -94,6 +96,7 @@ enum Sheet {
     Books,
     Progress,
     Stats,
+    Time,
     Goal,
     Exit,
     Review,
@@ -123,6 +126,7 @@ struct Fields {
     chapter: String,
     organize: bool,
     scope: u8,
+    calendar_time: bool,
     selected: Vec<Id>,
     capture: Option<Action>,
     archive: bool,
@@ -159,7 +163,7 @@ struct Writer {
     first_dirty: Instant,
     changed: Instant,
     started: Instant,
-    active: Duration,
+    writing: writing_time::WritingTime,
     last_edit: Option<Instant>,
     sheet: Sheet,
     modes: Modes,
@@ -227,7 +231,7 @@ impl Writer {
             first_dirty: Instant::now(),
             changed: Instant::now(),
             started: Instant::now(),
-            active: Duration::ZERO,
+            writing: Default::default(),
             last_edit: None,
             sheet: Sheet::None,
             modes: Modes::default(),
@@ -271,12 +275,7 @@ impl Writer {
     }
     fn touch(&mut self) {
         let now = Instant::now();
-        if let Some(last) = self.last_edit {
-            let gap = now.duration_since(last);
-            if gap.as_secs() <= u64::from(self.view.idle.max(1)) {
-                self.active += gap;
-            }
-        }
+        self.writing.edit(now, self.idle_limit());
         if !self.dirty.pending() {
             self.first_dirty = now;
         }
@@ -354,6 +353,7 @@ impl Writer {
                     self.loading = false;
                     self.generation += 1;
                     self.studio.clear_document();
+                    self.versions.clear();
                     self.pictures = Default::default();
                     self.proof.reset();
                     self.proof.clear_ignored();
@@ -580,6 +580,7 @@ impl Writer {
         }
         self.tick(&ctx);
         self.tick_timer(&ctx);
+        self.update_writing_time(&ctx);
         self.chrome(ui);
         self.side_notes(ui);
         egui::CentralPanel::default().frame(egui::Frame::NONE.fill(self.paper())).show(ui,|ui|{

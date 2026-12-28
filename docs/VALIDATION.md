@@ -1,5 +1,13 @@
 # Validación
 
+## 0.3.5 · tiempo e historial
+
+En Windows se ejecutaron cargo xtask verify, Clippy con todas las características y las dos pruebas de Typst. Las pruebas de reloj simulan el límite de inactividad, cambio de documento, pausa, pérdida del foco, suma de tramos, reinicio de la sesión y reapertura del libro. La sesión informativa se reinicia al abrir la aplicación y las estadísticas leen los registros previos. Se verificó el atajo Ctrl+T con un perfil temporal y con una asignación existente. Las pruebas de resumen incluyen una semana entre dos años y registros duplicados.
+
+Las pruebas de revisiones cubren el guardado manual sin reemplazar el archivo, la rotación de 31 guardados automáticos, cambios con caracteres descompuestos y la llegada de una comparación tras editar. El recorrido visual de 74 estados incluye los temas claro y oscuro, el Pomodoro en pausa a 430 puntos, la comparación por palabras y líneas y el tiempo por capítulo. Los tiempos de ejemplo se simularon sin documentos personales.
+
+Las comprobaciones locales incluyen conflicto en disco, archivo de solo lectura y reinicio en perfil temporal. Queda pendiente la inspección visual en escritorios físicos de macOS y Linux.
+
 ## 0.3.0 · edición y revisión
 
 En Windows se ejecutaron cargo xtask verify, Clippy con todas las características y las pruebas opcionales de Typst 0.15.1. La prueba de PDF con ilustración comprueba la presencia de un recurso de imagen. Para DOCX y EPUB se abrieron los contenedores y se cotejaron los bytes del PNG y el escape de la descripción. Se probó la migración desde el esquema 6 con copia anterior, cambio del espaciado y reapertura.

@@ -2,11 +2,15 @@ use super::*;
 use crabwriter_core::stats::Summary;
 use desk::*;
 use egui::{Align2, FontId, Frame, Rect, RichText, Ui, vec2};
-fn period(s: u64) -> String {
+pub(super) fn period(s: u64) -> String {
     if s >= 3600 {
         format!("{} h {} min", s / 3600, s / 60 % 60)
     } else if s >= 60 {
-        format!("{} min", s / 60)
+        if s.is_multiple_of(60) {
+            format!("{} min", s / 60)
+        } else {
+            format!("{} min {} s", s / 60, s % 60)
+        }
     } else {
         format!("{s} s")
     }
@@ -218,33 +222,27 @@ impl Writer {
                 ui.selectable_value(&mut self.fields.scope, 2, "Proyecto abierto");
             }
         });
-        let mut documents = std::collections::HashSet::new();
-        if self.fields.scope == 2
-            && let Some(book) = &self.book
+        let documents = self.book_documents();
+        if self.fields.scope == 1 {
+            caption(
+                ui,
+                if self.doc.title.is_empty() {
+                    "Sin título"
+                } else {
+                    &self.doc.title
+                },
+            );
+        } else if self.fields.scope == 2
+            && let Some(b) = &self.book
         {
-            let chapters: std::collections::HashSet<_> =
-                book.chapters.iter().map(|ch| ch.id.0.to_string()).collect();
-            for e in &self.catalog.entries {
-                if (e
-                    .chapter
-                    .is_some_and(|id| chapters.contains(&id.0.to_string()))
-                    && self.catalog.active_book.as_ref() == Some(&e.path))
-                    || e.path
-                        .file_stem()
-                        .and_then(|s| s.to_str())
-                        .is_some_and(|s| chapters.contains(s))
-                {
-                    documents.insert(e.id);
-                }
-            }
+            caption(ui, &b.title);
         }
-
         let mut records: Vec<_> = self
             .records
             .iter()
             .filter(|r| match self.fields.scope {
                 1 => r.document == self.stamp().document,
-                2 => documents.contains(&r.document),
+                2 => documents.contains_key(&r.document),
                 _ => true,
             })
             .cloned()
@@ -263,6 +261,33 @@ impl Writer {
                     ("Total escrito", number(stats.total)),
                 ],
             );
+            section(ui, "Tiempo de escritura");
+            let total_label = match self.fields.scope {
+                1 => "En este texto",
+                2 => "En este libro",
+                _ => "Total activo",
+            };
+            numbers(
+                ui,
+                &[
+                    (
+                        "Hoy",
+                        period(stats.active_by_day.get(&today).copied().unwrap_or_default()),
+                    ),
+                    ("Esta semana", period(stats.week_seconds)),
+                    ("Este mes", period(stats.month_seconds)),
+                    (total_label, period(stats.seconds)),
+                ],
+            );
+            if ui
+                .button("Ver tiempo por día en el calendario  ›")
+                .clicked()
+            {
+                self.fields.calendar_time = true;
+                self.month = today.first_of_month();
+                self.chosen_day = Some(today);
+                self.action(ui.ctx(), Action::Progress);
+            }
             self.fortnight(ui, &stats, today);
             section(ui, "Ritmo de escritura");
             numbers(
@@ -277,7 +302,10 @@ impl Writer {
             numbers(
                 ui,
                 &[
-                    ("Tiempo activo", period(stats.seconds)),
+                    (
+                        "Tiempo por sesión",
+                        period(stats.seconds / stats.sessions.max(1) as u64),
+                    ),
                     ("Sesión más larga", period(stats.longest)),
                     ("Palabras por día activo", average(stats.total, days.len())),
                     ("Por sesión", average(stats.total, stats.sessions)),
@@ -342,7 +370,7 @@ impl Writer {
             if self.fields.scope != 1 {
                 self.calendar_plan(ui);
             }
-            self.calendar(ui, days);
+            self.calendar(ui, days, &stats.active_by_day);
         }
         if self.fields.scope == 0 {
             ui.collapsing("Metas de escritura", |ui| {
@@ -373,6 +401,33 @@ impl Writer {
 
         if self.sheet == Sheet::Stats {
             return;
+        }
+        if let Some(d) = self.chosen_day
+            && self.fields.scope != 1
+        {
+            let mut totals = std::collections::HashMap::new();
+            for record in records.iter().filter(|r| r.date == d) {
+                *totals.entry(record.document).or_insert(0u64) += record.active_seconds;
+            }
+            let mut sorted: Vec<_> = totals.into_iter().collect();
+            sorted.sort_by_key(|(_, time)| std::cmp::Reverse(*time));
+            if !sorted.is_empty() {
+                section(ui, "Tiempo por texto");
+                for (id, time) in sorted {
+                    let title = self
+                        .catalog
+                        .entries
+                        .iter()
+                        .find(|e| e.id == id)
+                        .map(|e| e.title.as_str())
+                        .filter(|s| !s.is_empty())
+                        .unwrap_or("Sin título");
+                    ui.horizontal_wrapped(|ui| {
+                        ui.strong(period(time));
+                        caption(ui, title);
+                    });
+                }
+            }
         }
         section(ui, "Sesiones");
         let mut shown = 0;

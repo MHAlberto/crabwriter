@@ -8,6 +8,7 @@ impl Writer {
         let heading = match sheet {
             Sheet::Palette => "Comandos",
             Sheet::Search => "Buscar y reemplazar",
+            Sheet::Time => "Tiempo de escritura",
             Sheet::Goal => "Compromiso",
             Sheet::Exit => "¿Terminar la sesión?",
 
@@ -16,13 +17,15 @@ impl Writer {
         };
         let mut open = true;
         let mut win = egui::Window::new(heading)
-            .fade_in(false)
+            .fade_in(sheet == Sheet::Time)
             .fade_out(false)
             .open(&mut open)
             .resizable(false)
             .collapsible(false)
-            .title_bar(sheet != Sheet::Goal)
-            .default_height(if sheet == Sheet::Goal {
+            .title_bar(!matches!(sheet, Sheet::Time | Sheet::Goal))
+            .default_height(if sheet == Sheet::Time {
+                462.
+            } else if sheet == Sheet::Goal {
                 if ctx.content_rect().height() < 730. {
                     482.
                 } else {
@@ -31,7 +34,9 @@ impl Writer {
             } else {
                 208.
             })
-            .default_width(if sheet == Sheet::Goal {
+            .default_width(if sheet == Sheet::Time {
+                (ctx.content_rect().width() - 76.).clamp(292., 422.)
+            } else if sheet == Sheet::Goal {
                 (ctx.content_rect().width() - 72.).clamp(290., 516.)
             } else {
                 405.
@@ -48,7 +53,7 @@ impl Writer {
         } else {
             win = win.anchor(egui::Align2::CENTER_CENTER, [0., 0.]);
         }
-        if sheet == Sheet::Goal {
+        if matches!(sheet, Sheet::Time | Sheet::Goal) {
             win = win.frame(
                 egui::Frame::window(&ctx.style_of(ctx.theme()))
                     .inner_margin(20.)
@@ -62,6 +67,7 @@ impl Writer {
                 Sheet::Palette => self.commands(ui),
                 Sheet::Search => self.search_panel(ui),
 
+                Sheet::Time => self.time_panel(ui),
                 Sheet::Goal => self.goal_panel(ui),
                 Sheet::Exit => {
                     ui.label("Lo escrito se conserva.");

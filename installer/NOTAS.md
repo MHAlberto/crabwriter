@@ -1,17 +1,22 @@
-## CrabWriter 0.3.0
+## CrabWriter 0.3.5
 
-[Descargas por sistema](https://mhalberto.github.io/crabwriter/#descargas) · [26 capturas](https://github.com/MHAlberto/crabwriter/blob/v0.3.0/docs/GALERIA.md) · [Respaldo y recuperación](https://github.com/MHAlberto/crabwriter/blob/v0.3.0/docs/STORAGE.md)
+[Descargas por sistema](https://mhalberto.github.io/crabwriter/#descargas) · [28 capturas](https://github.com/MHAlberto/crabwriter/blob/v0.3.5/docs/GALERIA.md) · [Respaldo y recuperación](https://github.com/MHAlberto/crabwriter/blob/v0.3.5/docs/STORAGE.md)
 
-| Apariencia | Ortografía |
+| Sesión del documento | Pomodoro en curso |
 | --- | --- |
-| ![Espacio entre párrafos](https://raw.githubusercontent.com/MHAlberto/crabwriter/v0.3.0/docs/screenshots/apariencia-noche.png) | ![Revisión contextual](https://raw.githubusercontent.com/MHAlberto/crabwriter/v0.3.0/docs/screenshots/ortografia-noche.png) |
+| ![Tiempo activo, palabras y duración de los intervalos](https://raw.githubusercontent.com/MHAlberto/crabwriter/v0.3.5/docs/screenshots/sesion.png) | ![Progreso y controles de pausa en modo oscuro](https://raw.githubusercontent.com/MHAlberto/crabwriter/v0.3.5/docs/screenshots/intervalo.png) |
 
-- Un Enter separa párrafos. Ajusta la distancia en Apariencia sin añadir líneas vacías.
-- Pega capturas en la hoja con Ctrl+V o elige Escritura → Pegar imagen (Ctrl+J). En Mac usa ⌘. El proyecto .cw y Markdown conservan la imagen. El límite de archivo sigue siendo 16 MiB.
-- El corrector local muestra en rojo las palabras desconocidas y en amarillo sugerencias de tildes, concordancia y puntuación. Usa clic derecho o recorre los avisos con F7 en Ortografía.
-- Compromiso incluye metas rápidas. F12 sigue disponible durante la sesión.
+Pulsa el reloj junto al recuento de palabras o usa **Ctrl+T** (⌘+T en Mac). El reloj empieza al editar. Se pausa al salir de la hoja o al alcanzar el límite de inactividad que eliges en Apariencia. Al regresar a un capítulo recuperas sus minutos y palabras hasta cerrar la aplicación. **Nueva sesión** reinicia ese contador y conserva el historial del calendario.
 
-**Antes de actualizar**, conserva una copia de tu perfil y de tus manuscritos. Los perfiles migran al esquema 7 y las versiones anteriores no pueden abrirlos.
+Para escribir por intervalos, elige **15/3, 25/5 o 50/10 minutos** o ajusta ambas duraciones. El Pomodoro cuenta hacia atrás aunque dejes de teclear. Puedes pausarlo, reanudarlo o terminarlo. Al acabar, el descanso empieza en silencio. En el calendario puedes consultar el tiempo activo del mes o elegir una fecha y filtrar por documento o proyecto.
+
+### Historial y tiempo por libro
+
+En **Revisiones** (Ctrl+Shift+V o ⌘+Shift+V), pulsa **Guardar revisión** antes de reescribir. Elige una fecha y pulsa **Comparar**. En **Palabras** verás lo eliminado tachado y lo añadido subrayado, con su contexto. **Líneas** muestra renglones completos. Comparar deja intacta la hoja. Puedes exportar el guardado o restaurarlo.
+
+Cada texto conserva hasta 10 revisiones manuales y 30 automáticas en el perfil local. **Proyectos** suma el tiempo de escritura del libro y de cada capítulo. En **Calendario**, elige **Tiempo** y pulsa una fecha para ver cuánto dedicaste a cada texto. El historial de tiempo y las revisiones se quedan en el perfil de este equipo.
+
+[Ver la comparación por palabras](https://github.com/MHAlberto/crabwriter/blob/v0.3.5/docs/screenshots/revision-comparada.png)
 
 Versión estable para Windows x64, Ubuntu 24.04 x64 y macOS universal (Apple Silicon e Intel). Los instaladores aún no tienen firma de distribución ni notarización. El sistema puede bloquear su apertura.
 
@@ -21,6 +26,6 @@ Versión estable para Windows x64, Ubuntu 24.04 x64 y macOS universal (Apple Sil
 
 Los descargadores son herramientas opcionales de consola. Descargan el instalador de esta versión desde GitHub mediante curl, comprueban su SHA-256 y lo dejan en Descargas sin ejecutarlo. Los archivos directos permiten instalar sin ese paso.
 
-La escritura y la corrección ortográfica funcionan sin conexión. Para buscar una versión posterior abre Actualizar y pulsa Buscar actualizaciones. La descarga usa curl del sistema y requiere acceso a GitHub. El botón Guardar, cerrar e instalar se ofrece después de verificar el paquete. Para exportar PDF requiere Typst local. El autoguardado modifica el documento abierto. Respalda tus manuscritos y el perfil antes de actualizar. Las vistas del perfil pasan al esquema 7 y la versión anterior no lo lee.
+La escritura y la corrección ortográfica funcionan sin conexión. Para buscar una versión posterior abre Actualizar y pulsa Buscar actualizaciones. La descarga usa curl del sistema y requiere acceso a GitHub. El botón Guardar, cerrar e instalar se ofrece después de verificar el paquete. Para exportar PDF requiere Typst local. El autoguardado modifica el documento abierto. Respalda tus manuscritos y el perfil antes de actualizar. El esquema 7 se conserva desde la 0.3.0. Las versiones anteriores a la 0.3 no pueden leerlo.
 
 [Guía de uso](https://github.com/MHAlberto/crabwriter#readme) · [Plan de mejoras](https://github.com/MHAlberto/crabwriter/blob/main/docs/ROADMAP.md)

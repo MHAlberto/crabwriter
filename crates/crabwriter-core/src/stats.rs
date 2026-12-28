@@ -13,6 +13,9 @@ pub struct Summary {
     pub best: usize,
     pub streak: usize,
     pub seconds: u64,
+    pub week_seconds: u64,
+    pub month_seconds: u64,
+    pub active_by_day: BTreeMap<Date, u64>,
     pub completed: usize,
     pub committed: usize,
     pub focus_seconds: u64,
@@ -39,6 +42,9 @@ impl Summary {
             out.total += r.written;
             out.retained += r.retained;
             out.seconds += r.active_seconds;
+            if r.active_seconds > 0 {
+                *out.active_by_day.entry(r.date).or_default() += r.active_seconds;
+            }
             if r.written > 0 {
                 *out.days.entry(r.date).or_default() += r.written;
             }
@@ -46,9 +52,11 @@ impl Summary {
                 == (today.iso_week_date().year(), today.iso_week_date().week())
             {
                 out.week += r.written;
+                out.week_seconds += r.active_seconds;
             }
             if (r.date.year(), r.date.month()) == (today.year(), today.month()) {
                 out.month += r.written;
+                out.month_seconds += r.active_seconds;
             }
             if let Some((_, result)) = r.commitment {
                 out.completed += usize::from(result == Outcome::Completed);
@@ -150,6 +158,8 @@ mod tests {
         let b = Summary::calculate(&rows, today + jiff::Span::new().days(2));
         assert_eq!(a.streak, 7);
         assert_eq!(a.month, 200);
+        assert_eq!((a.week_seconds, a.month_seconds, b.seconds), (150, 60, 210));
+        assert_eq!(b.active_by_day[&today], 30);
         assert_eq!(b.streak, 0);
         assert_eq!(b.best, 7);
         assert_eq!(a.milestones(), b.milestones());

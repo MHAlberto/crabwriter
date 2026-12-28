@@ -15,7 +15,7 @@ Cierra la app antes de trasladar una biblioteca. Copia toda la carpeta de datos.
 | books/<id>/book.toml | Orden, autor, meta, títulos y estado de los capítulos |
 | books/<id>/chapters/ | Markdown por UUID de capítulo |
 | activity.redb | Catálogo, vistas, vocabulario y sesiones |
-| backups/<id>/ | Hasta 30 versiones previas no vacías por documento |
+| backups/<id>/ | Hasta 30 versiones automáticas y 10 manuales por documento |
 | recovery/ | Copia pendiente de reconciliación |
 | lexicon.txt | Lista opcional importada localmente |
 
@@ -33,7 +33,7 @@ El [formato .cw](adr/0010-proyectos.md) incluye todos los capítulos en un solo 
 
 Los proyectos .cw 1 se leen directamente. Las fichas y el plan de entrega requieren .cw 2. Una versión que solo admite el formato anterior debe rechazar estos archivos. Las cubiertas de biblioteca y las notas al margen se guardan en el perfil. Guarda una copia del perfil y del proyecto antes de abrirlos en otra versión.
 
-En Revisiones se muestran hasta 160 cambios de línea con 450 caracteres por línea. La restauración y la exportación usan el texto completo. La comparación se invalida cuando cambia el documento. Deshacer actúa sobre el cuerpo restaurado. El título se edita por separado.
+Las [revisiones manuales](adr/0015-revisiones.md) incluyen el texto actual de la hoja y se guardan dentro del perfil. La vista por palabras resume fragmentos con contexto. En la vista por líneas se muestran hasta 160 cambios de línea con 450 caracteres por línea. La restauración y la exportación usan el texto completo. La comparación se invalida cuando cambia el documento. Deshacer actúa sobre el cuerpo restaurado. El título se edita por separado.
 
 El respaldo externo se activa eligiendo una carpeta fuera del perfil. Usa otra unidad para protegerte de una avería del disco principal. En cada ejecución se crea una copia por archivo al guardarlo. Durante esa ejecución se verifica su huella antes de actualizarla. Si cambió externamente, conserva ambas versiones y avisa. Al editar capítulos de un .cw se copia el proyecto entero. En un proyecto antiguo con manifiesto independiente, respalda también la carpeta completa. Las copias de sesiones anteriores quedan a tu cargo.
 

@@ -71,6 +71,7 @@ impl Writer {
         }
     }
     pub(super) fn tools(&mut self, ui: &mut Ui) {
+        self.row(ui, Time, self.studio.clock.until.is_some());
         self.clock_controls(ui);
         ui.add_enabled_ui(self.entry.is_some() && !self.modes.read && !self.composing, |ui| {
             self.row(ui, PastePicture, false);

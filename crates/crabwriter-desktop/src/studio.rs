@@ -3,7 +3,7 @@ use crabwriter_application::{Comparison, Hit, Labels, Secret};
 use crabwriter_core::Card;
 use crabwriter_runtime::media::Playback;
 use desk::*;
-use egui::{RichText, TextEdit, Ui};
+use egui::{TextEdit, Ui};
 #[derive(Default)]
 pub(super) struct Studio {
     pub transition: Option<(Sheet, Instant)>,
@@ -13,6 +13,7 @@ pub(super) struct Studio {
     pub welcome: bool,
     pub tutorial: usize,
     pub found: Option<(String, Vec<Hit>, usize)>,
+    pub line_view: bool,
     pub comparison: Option<(Stamp, Box<Comparison>)>,
     pub trash: bool,
     pub label: Option<(Id, Labels)>,
@@ -89,7 +90,7 @@ impl Writer {
         title(ui, "Revisiones");
         caption(
             ui,
-            "Se conservan las últimas 30 revisiones de cada texto. Horas en UTC.",
+            "Compara la hoja con un guardado anterior. Cada texto conserva 10 revisiones manuales y 30 automáticas.",
         );
         ui.collapsing("Respaldos automáticos en otra carpeta",|ui|{
             if let Some(dir)=&self.catalog.backup{
@@ -99,34 +100,28 @@ impl Writer {
             caption(ui,"Crea una copia adicional al guardar el documento, o el libro completo si editas un .cw. Actualiza una copia por archivo y sesión. Estas copias quedan sin cifrar. Revisa el espacio disponible.");
             if ui.add_enabled(!self.blocked && self.busy==0, egui::Button::new("Elegir carpeta y respaldar…")).clicked(){self.navigate(Task::Backup(true));}
         });
+        ui.horizontal_wrapped(|ui| {
+            ui.add_enabled_ui(
+                self.entry.is_some()
+                    && self.busy == 0
+                    && !self.composing
+                    && !self.body.text().is_empty(),
+                |ui| {
+                    if primary(ui, "Guardar revisión") {
+                        self.studio.comparison = None;
+                        self.send(Task::Checkpoint(self.snapshot().doc));
+                    }
+                },
+            );
+            caption(ui, "Crea una copia local del texto actual.");
+        });
         if self.versions.is_empty() {
             ui.label("Aún no hay versiones anteriores.");
             return;
         }
         if let Some((stamp, diff)) = &self.studio.comparison {
             if *stamp == self.stamp() {
-                section(ui, "Cambios desde la revisión");
-                caption(
-                    ui,
-                    format!(
-                        "{} líneas añadidas   ·   {} retiradas   ·   Se muestran hasta 160 cambios",
-                        diff.inserted, diff.removed
-                    ),
-                );
-                egui::ScrollArea::vertical()
-                    .id_salt("diff")
-                    .max_height(290.)
-                    .show(ui, |ui| {
-                        for (tag, line) in &diff.changes {
-                            let label =
-                                RichText::new(format!("{tag}   {line}")).font(theme::serif(17.));
-                            ui.label(if *tag == '−' {
-                                label.strikethrough().color(muted(ui))
-                            } else {
-                                label.strong()
-                            });
-                        }
-                    });
+                revisions::show(ui, diff, &mut self.studio.line_view);
                 let mut restore = false;
                 let mut copy = false;
                 ui.horizontal_wrapped(|ui| {
@@ -166,19 +161,33 @@ impl Writer {
                 caption(ui, "El documento cambió. Elige de nuevo una revisión.");
             }
         }
-        section(ui, "Comparar con el texto actual");
-        for path in self.versions.clone() {
-            let name = path.file_name().unwrap_or_default().to_string_lossy();
-            let date = name.chars().take(19).collect::<String>();
+        section(ui, "Historial del documento");
+        let selected = self.studio.comparison.as_ref().map(|(_, d)| &d.revision);
+        for path in &self.versions {
+            let button = egui::Button::new("")
+                .left_text(revisions::label(path))
+                .right_text(if selected == Some(path) {
+                    "En vista"
+                } else {
+                    "Comparar  ›"
+                })
+                .frame(true)
+                .fill(if selected == Some(path) {
+                    ink(ui).gamma_multiply(0.13)
+                } else {
+                    shade(ui)
+                })
+                .truncate();
             if ui
-                .add_enabled(
-                    self.busy == 0,
-                    egui::Button::new(format!("Comparar    {date}")),
-                )
+                .add_enabled_ui(self.busy == 0, |ui| {
+                    ui.add_sized([ui.available_width(), 36.], button)
+                })
+                .inner
                 .clicked()
             {
-                self.send(Task::Compare(path, self.snapshot().doc));
+                self.send(Task::Compare(path.clone(), self.snapshot().doc));
                 ui.scroll_to_cursor(Some(egui::Align::BOTTOM));
+                break;
             }
         }
     }

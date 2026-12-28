@@ -308,6 +308,10 @@ fn execute(store: &mut Store, t: Task) -> Result<Update, Problem> {
             store.import_lexicon(&p)?;
             Update::Done
         }
+        Task::Checkpoint(doc) => {
+            store.checkpoint(&doc)?;
+            Update::Versions(store.versions()?)
+        }
         Task::Backups => Update::Versions(store.versions()?),
     })
 }

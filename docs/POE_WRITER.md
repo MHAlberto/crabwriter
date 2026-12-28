@@ -36,3 +36,13 @@ La hoja conserva Lora y los grises de CrabWriter. El título y el recuento compa
 - [Proyecto de prueba](screenshots/proyecto.png) y [calendario](screenshots/progreso.png). El proyecto de tres capítulos contiene 24 palabras. La sesión de 51 palabras del calendario corresponde al borrador usado en el paso anterior del recorrido.
 
 Los originales de Poe y su índice se entregan localmente en `artifacts/poe/PoeWriter-referencias.zip`. Quedan fuera del repositorio y de los instaladores. La [decisión técnica](adr/0008-hoja.md) describe la implementación nativa.
+
+## Sesiones de escritura en 0.3.5
+
+Se contrastaron los tres fotogramas aportados con las secuencias locales extraídas de las demostraciones de concentración, calendario y proyectos. La comparación es visual.
+
+- Al escribir en la hoja oscura de Poe disminuye el contraste de los controles. En CrabWriter el reloj se integra en la cabecera, se ilumina brevemente al pasar el puntero y respeta la ocultación en concentración. El cambio de intervalo deja libre el pie de la hoja.
+- En la vista de mayo, Poe muestra las palabras de cada día. El calendario de CrabWriter ya lo hacía. Se agregó el tiempo activo del mes y del día, con una transición al pasar por las fechas. Se conservan los filtros por documento y proyecto.
+- La lista de capítulos de Poe permite distinguir cuánto se escribió en cada uno. El reloj conserva por separado el tiempo y las palabras de cada documento al cambiar de capítulo. Los intervalos de Pomodoro siguen el ritmo de la ventana completa.
+
+[Ver la sesión](screenshots/sesion.png) · [Ver el Pomodoro](screenshots/intervalo.png) · [Criterios de medición](adr/0014-tiempo.md)

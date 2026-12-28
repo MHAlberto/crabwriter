@@ -325,17 +325,7 @@ impl Store {
             let original = books::body(&source, e.chapter)?;
             if original != text {
                 if !original.is_empty() {
-                    let dir = self.backup_dir(e.id);
-                    fs::create_dir_all(&dir)?;
-                    let name = format!(
-                        "{}-{}.md",
-                        jiff::Timestamp::now().strftime("%Y%m%d-%H%M%S%.3f"),
-                        Id::fresh().0
-                    );
-                    create_file(&dir.join(name), &original)?;
-                    for p in self.versions()?.into_iter().skip(30) {
-                        fs::remove_file(p)?;
-                    }
+                    self.keep_revision(e.id, &original, false)?;
                 }
                 digest = self.save_body(&e, &source, &text, expected)?;
             }
@@ -349,6 +339,40 @@ impl Store {
             fs::remove_file(pending)?;
         }
         Ok(e)
+    }
+    pub fn checkpoint(&self, doc: &Document) -> Result<()> {
+        let (entry, _) = self
+            .current
+            .as_ref()
+            .ok_or(Error::Invalid("sin documento"))?;
+        self.keep_revision(entry.id, &doc.markdown(), true)
+    }
+
+    fn keep_revision(&self, id: Id, text: &str, manual: bool) -> Result<()> {
+        let dir = self.backup_dir(id);
+        fs::create_dir_all(&dir)?;
+        let kind = if manual { "manual-" } else { "" };
+        let name = format!(
+            "{}-{kind}{}.md",
+            jiff::Timestamp::now().strftime("%Y%m%d-%H%M%S%.3f"),
+            Id::fresh().0
+        );
+        create_file(&dir.join(name), text)?;
+        // El autoguardado nunca desplaza un punto de revisión manual.
+        let limit = if manual { 10 } else { 30 };
+        for p in self
+            .versions()?
+            .into_iter()
+            .filter(|p| {
+                p.file_name()
+                    .is_some_and(|n| n.to_string_lossy().contains("-manual-"))
+                    == manual
+            })
+            .skip(limit)
+        {
+            fs::remove_file(p)?;
+        }
+        Ok(())
     }
     pub fn versions(&self) -> Result<Vec<PathBuf>> {
         let id = self

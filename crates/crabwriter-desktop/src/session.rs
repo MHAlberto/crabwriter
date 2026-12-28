@@ -10,7 +10,6 @@ impl Writer {
     }
     pub(super) fn reset_clock(&mut self) {
         self.started = Instant::now();
-        self.active = Duration::ZERO;
         self.studio.hour = jiff::Zoned::now().hour();
         self.last_edit = None;
     }
@@ -19,9 +18,18 @@ impl Writer {
             return;
         }
         let count = self.body.counts();
-        if self.studio.clock.until.is_some() && !self.studio.clock.rest {
+        if self.studio.clock.until.is_some()
+            && !self.studio.clock.rest
+            && self.studio.clock.paused.is_none()
+        {
             self.studio.clock.words += count.written;
         }
+        let active_seconds = self.writing.record(
+            self.stamp().document,
+            count.written,
+            Instant::now(),
+            self.idle_limit(),
+        );
         self.send(Task::Activity(Record {
             hour: Some(self.studio.hour as u8),
             id: Id::fresh(),
@@ -32,7 +40,7 @@ impl Writer {
                 self.day
             },
             seconds: self.started.elapsed().as_secs(),
-            active_seconds: self.active.as_secs(),
+            active_seconds,
             retained: count.retained,
             written: count.written,
             pasted: count.pasted,

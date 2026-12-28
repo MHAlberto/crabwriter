@@ -368,6 +368,8 @@ fn reopen_cw_workspace_and_visit_all_reports() -> Result<(), Box<dyn std::error:
     let cursor = app.view.cursor;
     assert!(cursor > 0);
     let doc = app.stamp().document;
+    app.writing
+        .edit(Instant::now() - Duration::from_secs(8), Duration::ZERO);
     app.request_close(&ctx);
     wait(&mut app, &ctx);
     assert!(app.allow_close);
@@ -392,6 +394,12 @@ fn reopen_cw_workspace_and_visit_all_reports() -> Result<(), Box<dyn std::error:
     }
     assert_eq!(app.analysis.tokens, 2);
     assert_eq!(app.chapter_counts[1], (chapter, Some(2)));
+    assert_eq!(app.book_documents()[&doc], chapter);
+    assert!(
+        app.records
+            .iter()
+            .any(|r| r.document == doc && r.active_seconds >= 8)
+    );
     assert_eq!(
         app.records
             .iter()
@@ -593,5 +601,101 @@ fn dialogue_shortcuts_preserve_decomposed_text_and_undo() -> Result<(), Box<dyn 
     assert_eq!(app.selection, 1..1);
     assert!(app.body.text().starts_with("¿?"));
 
+    Ok(())
+}
+#[test]
+fn session_shortcut_pause_reset_and_restart() -> Result<(), Box<dyn std::error::Error>> {
+    let dir = tempfile::tempdir()?;
+    let ctx = Context::default();
+    let mut app = Writer::new(&ctx, Some(dir.path().into()))?;
+    wait(&mut app, &ctx);
+    app.body.replace(0..0, "nin\u{303}o feliz", Origin::Typed);
+    app.touch();
+    app.writing
+        .edit(Instant::now() - Duration::from_secs(7), Duration::ZERO);
+    let modifiers = Modifiers::COMMAND;
+    draw(
+        &mut app,
+        &ctx,
+        vec![
+            Event::ModifiersChanged(modifiers),
+            Event::Key {
+                key: Key::T,
+                physical_key: Some(Key::T),
+                pressed: true,
+                repeat: false,
+                modifiers,
+            },
+        ],
+    );
+    assert!(app.sheet == Sheet::Time);
+    app.view.keys.insert("Notes".into(), "T".into());
+    assert!(app.key(Action::Time).is_empty());
+    app.view.keys.remove("Notes");
+    let saved = app.writing_totals(Instant::now());
+    assert_eq!(saved.1, 2);
+    assert!(saved.0 >= Duration::from_secs(7));
+    assert_eq!(
+        app.writing_totals(Instant::now() + Duration::from_secs(60)),
+        saved
+    );
+    app.action(&ctx, Action::Progress);
+    wait(&mut app, &ctx);
+    assert_eq!(app.writing_totals(Instant::now()), saved);
+    assert!(
+        app.records
+            .iter()
+            .any(|r| r.active_seconds >= 7 && r.written == 2)
+    );
+    app.new_writing_session();
+    assert_eq!(app.writing_totals(Instant::now()), (Duration::ZERO, 0));
+    app.dismiss();
+    app.touch();
+    let mut output = ctx.run_ui(
+        RawInput {
+            focused: false,
+            ..Default::default()
+        },
+        |ui| app.frame(ui),
+    );
+    output.textures_delta.clear();
+    assert!(!app.writing.running(Instant::now(), app.idle_limit()));
+    app.request_close(&ctx);
+    wait(&mut app, &ctx);
+    drop(app);
+    let mut app = Writer::new(&ctx, Some(dir.path().into()))?;
+    wait(&mut app, &ctx);
+    assert_eq!(app.body.text(), "nin\u{303}o feliz");
+    assert_eq!(app.writing_totals(Instant::now()), (Duration::ZERO, 0));
+    Ok(())
+}
+#[test]
+fn comparing_a_manual_snapshot_is_read_only_and_expires_on_edit()
+-> Result<(), Box<dyn std::error::Error>> {
+    let dir = tempfile::tempdir()?;
+    let ctx = Context::default();
+    let mut app = Writer::new(&ctx, Some(dir.path().into()))?;
+    wait(&mut app, &ctx);
+    app.substitute("El nin\u{303}o duerme.");
+    app.send(Task::Checkpoint(app.snapshot().doc));
+    wait(&mut app, &ctx);
+    let path = app.versions.first().unwrap().clone();
+    assert!(revisions::label(&path).contains("UTC"));
+    assert!(revisions::label(&path).ends_with("Manual"));
+    let len = app.body.text().chars().count();
+    app.set_selection(9..len);
+    app.substitute("lee.");
+    let current = app.body.text().to_owned();
+    app.sheet = Sheet::Versions;
+    app.send(Task::Compare(path.clone(), app.snapshot().doc));
+    wait(&mut app, &ctx);
+    let (_, d) = app.studio.comparison.as_ref().unwrap();
+    assert_eq!((d.words.removed, d.words.added), (1, 1));
+    assert_eq!(app.body.text(), current);
+    app.studio.comparison = None;
+    app.send(Task::Compare(path, app.snapshot().doc));
+    app.substitute(" ");
+    wait(&mut app, &ctx);
+    assert!(app.studio.comparison.is_none());
     Ok(())
 }

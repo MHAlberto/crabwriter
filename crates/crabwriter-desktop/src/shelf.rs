@@ -101,6 +101,34 @@ fn book_entry(e: &Entry, ch: Id, active: Option<&PathBuf>) -> bool {
         .is_some_and(|stem| stem == ch.0.to_string().as_str())
 }
 impl Writer {
+    pub(super) fn book_documents(&self) -> std::collections::HashMap<Id, Id> {
+        let mut documents = std::collections::HashMap::new();
+        if let Some(book) = &self.book {
+            let chapters: std::collections::HashMap<_, _> = book
+                .chapters
+                .iter()
+                .map(|c| (c.id.0.to_string(), c.id))
+                .collect();
+            for e in &self.catalog.entries {
+                let chapter = if let Some(id) = e.chapter {
+                    (Some(&e.path) == self.catalog.active_book.as_ref()
+                        && chapters.contains_key(&id.0.to_string()))
+                    .then_some(id)
+                } else {
+                    e.path
+                        .file_stem()
+                        .and_then(|s| s.to_str())
+                        .and_then(|s| chapters.get(s))
+                        .copied()
+                };
+                if let Some(id) = chapter {
+                    documents.insert(e.id, id);
+                }
+            }
+        }
+        documents
+    }
+
     pub(super) fn library(&mut self, ui: &mut Ui) {
         title(ui, "Biblioteca");
         if let Some(e) = &self.entry {
@@ -573,14 +601,22 @@ impl Writer {
                 }
             })
             .collect();
+        let documents = self.book_documents();
+        let mut times = std::collections::HashMap::new();
+        for r in &self.records {
+            if let Some(ch) = documents.get(&r.document) {
+                *times.entry(*ch).or_insert(0u64) += r.active_seconds;
+            }
+        }
         let total = counts.iter().copied().sum::<Option<usize>>();
         let done = b.chapters.iter().filter(|c| c.done).count();
         let info = format!(
-            "{}{}{} capítulos   ·   {} terminados",
+            "{}{}{} capítulos   ·   {} terminados   ·   {} de escritura",
             b.author,
             if b.author.is_empty() { "" } else { "   ·   " },
             b.chapters.len(),
-            done
+            done,
+            reports::period(times.values().sum())
         );
         feature(
             ui,
@@ -717,6 +753,11 @@ impl Writer {
         for (i, ch) in b.chapters.iter().enumerate() {
             if !self.fields.organize {
                 let count = counts[i].map_or_else(|| "—".into(), |n| format!("{} pal.", number(n)));
+                let count = if let Some(time) = times.get(&ch.id) {
+                    format!("{}   ·   {count}", reports::period(*time))
+                } else {
+                    count
+                };
                 let name = if selected == Some(ch.id) && !self.doc.title.trim().is_empty() {
                     &self.doc.title
                 } else {

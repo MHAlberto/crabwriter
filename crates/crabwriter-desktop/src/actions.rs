@@ -33,6 +33,7 @@ pub(super) enum Action {
     Focus,
     Typewriter,
     Minimal,
+    Time,
     Goal,
     Palette,
     Full,
@@ -136,6 +137,7 @@ pub(super) const COMMANDS: &[(Action, &str, &str)] = &[
     (Draft, "Borrador", "+A"),
     (Night, "Tema oscuro", "+N"),
     (Full, "Pantalla completa", "F11"),
+    (Time, "Tiempo de escritura", "T"),
     (Goal, "Compromiso", "+Enter"),
     (Progress, "Calendario", "+G"),
     (Stats, "Estadísticas", "+J"),
@@ -152,7 +154,7 @@ impl Writer {
             .cloned()
             .unwrap_or_else(|| {
                 let default = COMMANDS.iter().find(|c| c.0 == a).map_or("", |c| c.2);
-                if (a.punctuation() || a == PastePicture)
+                if (a.punctuation() || matches!(a, PastePicture | Time))
                     && self.view.keys.values().any(|assigned| assigned == default)
                 {
                     String::new()
@@ -393,6 +395,7 @@ impl Writer {
                 self.studio.welcome = true;
             }
             Speak => self.voice(ctx),
+            Time => self.sheet = Sheet::Time,
             Tools => self.sheet = Sheet::Tools,
             Shortcuts => self.sheet = Sheet::Shortcuts,
             Spell => self.sheet = Sheet::Spell,

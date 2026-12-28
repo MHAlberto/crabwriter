@@ -1,5 +1,13 @@
 # Historial
 
+## 0.3.5
+
+- Reloj de escritura por documento con pausa automática y acceso desde la cabecera, Escritura y Ctrl+T.
+- Pomodoro silencioso con anillo de progreso, intervalos rápidos, pausa y reanudación. Se conserva el foco previo al terminar.
+- Comparación por palabras o líneas con fragmentos de contexto. Guarda hasta 10 revisiones manuales por texto, aparte de las 30 automáticas.
+- Tiempo por capítulo y libro, totales de hoy, semana y mes y desglose por texto del día seleccionado. El tiempo registrado incluye pausas breves hasta el límite de inactividad.
+- Mismo esquema 7 y mismos formatos de archivo que en la 0.3.0.
+
 ## 0.3.0
 
 - Espaciado entre párrafos independiente, con vista previa en Apariencia y migración respaldada del perfil al esquema 7.

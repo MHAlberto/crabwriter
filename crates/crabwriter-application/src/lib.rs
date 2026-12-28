@@ -169,9 +169,18 @@ pub struct Advice {
 #[derive(Debug)]
 pub struct Comparison {
     pub old: Document,
+    pub revision: PathBuf,
+    pub words: WordDiff,
     pub changes: Vec<(char, String)>,
     pub inserted: usize,
     pub removed: usize,
+}
+#[derive(Debug, Default)]
+pub struct WordDiff {
+    pub added: usize,
+    pub removed: usize,
+    pub excerpts: Vec<Vec<(char, String)>>,
+    pub truncated: bool,
 }
 pub struct Secret(pub String);
 impl std::fmt::Debug for Secret {
@@ -215,6 +224,7 @@ pub enum Task {
     Learn(String, Meaning),
     WordList,
     Backups,
+    Checkpoint(Document),
 }
 #[derive(Debug)]
 pub enum Update {

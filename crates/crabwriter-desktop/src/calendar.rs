@@ -28,7 +28,12 @@ fn cell(first: Date, index: u32) -> Option<Date> {
         .ok()
 }
 impl Writer {
-    pub(super) fn calendar(&mut self, ui: &mut Ui, days: &BTreeMap<Date, usize>) {
+    pub(super) fn calendar(
+        &mut self,
+        ui: &mut Ui,
+        days: &BTreeMap<Date, usize>,
+        by_day: &BTreeMap<Date, u64>,
+    ) {
         let today = jiff::Zoned::now().date();
         ui.add_space(9.);
         ui.horizontal_wrapped(|ui| {
@@ -59,6 +64,12 @@ impl Writer {
             .filter(|(d, _)| d.first_of_month() == self.month)
             .map(|(_, n)| *n)
             .collect();
+        let active: BTreeMap<_, _> = by_day
+            .iter()
+            .filter(|(d, _)| d.first_of_month() == self.month)
+            .map(|(d, n)| (*d, *n))
+            .collect();
+        let max_time = active.values().copied().max().unwrap_or_default();
         let peak = month.iter().max().copied().unwrap_or(0);
         let total: usize = month.iter().sum();
         desk::numbers(
@@ -77,6 +88,17 @@ impl Writer {
                 ),
             ],
         );
+        ui.horizontal_wrapped(|ui| {
+            ui.selectable_value(&mut self.fields.calendar_time, false, "Palabras");
+            ui.selectable_value(&mut self.fields.calendar_time, true, "Tiempo");
+            desk::caption(
+                ui,
+                format!(
+                    "Tiempo activo del mes   ·   {}",
+                    reports::period(active.values().sum())
+                ),
+            );
+        });
         let w = (ui.available_width() - 30.) / 7.;
         let dark = self.view.dark;
         let ink = theme::ink(dark);
@@ -102,6 +124,13 @@ impl Writer {
                             continue;
                         };
                         let n = days.get(&d).copied().unwrap_or(0);
+                        let seconds = active.get(&d).copied().unwrap_or_default();
+                        let time = self.fields.calendar_time;
+                        let (value, maximum) = if time {
+                            (seconds, max_time)
+                        } else {
+                            (n as u64, peak as u64)
+                        };
                         if res.clicked() {
                             self.chosen_day = if self.chosen_day == Some(d) {
                                 None
@@ -110,20 +139,25 @@ impl Writer {
                             };
                         }
                         let selected = self.chosen_day == Some(d);
+                        let hover = ui.ctx().animate_bool_with_time(
+                            res.id,
+                            res.hovered() || res.has_focus(),
+                            0.12,
+                        );
                         let fill = if selected {
                             ink
-                        } else if res.hovered() || res.has_focus() {
-                            ink.gamma_multiply(0.19)
-                        } else if n > 0 {
-                            ink.gamma_multiply(0.08 + 0.28 * n as f32 / peak.max(1) as f32)
+                        } else if value > 0 {
+                            ink.gamma_multiply(
+                                0.08 + hover * 0.09 + 0.28 * value as f32 / maximum.max(1) as f32,
+                            )
                         } else {
-                            ink.gamma_multiply(0.045)
+                            ink.gamma_multiply(0.045 + hover * 0.1)
                         };
                         ui.painter().rect_filled(r, 5., fill);
                         let fg = if selected { theme::paper(dark) } else { ink };
                         let center = r.center();
                         ui.painter().text(
-                            center - vec2(0., if n > 0 { 9. } else { 0. }),
+                            center - vec2(0., if value > 0 { 9. } else { 0. }),
                             Align2::CENTER_CENTER,
                             d.day(),
                             FontId::proportional(13.),
@@ -133,11 +167,19 @@ impl Writer {
                             ui.painter()
                                 .circle_filled(r.left_top() + vec2(6., 6.), 2., fg);
                         }
-                        if n > 0 {
+                        if value > 0 {
                             ui.painter().text(
                                 center + vec2(0., 9.),
                                 Align2::CENTER_CENTER,
-                                if w < 65. && n > 9999 {
+                                if time {
+                                    if seconds >= 3600 {
+                                        format!("{}h{:02}", seconds / 3600, seconds / 60 % 60)
+                                    } else if seconds >= 60 {
+                                        format!("{} min", seconds / 60)
+                                    } else {
+                                        format!("{seconds} s")
+                                    }
+                                } else if w < 65. && n > 9999 {
                                     format!("{}k", n / 1000)
                                 } else {
                                     n.to_string()
@@ -146,14 +188,14 @@ impl Writer {
                                 fg,
                             );
                         }
+                        let hint = format!(
+                            "{d} · {n} palabras · {} de tiempo activo",
+                            reports::period(active.get(&d).copied().unwrap_or_default())
+                        );
                         res.widget_info(|| {
-                            egui::WidgetInfo::labeled(
-                                egui::WidgetType::Button,
-                                true,
-                                format!("{d} · {n} palabras"),
-                            )
+                            egui::WidgetInfo::labeled(egui::WidgetType::Button, true, &hint)
                         });
-                        res.on_hover_text(format!("{d} · {n} palabras"));
+                        res.on_hover_text(hint);
                     }
                 });
             }
@@ -161,16 +203,17 @@ impl Writer {
         if let Some(d) = self.chosen_day {
             ui.horizontal_wrapped(|ui| {
                 ui.label(format!(
-                    "{}   ·   {} palabras",
+                    "{}   ·   {} palabras   ·   {} de tiempo activo",
                     d.strftime("%d/%m/%Y"),
-                    days.get(&d).copied().unwrap_or(0)
+                    days.get(&d).copied().unwrap_or(0),
+                    reports::period(active.get(&d).copied().unwrap_or_default())
                 ));
                 if ui.button("Ver el mes").clicked() {
                     self.chosen_day = None;
                 }
             });
         } else {
-            ui.label("La intensidad muestra cuántas palabras escribiste. Elige una fecha para ver sus sesiones.");
+            ui.label("Elige una fecha para ver el tiempo por texto y las sesiones del día.");
         }
     }
 }

@@ -95,6 +95,16 @@ impl eframe::App for Walk {
             "apariencia-compacta",
             "compromiso-compacto",
             "contexto",
+            "sesion",
+            "reloj",
+            "intervalo",
+            "intervalo-compacto",
+            "tiempo-mensual",
+            "historial-local",
+            "cambios-palabras",
+            "cambios-lineas",
+            "tiempo-libro",
+            "tiempo-capitulos",
         ];
         if self.step >= names.len() {
             self.app.allow_close = true;
@@ -364,6 +374,83 @@ impl eframe::App for Walk {
                     a.touch();
                     a.changed = Instant::now() - Duration::from_secs(1);
                     a.set_selection(0..0);
+                }
+                64 => {
+                    a.view.dark = false;
+                    a.view.pinned = false;
+                    a.modes = Modes::default();
+                    a.studio.clock = Default::default();
+                    a.new_writing_session();
+                    a.body = Buffer::new(String::new());
+                    a.body.replace(0..0,"La casa parecía flotar sobre el valle. El viento entraba por las rendijas de la puerta y pasaba las hojas de un cuaderno abierto.\n\n—¿Qué hora es?\n—Las cinco. El árbol ya da sombra.",Origin::Typed);
+                    a.touch();
+                    a.set_selection(0..0);
+                    a.view.scroll = 0.;
+                    a.restore = true;
+                    a.writing
+                        .edit(Instant::now() - Duration::from_secs(478), Duration::ZERO);
+                    a.writing.edit(Instant::now(), Duration::from_secs(500));
+                    a.started = Instant::now() - Duration::from_secs(478);
+                    a.view.workspace.work = 25;
+                    a.view.workspace.rest = 5;
+                    a.action(&ctx, Action::Time);
+                }
+                65 => {
+                    a.start_clock(&ctx);
+                    a.studio.clock.until = Some(Instant::now() + Duration::from_secs(559));
+                }
+                66 => {
+                    a.view.dark = true;
+                    a.action(&ctx, Action::Time);
+                }
+                67 => {
+                    ctx.send_viewport_cmd(ViewportCommand::InnerSize(egui::vec2(430., 530.)));
+                    a.studio.clock.paused = Some(Duration::from_secs(558));
+                    a.action(&ctx, Action::Time);
+                }
+                68 => {
+                    ctx.send_viewport_cmd(ViewportCommand::InnerSize(egui::vec2(1080., 800.)));
+                    a.view.dark = false;
+                    a.end_clock(false);
+                    a.fields.calendar_time = true;
+                    a.fields.scope = 1;
+                    a.chosen_day = Some(jiff::Zoned::now().date());
+                    a.action(&ctx, Action::Progress);
+                }
+                69 => {
+                    a.action(&ctx, Action::Versions);
+                    a.send(Task::Checkpoint(a.snapshot().doc));
+                }
+                70 => {
+                    let path = a
+                        .versions
+                        .iter()
+                        .find(|path| path.to_string_lossy().contains("-manual-"))
+                        .unwrap()
+                        .clone();
+                    let current = a
+                        .body
+                        .text()
+                        .replace("parecía flotar", "flotaba")
+                        .replace("las rendijas de la puerta", "la ventana")
+                        .replace("Las cinco", "Las seis");
+                    a.body = Buffer::new(current);
+                    a.touch();
+                    a.sheet = Sheet::Versions;
+                    a.send(Task::Compare(path, a.snapshot().doc));
+                }
+                71 => {
+                    a.view.dark = true;
+                    a.studio.line_view = true;
+                    a.sheet = Sheet::Versions;
+                }
+                72 => {
+                    a.fields.scope = 2;
+                    a.action(&ctx, Action::Stats);
+                }
+                73 => {
+                    a.view.dark = false;
+                    a.action(&ctx, Action::Books);
                 }
                 _ => (),
             }

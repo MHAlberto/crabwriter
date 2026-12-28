@@ -24,4 +24,5 @@ tempfile="3.27"
 thiserror="2"
 age={version="0.13",default-features=false}
 similar="2.7"
+unicode-segmentation.workspace=true
 image={version="0.25",default-features=false,features=["jpeg","png"]}
