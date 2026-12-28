@@ -2,7 +2,26 @@ use std::{collections::VecDeque, ops::Range};
 use unicode_segmentation::UnicodeSegmentation;
 
 pub fn words(text: &str) -> usize {
-    text.unicode_words().count()
+    narrative_words(text).count()
+}
+fn narrative_words(text: &str) -> impl Iterator<Item = (usize, &str)> {
+    let mut pos = 0;
+    text.split_inclusive('\n').flat_map(move |line| {
+        let start = pos;
+        pos += line.len();
+        let trim = line.trim();
+        let image = trim.starts_with("![")
+            && trim
+                .strip_suffix(']')
+                .and_then(|s| s.rsplit_once("][cw-"))
+                .is_some_and(|(_, key)| {
+                    key.len() == 12 && key.bytes().all(|b| b.is_ascii_hexdigit())
+                });
+        let visible = if image { "" } else { line };
+        visible
+            .unicode_word_indices()
+            .map(move |(i, w)| (start + i, w))
+    })
 }
 pub fn byte(text: &str, scalar: usize) -> usize {
     text.char_indices()
@@ -132,7 +151,7 @@ impl Buffer {
             .map_or(self.text.len(), |i| r.end + i);
         let mut total = 0;
         let mut retained = 0;
-        for (i, w) in self.text[start..end].unicode_word_indices() {
+        for (i, w) in narrative_words(&self.text[start..end]) {
             total += 1;
             if self.marks[start + i..start + i + w.len()]
                 .iter()

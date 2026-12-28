@@ -1,4 +1,6 @@
+mod pictures;
 pub mod stats;
+pub use pictures::{Picture, picture_ref};
 
 use jiff::civil::Date;
 use serde::{Deserialize, Serialize};
@@ -26,12 +28,14 @@ pub struct Stamp {
 pub struct Document {
     pub title: String,
     pub body: String,
+    pub pictures: Vec<Picture>,
     bom: bool,
     heading: bool,
     separator: String,
 }
 impl Document {
     pub fn parse(source: &str) -> Self {
+        let (source, pictures) = pictures::split(source);
         let bom = source.starts_with('\u{feff}');
         let text = source.strip_prefix('\u{feff}').unwrap_or(source);
         if let Some(rest) = text.strip_prefix("# ") {
@@ -47,6 +51,7 @@ impl Document {
                 .unwrap_or("");
             Self {
                 title: line.into(),
+                pictures,
                 body: tail[sep.len()..].into(),
                 bom,
                 heading: true,
@@ -55,12 +60,23 @@ impl Document {
         } else {
             Self {
                 body: text.into(),
+                pictures,
                 bom,
                 ..Self::default()
             }
         }
     }
     pub fn markdown(&self) -> String {
+        let mut s = self.source();
+        for picture in &self.pictures {
+            if self.body.contains(&format!("][cw-{}]", picture.key)) {
+                s.push_str(&format!("\n\n[cw-{}]: data:image/png;base64,", picture.key));
+                s.push_str(&picture.png);
+            }
+        }
+        s
+    }
+    pub fn source(&self) -> String {
         let mut s = String::new();
         if self.bom {
             s.push('\u{feff}');

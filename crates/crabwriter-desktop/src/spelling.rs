@@ -100,7 +100,7 @@ impl Writer {
             return;
         }
         if !manual {
-            let due = Duration::from_millis(1200).saturating_sub(self.changed.elapsed());
+            let due = Duration::from_millis(750).saturating_sub(self.changed.elapsed());
             if !due.is_zero() {
                 ctx.request_repaint_after(due);
                 return;
@@ -138,24 +138,26 @@ impl Writer {
     }
     pub(super) fn spell_options(&mut self, ui: &mut Ui) {
         desk::section(ui, "Cuándo revisar");
-        ui.radio_value(
+        preferences::options(
+            ui,
             &mut self.view.spelling,
-            SpellMode::AfterFocus,
-            "Al hacer una pausa, excepto en concentración",
+            &[
+                (SpellMode::AfterFocus, "Al pausar"),
+                (SpellMode::Live, "Siempre"),
+                (SpellMode::Manual, "Manual"),
+            ],
         );
         desk::caption(
             ui,
-            "En concentración, las marcas esperan hasta que salgas del modo. Puedes abrir Ortografía en cualquier momento.",
-        );
-        ui.radio_value(
-            &mut self.view.spelling,
-            SpellMode::Live,
-            "Al hacer una pausa, incluso en concentración",
-        );
-        ui.radio_value(
-            &mut self.view.spelling,
-            SpellMode::Manual,
-            "Solo al abrir Ortografía",
+            match self.view.spelling {
+                SpellMode::AfterFocus => {
+                    "Revisa tras una pausa. En concentración espera hasta que salgas."
+                }
+                SpellMode::Live => "Revisa tras una pausa, incluso durante la concentración.",
+                SpellMode::Manual => {
+                    "Revisa únicamente al abrir Ortografía. La hoja queda sin marcas."
+                }
+            },
         );
     }
     pub(super) fn correct(&mut self, index: usize, choice: usize) {
@@ -179,23 +181,61 @@ impl Writer {
     }
     pub(super) fn spelling_panel(&mut self, ui: &mut Ui) {
         desk::title(ui, "Ortografía");
-        desk::caption(ui, "Español de México   ·   Diccionario sin conexión");
+        desk::caption(ui, "Español de México · Revisión sin conexión");
+        let ready = self.spelling_ready();
+        let red = self
+            .proof
+            .issues
+            .iter()
+            .filter(|i| i.rule.is_none())
+            .count();
+        let yellow = self.proof.issues.len() - red;
+        preferences::band(ui, |ui| {
+            let n = if ui.available_width() < 470. { 2 } else { 3 };
+            ui.columns(n, |cols| {
+                for (c, (label, value, context)) in cols.iter_mut().zip([
+                    ("Ortografía", red, false),
+                    ("Contexto", yellow, true),
+                    ("Palabras", self.body.counts().total, false),
+                ]) {
+                    c.spacing_mut().item_spacing.y = 3.;
+                    c.label(
+                        egui::RichText::new(if ready || label == "Palabras" {
+                            desk::number(value)
+                        } else {
+                            "…".into()
+                        })
+                        .font(theme::serif(30.)),
+                    );
+                    let r = c.label(label);
+                    if label != "Palabras" {
+                        let mut rect = r.rect;
+                        rect.set_width(if context { 59. } else { 73. });
+                        wave(c, rect, 19., context);
+                    }
+                }
+            });
+            ui.add_space(3.);
+        });
         self.spell_options(ui);
-        ui.add_space(6.);
-        ui.separator();
         ui.horizontal_wrapped(|ui| {
             if ui
-                .add_enabled(
-                    self.proof.job.is_none(),
-                    egui::Button::new("Revisar de nuevo"),
-                )
-                .clicked()
+                .add_enabled_ui(self.proof.job.is_none(), |ui| {
+                    desk::primary(ui, "Revisar de nuevo")
+                })
+                .inner
             {
                 self.proof.ignored.clear();
                 self.proof.reset();
             }
             if ui
-                .button("Importar lista de palabras…")
+                .add(
+                    egui::Button::new("Importar palabras…")
+                        .frame(true)
+                        .fill(desk::shade(ui))
+                        .corner_radius(6.)
+                        .min_size(egui::vec2(110., 35.)),
+                )
                 .on_hover_text(
                     "Sustituye tu lista adicional con un TXT UTF-8, una palabra por línea.",
                 )
@@ -242,23 +282,47 @@ impl Writer {
             return;
         }
         if self.proof.issues.is_empty() {
-            desk::section(
-                ui,
-                if self.body.text().is_empty() {
-                    "El documento está vacío"
-                } else {
-                    "Sin palabras pendientes"
-                },
-            );
+            ui.add_space(12.);
+            ui.separator();
+            ui.add_space(14.);
+            let empty = self.body.text().trim().is_empty();
+            ui.vertical_centered(|ui| {
+                ui.label(
+                    egui::RichText::new(if empty {
+                        "Empieza con una frase"
+                    } else {
+                        "Sin avisos pendientes"
+                    })
+                    .font(theme::serif(25.)),
+                );
+                desk::caption(
+                    ui,
+                    if empty {
+                        "Cuando escribas, aquí podrás revisar palabras, tildes y signos."
+                    } else {
+                        "Puedes volver al texto y seguir escribiendo."
+                    },
+                );
+                if desk::primary(
+                    ui,
+                    if empty {
+                        "Ir a la hoja"
+                    } else {
+                        "Seguir escribiendo"
+                    },
+                ) {
+                    self.dismiss();
+                }
+            });
             return;
         }
         let count = self.proof.issues.len();
         desk::section(
             ui,
             match count {
-                1 => "Una palabra por revisar".into(),
+                1 => "Un aviso por revisar".into(),
 
-                _ => format!("{count} palabras por revisar"),
+                _ => format!("{count} avisos por revisar"),
             }
             .as_str(),
         );
@@ -356,16 +420,19 @@ impl Writer {
                 self.ask_focus = false;
             }
             ui.horizontal_wrapped(|ui| {
-                ui.label(egui::RichText::new(&item.word).font(theme::serif(23.)));
+                if let Some(rule) = item.rule {
+                    ui.strong(rule);
+                }
+                ui.label(egui::RichText::new(visible(&item.word)).font(theme::serif(23.)));
                 if ui.button("Ver en el texto").clicked() {
                     self.dismiss();
                     self.set_selection(item.range.clone());
                 }
-                if ui.button("Omitir palabra").clicked() {
-                    self.proof.ignored.push(item.word.clone());
+                if ui.button("Omitir").clicked() {
+                    self.proof.ignored.push(item.omission());
                     self.proof.invalidate();
                 }
-                if ui.button("Añadir al diccionario").clicked() {
+                if item.rule.is_none() && ui.button("Añadir al diccionario").clicked() {
                     self.send(Task::Learn(item.word.clone(), Default::default()));
                 }
             });
@@ -375,7 +442,7 @@ impl Writer {
             ui.add_enabled_ui(!self.modes.read, |ui| {
                 ui.horizontal_wrapped(|ui| {
                     for (i, word) in item.suggestions.iter().enumerate() {
-                        let label = egui::RichText::new(word).color(desk::ink(ui));
+                        let label = egui::RichText::new(visible(word)).color(desk::ink(ui));
                         let button = egui::Button::new(label)
                             .frame(true)
                             .fill(desk::shade(ui))
@@ -396,8 +463,22 @@ impl Writer {
         }
     }
 }
-pub(super) fn wave(ui: &Ui, rect: egui::Rect, size: f32) {
-    let shade = if ui.visuals().dark_mode {
+fn visible(s: &str) -> String {
+    match s {
+        "" => "Eliminar".into(),
+        " " => "Un espacio".into(),
+        "  " => "Dos espacios".into(),
+        _ => s.replace(' ', "·"),
+    }
+}
+pub(super) fn wave(ui: &Ui, rect: egui::Rect, size: f32, contextual: bool) {
+    let shade = if contextual {
+        if ui.visuals().dark_mode {
+            egui::Color32::from_rgb(255, 207, 86)
+        } else {
+            egui::Color32::from_rgb(179, 123, 0)
+        }
+    } else if ui.visuals().dark_mode {
         egui::Color32::from_rgb(255, 120, 116)
     } else {
         egui::Color32::from_rgb(204, 42, 42)
@@ -435,7 +516,10 @@ impl Writer {
                         ui.set_width(244.);
                         ui.spacing_mut().item_spacing = egui::vec2(6., 7.);
                         ui.spacing_mut().button_padding = egui::vec2(7., 4.);
-                        ui.label(egui::RichText::new(&item.word).font(theme::serif(21.)));
+                        if let Some(rule) = item.rule {
+                            ui.strong(rule);
+                        }
+                        ui.label(egui::RichText::new(visible(&item.word)).font(theme::serif(21.)));
                         if self.modes.read {
                             desk::caption(ui, "Documento en modo de lectura.");
                         } else if self.proof.failed {
@@ -449,7 +533,7 @@ impl Writer {
                                 for (i, choice) in item.suggestions.iter().enumerate() {
                                     if ui
                                         .add(
-                                            egui::Button::new(choice)
+                                            egui::Button::new(visible(choice))
                                                 .frame(true)
                                                 .fill(desk::shade(ui)),
                                         )
@@ -464,10 +548,11 @@ impl Writer {
                         ui.separator();
                         ui.horizontal_wrapped(|ui| {
                             if ui.button("Omitir").clicked() {
-                                self.proof.ignored.push(item.word.clone());
+                                self.proof.ignored.push(item.omission());
                                 self.proof.invalidate();
                             }
-                            if ui.button("Añadir al diccionario").clicked() {
+                            if item.rule.is_none() && ui.button("Añadir al diccionario").clicked()
+                            {
                                 self.send(Task::Learn(item.word.clone(), Default::default()));
                             }
                         });

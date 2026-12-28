@@ -1,7 +1,7 @@
 use super::*;
 use actions::COMMANDS;
-use crabwriter_core::{Event, Level};
-use egui::{RichText, Ui};
+use crabwriter_core::Event;
+use egui::Ui;
 impl Writer {
     pub(super) fn dialog(&mut self, ctx: &Context) {
         let sheet = self.sheet;
@@ -21,8 +21,21 @@ impl Writer {
             .open(&mut open)
             .resizable(false)
             .collapsible(false)
-            .default_height(if sheet == Sheet::Goal { 402. } else { 208. })
-            .default_width(405.)
+            .title_bar(sheet != Sheet::Goal)
+            .default_height(if sheet == Sheet::Goal {
+                if ctx.content_rect().height() < 730. {
+                    482.
+                } else {
+                    526.
+                }
+            } else {
+                208.
+            })
+            .default_width(if sheet == Sheet::Goal {
+                (ctx.content_rect().width() - 72.).clamp(290., 516.)
+            } else {
+                405.
+            })
             .constrain_to({
                 let mut r = ctx.content_rect();
                 r.min.y += titlebar::HEIGHT;
@@ -34,6 +47,13 @@ impl Writer {
             win = win.anchor(egui::Align2::RIGHT_TOP, [-10., 8.]);
         } else {
             win = win.anchor(egui::Align2::CENTER_CENTER, [0., 0.]);
+        }
+        if sheet == Sheet::Goal {
+            win = win.frame(
+                egui::Frame::window(&ctx.style_of(ctx.theme()))
+                    .inner_margin(20.)
+                    .corner_radius(12.),
+            );
         }
         win.show(ctx, |ui| {
             ui.spacing_mut().item_spacing = egui::vec2(8., 8.);
@@ -100,7 +120,13 @@ impl Writer {
         }
     }
     fn search_panel(&mut self, ui: &mut Ui) {
-        let r = ui.add(egui::TextEdit::singleline(&mut self.fields.query).hint_text("Buscar"));
+        ui.spacing_mut().button_padding = egui::vec2(10., 6.);
+        ui.visuals_mut().button_frame = true;
+        let r = ui.add(
+            egui::TextEdit::singleline(&mut self.fields.query)
+                .desired_width(f32::INFINITY)
+                .hint_text("Buscar"),
+        );
         if std::mem::take(&mut self.ask_focus) {
             r.request_focus();
         }
@@ -117,6 +143,7 @@ impl Writer {
         if !self.modes.read {
             ui.add(
                 egui::TextEdit::singleline(&mut self.fields.replacement)
+                    .desired_width(f32::INFINITY)
                     .hint_text("Reemplazar por"),
             );
             if ui.button("Reemplazar coincidencia").clicked() && !self.fields.query.is_empty() {
@@ -126,44 +153,6 @@ impl Writer {
                 self.search(false);
             }
         }
-    }
-    pub(super) fn settings(&mut self, ui: &mut Ui) {
-        self.paper_options(ui);
-        ui.add_space(8.);
-        ui.label(RichText::new("Tipografía").font(theme::serif(18.)));
-        ui.horizontal_wrapped(|ui| {
-            for (i, font) in theme::FAMILIES.iter().enumerate() {
-                ui.selectable_value(&mut self.view.font, i, *font);
-            }
-        });
-        let t = &mut self.view.typography;
-        ui.add(egui::Slider::new(&mut t.size, 14..=32).text("Tamaño"));
-        ui.add(
-            egui::Slider::new(&mut t.leading, 120..=210)
-                .suffix(" %")
-                .text("Interlineado"),
-        );
-        ui.add(egui::Slider::new(&mut t.column, 440..=920).text("Ancho de columna"));
-        if ui.button("Restablecer tipografía").clicked() {
-            self.view.typography = Default::default();
-            self.view.font = 0;
-        }
-        ui.add_space(8.);
-        ui.label(RichText::new("Concentración").font(theme::serif(18.)));
-        ui.horizontal_wrapped(|ui| {
-            ui.selectable_value(&mut self.view.focus_kind, 0, "Párrafo");
-            ui.selectable_value(&mut self.view.focus_kind, 1, "Oración");
-            ui.selectable_value(&mut self.view.focus_kind, 2, "Línea visual");
-        });
-        ui.add(egui::Slider::new(&mut self.view.dim, 10..=100).text("Atenuación"));
-        ui.add(egui::Slider::new(&mut self.view.center, 0.25..=0.75).text("Altura del cursor"));
-        ui.add(egui::Slider::new(&mut self.view.idle, 5..=300).text("Inactividad (s)"));
-        ui.checkbox(&mut self.view.pinned, "Fijar barra de formato");
-        ui.checkbox(
-            &mut self.view.hide_in_focus,
-            "Ocultar cabecera en concentración",
-        );
-        ui.label("Para recuperarla, acerca el puntero al borde superior o pulsa Tab.");
     }
     pub(super) fn bindings(&mut self, ui: &mut Ui) {
         ui.label("Para reasignar, selecciona el atajo y pulsa Ctrl o Cmd con una letra.");
@@ -186,40 +175,6 @@ impl Writer {
                     self.fields.capture = Some(a);
                 }
             });
-        }
-    }
-    fn goal_panel(&mut self, ui: &mut Ui) {
-        ui.label("Escribe en el documento actual. Usa cero para omitir una meta.");
-        let g = &mut self.goal;
-        ui.horizontal(|ui| {
-            ui.label("Palabras nuevas");
-            ui.add(egui::DragValue::new(&mut g.words).range(0..=1_000_000));
-        });
-        ui.horizontal(|ui| {
-            ui.label("Minutos");
-            ui.add(egui::DragValue::new(&mut g.minutes).range(0..=720));
-        });
-        ui.horizontal(|ui| {
-            ui.label("Límite máximo en minutos");
-            ui.add(egui::DragValue::new(&mut g.limit).range(1..=720));
-        });
-        ui.horizontal(|ui| {
-            ui.selectable_value(&mut g.level, Level::Soft, "Suave");
-            ui.selectable_value(&mut g.level, Level::Strict, "Estricto");
-            ui.selectable_value(&mut g.level, Level::Immersive, "Inmersivo");
-        });
-        ui.checkbox(&mut g.allow_paste, "Permitir pegar sin acreditar palabras");
-        ui.checkbox(&mut g.show_progress, "Mostrar progreso");
-        ui.label("Pantalla completa. Esc para salir. En estricto e inmersivo se pide confirmación y en Windows se solicita estar encima. Ambos niveles comparten esos límites.");
-        ui.label("F12 termina de inmediato. Si cambia el foco, la sesión se interrumpe. Se conserva tu texto.");
-        if ui
-            .add_enabled(
-                g.valid() && !self.blocked,
-                egui::Button::new(format!("Aceptar el límite de {} min y comenzar", g.limit)),
-            )
-            .clicked()
-        {
-            self.begin(ui.ctx());
         }
     }
     pub(super) fn export_panel(&mut self, ui: &mut Ui, book: bool) {

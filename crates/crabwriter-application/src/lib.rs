@@ -1,5 +1,4 @@
 use crabwriter_core::{Book, Document, Id, Record, Stamp};
-use crabwriter_editor::Counts;
 use serde::{Deserialize, Serialize};
 use std::path::PathBuf;
 
@@ -36,6 +35,7 @@ pub enum SpellMode {
 pub struct Typography {
     pub size: u16,
     pub leading: u16,
+    pub paragraph: u16,
     pub column: u16,
 }
 impl Default for Typography {
@@ -43,6 +43,7 @@ impl Default for Typography {
         Self {
             size: 20,
             leading: 165,
+            paragraph: 65,
             column: 744,
         }
     }
@@ -51,6 +52,7 @@ impl Typography {
     pub fn normalize(&mut self) {
         self.size = self.size.clamp(14, 32);
         self.leading = self.leading.clamp(120, 210);
+        self.paragraph = self.paragraph.min(150);
         self.column = self.column.clamp(440, 920);
     }
 }
@@ -107,7 +109,6 @@ pub struct Page {
 pub struct Snapshot {
     pub doc: Document,
     pub view: View,
-    pub counts: Counts,
 }
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Format {

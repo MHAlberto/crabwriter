@@ -24,3 +24,6 @@ serde_json="1"
 sha2="0.10"
 directories="6"
 zeroize="1"
+arboard="3.7"
+image={version="0.25",default-features=false,features=["png"]}
+base64="0.23"

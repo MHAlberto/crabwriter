@@ -14,40 +14,6 @@ impl Writer {
             _ => theme::paper(false),
         }
     }
-    pub(super) fn paper_options(&mut self, ui: &mut Ui) {
-        ui.horizontal_wrapped(|ui| {
-            for (n, name) in ["Claro", "Sepia", "Papel antiguo", "Oscuro"]
-                .iter()
-                .enumerate()
-            {
-                let selected = if self.view.dark {
-                    3
-                } else {
-                    self.view.workspace.tint
-                };
-                if ui.selectable_label(selected == n as u8, *name).clicked() {
-                    self.view.dark = n == 3;
-                    self.view.workspace.tint = if self.view.dark { 0 } else { n as u8 };
-                }
-            }
-        });
-        section(ui, "Disposición");
-        ui.horizontal_wrapped(|ui| {
-            ui.selectable_value(&mut self.view.workspace.pages, false, "Continua");
-            ui.selectable_value(&mut self.view.workspace.pages, true, "Páginas");
-        });
-        if self.view.workspace.pages {
-            caption(
-                ui,
-                "Folios de 28 renglones visuales. La paginación final depende del formato de exportación.",
-            );
-        }
-        ui.add(
-            egui::Slider::new(&mut self.view.workspace.margin, 0..=180)
-                .text("Margen lateral mínimo"),
-        );
-        caption(ui, "Cero conserva el margen automático.");
-    }
     pub(super) fn side_notes(&mut self, ui: &mut Ui) {
         if !self.studio.notes
             || self.sheet != Sheet::None

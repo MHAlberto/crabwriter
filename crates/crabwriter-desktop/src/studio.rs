@@ -148,6 +148,11 @@ impl Writer {
                     let doc = diff.old.clone();
                     let len = self.body.text().chars().count();
                     self.set_selection(0..len);
+                    for picture in doc.pictures {
+                        if !self.doc.pictures.iter().any(|p| p.key == picture.key) {
+                            self.doc.pictures.push(picture);
+                        }
+                    }
                     self.substitute(&doc.body);
                     if self.doc.title != doc.title {
                         self.doc.title = doc.title;

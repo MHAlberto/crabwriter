@@ -7,6 +7,24 @@ use std::collections::HashMap;
 use unicode_segmentation::UnicodeSegmentation;
 
 pub fn analyze(text: &str, library: &Catalog, lexicon: &str) -> Analysis {
+    let stripped;
+    let text = if text.contains("][cw-") {
+        stripped = text
+            .split_inclusive('\n')
+            .map(|l| {
+                if l.trim().starts_with("![") && l.contains("][cw-") {
+                    l.chars()
+                        .map(|c| if c == '\n' { c } else { ' ' })
+                        .collect::<String>()
+                } else {
+                    l.to_owned()
+                }
+            })
+            .collect::<String>();
+        &stripped
+    } else {
+        text
+    };
     let mut all = HashMap::new();
     let mut window = HashMap::new();
     let tokens: Vec<_> = text.unicode_words().map(str::to_lowercase).collect();
@@ -71,18 +89,16 @@ pub fn analyze(text: &str, library: &Catalog, lexicon: &str) -> Analysis {
         }
     }
     let mut paragraphs = 0;
-    let mut previous_empty = true;
     for line in text.lines() {
         let blank = line.trim().is_empty();
-        paragraphs += usize::from(previous_empty && !blank);
-        previous_empty = blank;
+        paragraphs += usize::from(!blank);
     }
     let mut top: Vec<_> = all.into_iter().collect();
     let unique = top.len();
     top.sort_by(|a, b| b.1.cmp(&a.1).then_with(|| a.0.cmp(&b.0)));
     top.truncate(20);
     Analysis {
-        advice: review::suggestions(text),
+        advice: review::suggestions(&review::mask(text)),
         dialogue: review::dialogue_words(text),
         unknown,
         loaded: !lexicon.is_empty(),

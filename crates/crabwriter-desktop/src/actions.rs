@@ -18,6 +18,7 @@ pub(super) enum Action {
     H2,
     H3,
     Bullets,
+    PastePicture,
     Dialogue,
     Dash,
     Hyphen,
@@ -74,7 +75,17 @@ impl Action {
         self.punctuation()
             || matches!(
                 self,
-                Undo | Redo | Bold | Italic | Strike | H1 | H2 | H3 | Bullets | Numbers
+                PastePicture
+                    | Undo
+                    | Redo
+                    | Bold
+                    | Italic
+                    | Strike
+                    | H1
+                    | H2
+                    | H3
+                    | Bullets
+                    | Numbers
             )
     }
 }
@@ -107,6 +118,7 @@ pub(super) const COMMANDS: &[(Action, &str, &str)] = &[
     (H3, "Encabezado 3", "3"),
     (Bullets, "Lista con viñetas", "8"),
     (Numbers, "Lista numerada", "7"),
+    (PastePicture, "Pegar imagen", "J"),
     (Dialogue, "Abrir parlamento con raya —", "+2"),
     (Dash, "Insertar raya —", "+3"),
     (SpanishQuotes, "Comillas españolas « »", "+4"),
@@ -140,7 +152,9 @@ impl Writer {
             .cloned()
             .unwrap_or_else(|| {
                 let default = COMMANDS.iter().find(|c| c.0 == a).map_or("", |c| c.2);
-                if a.punctuation() && self.view.keys.values().any(|assigned| assigned == default) {
+                if (a.punctuation() || a == PastePicture)
+                    && self.view.keys.values().any(|assigned| assigned == default)
+                {
                     String::new()
                 } else {
                     default.to_owned()
@@ -323,6 +337,7 @@ impl Writer {
         self.fields.filter.clear();
         self.ask_focus = true;
         match a {
+            PastePicture => self.paste_picture(ctx),
             New => self.navigate(Task::New),
             Open => self.navigate(Task::Open(None)),
             SaveProject if self.entry.is_some() && self.busy == 0 && !self.composing => {

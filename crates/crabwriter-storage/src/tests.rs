@@ -8,8 +8,26 @@ fn snapshot(text: &str) -> Snapshot {
             dark: true,
             ..Default::default()
         },
-        counts: Default::default(),
     }
+}
+#[test]
+fn portable_pictures_travel_with_cw_and_revisions() -> Result<()> {
+    let dir = tempfile::tempdir()?;
+    let path = dir.path().join("imagen.cw");
+    let source = "nin\u{303}o\n![Mapa][cw-abcdef123456]\n\n[cw-abcdef123456]: data:image/png;base64,iVBORw0KGgo=";
+    let mut s = Store::new(dir.path().into())?;
+    s.blank()?;
+    let page = s.save_cw(snapshot(source), path)?;
+    assert_eq!(page.doc.markdown(), source);
+    drop(s);
+    let mut s = Store::new(dir.path().into())?;
+    let page = s.resume()?;
+    assert_eq!(page.doc.pictures.len(), 1);
+    assert_eq!(page.entry.words, Some(1));
+    assert!(s.search_all("iVBORw0").0.is_empty());
+    s.save(snapshot("otro"), None)?;
+    assert_eq!(s.revision(&s.versions()?[0])?.markdown(), source);
+    Ok(())
 }
 #[test]
 fn restart_conflict_recovery_and_versions() -> Result<()> {
@@ -479,6 +497,50 @@ fn schema_four_defaults_to_quiet_focus_and_retains_preferences() -> Result<()> {
     assert_eq!(
         Store::new(dir.path().into())?.resume()?.entry.view.spelling,
         SpellMode::Manual
+    );
+    Ok(())
+}
+#[test]
+fn schema_six_preserves_leading_and_adds_paragraph_gap() -> Result<()> {
+    let dir = tempfile::tempdir()?;
+    let mut s = Store::new(dir.path().into())?;
+    s.blank()?;
+    let mut old = serde_json::to_value(s.catalog()).map_err(data)?;
+    old["entries"][0]["view"]["typography"] =
+        serde_json::json!({"size":18,"leading":153,"column":600});
+    let w = s.db.begin_write().map_err(data)?;
+    {
+        let mut t = w
+            .open_table(redb::TableDefinition::<&str, &str>::new("meta"))
+            .map_err(data)?;
+        t.insert("schema", "6").map_err(data)?;
+        t.insert("catalog", old.to_string().as_str())
+            .map_err(data)?;
+    }
+    w.commit().map_err(data)?;
+    drop(s);
+    let mut s = Store::new(dir.path().into())?;
+    let mut view = s.resume()?.entry.view;
+    assert_eq!(
+        (view.typography.leading, view.typography.paragraph),
+        (153, 65)
+    );
+    assert!(
+        fs::read_dir(dir.path().join("backups"))?
+            .flatten()
+            .any(|e| e.file_name().to_string_lossy().starts_with("activity-v6-"))
+    );
+    view.typography.paragraph = 0;
+    s.position(view)?;
+    drop(s);
+    assert_eq!(
+        Store::new(dir.path().into())?
+            .resume()?
+            .entry
+            .view
+            .typography
+            .paragraph,
+        0
     );
     Ok(())
 }

@@ -1,5 +1,5 @@
 use crabwriter_application::Format;
-use crabwriter_core::Document;
+use crabwriter_core::{Document, picture_ref};
 fn literal(text: &str) -> String {
     let mut s = String::from("\"");
     for c in text.chars() {
@@ -22,18 +22,45 @@ pub(super) fn render(
     options: &crabwriter_application::Print,
 ) -> String {
     match fmt {
-        Format::Markdown => docs
-            .iter()
-            .map(Document::markdown)
-            .collect::<Vec<_>>()
-            .join("\n\n"),
+        Format::Markdown => {
+            let mut out = Document::default();
+            out.body = docs
+                .iter()
+                .map(Document::source)
+                .collect::<Vec<_>>()
+                .join("\n\n");
+            out.pictures = docs
+                .iter()
+                .flat_map(|d| d.pictures.iter().cloned())
+                .collect();
+            out.markdown()
+        }
         Format::Text => docs
             .iter()
             .map(|d| {
-                if d.title.is_empty() {
+                let body = if d.pictures.is_empty() {
                     d.body.clone()
                 } else {
-                    format!("{}\n\n{}", d.title, d.body)
+                    d.body
+                        .split_inclusive('\n')
+                        .map(|line| {
+                            picture_ref(line).map_or_else(
+                                || line.to_owned(),
+                                |(alt, _)| {
+                                    format!(
+                                        "[{}]{}",
+                                        alt,
+                                        if line.ends_with('\n') { "\n" } else { "" }
+                                    )
+                                },
+                            )
+                        })
+                        .collect()
+                };
+                if d.title.is_empty() {
+                    body
+                } else {
+                    format!("{}\n\n{}", d.title, body)
                 }
             })
             .collect::<Vec<_>>()
@@ -79,7 +106,27 @@ pub(super) fn render(
                         literal(&d.title)
                     ));
                 }
+                let mut embedded = std::collections::HashSet::new();
                 for line in d.body.lines() {
+                    if let Some((alt, key)) = picture_ref(line)
+                        && let Some(p) = d.pictures.iter().find(|p| p.key == key)
+                    {
+                        if !embedded.contains(key)
+                            && let Ok((_, img)) = crate::pictures::decode(p)
+                        {
+                            let (w, h) = (img.width(), img.height());
+                            let svg = format!(
+                                r#"<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="{w}" height="{h}"><image width="{w}" height="{h}" xlink:href="data:image/png;base64,{}"/></svg>"#,
+                                p.png
+                            );
+                            out.push_str(&format!("#let cw{key}(alt) = image(bytes({}), format: \"svg\", width: 65%, height: 35%, fit: \"contain\", alt: alt)\n",literal(&svg)));
+                            embedded.insert(key);
+                        }
+                        if embedded.contains(key) {
+                            out.push_str(&format!("#align(center, cw{key}({}))\n", literal(alt)));
+                            continue;
+                        }
+                    }
                     out.push_str(&format!("#par(text({}))\n", literal(line)));
                 }
             }
