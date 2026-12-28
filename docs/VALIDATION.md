@@ -1,4 +1,12 @@
-# Validación · 13 de diciembre de 2026
+# Validación
+
+## 0.3.0 · edición y revisión
+
+En Windows se ejecutaron cargo xtask verify, Clippy con todas las características y las pruebas opcionales de Typst 0.15.1. La prueba de PDF con ilustración comprueba la presencia de un recurso de imagen. Para DOCX y EPUB se abrieron los contenedores y se cotejaron los bytes del PNG y el escape de la descripción. Se probó la migración desde el esquema 6 con copia anterior, cambio del espaciado y reapertura.
+
+El recorrido nativo con perfil temporal incluyó las tres vistas renovadas en modo oscuro, la hoja con una imagen de prueba, la corrección en dos colores y ventanas estrechas. Se revisaron el espaciado, la ubicación de la acción de inicio y los límites de los controles. La simulación de entrada comprueba el pegado de texto y el rechazo de las imágenes tardías. Para las imágenes se inyectaron píxeles de prueba, sin tocar el portapapeles personal.
+
+Quedan pendientes la prueba física del portapapeles en cada escritorio y la lectura de los paquetes de oficina con aplicaciones externas. Consulta el [análisis comparativo](ESCRITURA-03.md).
 
 ## 0.2.0 · diálogo y puntuación
 

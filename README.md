@@ -5,7 +5,7 @@
 <p align="center"><strong>Escribe a tu ritmo.</strong> Organiza capítulos, revisa en español de México y conserva tus libros en tu equipo.</p>
 <p align="center">
   <a href="https://mhalberto.github.io/crabwriter/#descargas"><strong>Descargar para Windows, Linux y macOS</strong></a> &nbsp;·&nbsp;
-  <a href="docs/GALERIA.md">Ver 20 capturas</a> &nbsp;·&nbsp;
+  <a href="docs/GALERIA.md">Ver 26 capturas</a> &nbsp;·&nbsp;
   <a href="CHANGELOG.md">Novedades</a>
 </p>
 
@@ -17,6 +17,19 @@
 </table>
 
 CrabWriter abre una hoja en blanco o el último capítulo que estabas escribiendo. Funciona sin cuenta, sin conexión y sin telemetría. Puedes guardar un libro completo en un archivo **.cw** o trabajar directamente con Markdown y texto plano.
+
+## Novedades de la 0.3
+
+- **Un Enter por párrafo.** En Apariencia ajusta *Entre párrafos* por separado del interlineado. El valor inicial equivale al 65 % del tamaño de letra. Con cero recuperas la vista anterior. Las líneas vacías que ya tengas se respetan.
+- **Imágenes dentro de la hoja.** Copia una captura y pulsa Ctrl+V (⌘+V en Mac). Si también hay texto en el portapapeles, usa **Escritura → Pegar imagen** o Ctrl+J (⌘+J). Edita la descripción dentro de los primeros corchetes. Conserva el identificador y deja la referencia en su propio renglón. Para quitarla, borra esa línea. Ctrl+Z deshace la operación.
+- **Correcciones con contexto.** El rojo indica una palabra desconocida. El amarillo señala una posible corrección de tilde, concordancia, espacio o signo. Haz clic derecho para leer la explicación y decidir. El diccionario y las reglas trabajan en tu equipo.
+- **Compromiso.** Elige una meta rápida o ajusta las cifras. El límite es obligatorio y F12 termina la sesión.
+
+| [Apariencia](docs/screenshots/apariencia-noche.png) | [Ortografía](docs/screenshots/ortografia-noche.png) |
+| --- | --- |
+| ![Vista previa de tipografía y separación](docs/screenshots/apariencia-noche.png) | ![Revisión local con dos clases de aviso](docs/screenshots/ortografia-noche.png) |
+
+Las imágenes viajan dentro del Markdown y del proyecto .cw. PDF, Typst, EPUB y DOCX admiten las ilustraciones. Al exportar a TXT se usa la descripción. Consulta [límites y conservación](docs/adr/0013-escritura.md) y el [análisis comparativo](docs/ESCRITURA-03.md).
 
 ## Del borrador a la revisión
 
@@ -58,7 +71,7 @@ Cada comando se puede deshacer. Los guiones que escribes normalmente conservan s
 3. Pulsa **Ctrl+M** para abrir el menú y **Esc** para volver a la hoja. El autoguardado modifica el archivo abierto. Usa **Ctrl+Shift+S** para trabajar sobre una copia.
 
 > [!IMPORTANT]
-> **Versión 0.2.0.** Antes de actualizar, cierra la aplicación y [respalda el perfil y tus libros](docs/STORAGE.md). Esta versión migra el perfil al esquema 6. Las versiones anteriores no podrán abrirlo. Solo las copias **.cw.age** están cifradas. Los instaladores aún carecen de firma de distribución y notarización.
+> **Versión 0.3.0.** Antes de actualizar, cierra la aplicación y [respalda el perfil y tus libros](docs/STORAGE.md). Esta versión migra el perfil al esquema 7. Las versiones anteriores no podrán abrirlo. Solo las copias **.cw.age** están cifradas. Los instaladores aún carecen de firma de distribución y notarización.
 
 <details>
 <summary><strong>Manual de uso y atajos de teclado</strong></summary>
