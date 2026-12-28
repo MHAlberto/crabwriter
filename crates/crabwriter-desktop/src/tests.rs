@@ -585,7 +585,8 @@ fn dialogue_shortcuts_preserve_decomposed_text_and_undo() -> Result<(), Box<dyn 
         ],
         ..Default::default()
     };
-    let _ = ctx.run_ui(input, |_| app.shortcuts(&ctx));
+    let mut output = ctx.run_ui(input, |_| app.shortcuts(&ctx));
+    output.textures_delta.clear();
     assert_eq!(app.body.text(), "  -- nin\u{303}o\n—¿Vienes?\nA-B -- C");
     app.set_selection(0..0);
     app.action(&ctx, Action::Question);
