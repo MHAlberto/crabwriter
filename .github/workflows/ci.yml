@@ -5,6 +5,11 @@ on:
     paths-ignore: ['site/**', 'docs/**', '*.md', '.github/workflows/pages.yml']
   pull_request:
   workflow_dispatch:
+    inputs:
+      native_arm:
+        description: Ejecutar las pruebas de macOS en Apple Silicon
+        type: boolean
+        default: false
 permissions:
   contents: read
 jobs:
@@ -12,7 +17,10 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [windows-latest, ubuntu-24.04, macos-15]
+        os:
+          - windows-latest
+          - ubuntu-24.04
+          - ${{ inputs.native_arm && 'macos-15' || 'macos-15-intel' }}
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
@@ -24,6 +32,11 @@ jobs:
       - run: cargo clippy --workspace --all-targets --locked -- -D warnings
       - run: cargo test --workspace --locked
       - run: cargo build --workspace --release --locked
+      - if: runner.os == 'macOS' && runner.arch == 'X64'
+        name: Comprobar también el destino Apple Silicon
+        run: |
+          rustup target add aarch64-apple-darwin
+          cargo check --workspace --locked --target aarch64-apple-darwin
       - run: cargo doc --workspace --no-deps --locked
       - run: cargo metadata --format-version 1 --locked --no-deps
   audit:
