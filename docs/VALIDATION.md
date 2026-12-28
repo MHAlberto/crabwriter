@@ -6,6 +6,8 @@ En Windows se ejecutaron cargo xtask verify, Clippy con todas las característic
 
 El recorrido nativo con perfil temporal incluyó las tres vistas renovadas en modo oscuro, la hoja con una imagen de prueba, la corrección en dos colores y ventanas estrechas. Se revisaron el espaciado, la ubicación de la acción de inicio y los límites de los controles. La simulación de entrada comprueba el pegado de texto y el rechazo de las imágenes tardías. Para las imágenes se inyectaron píxeles de prueba, sin tocar el portapapeles personal.
 
+La comprobación automática de macOS corre en Intel y verifica también el destino aarch64-apple-darwin. Para probar en hardware Apple Silicon selecciona la opción de ejecución nativa en el flujo Validación. Es una comprobación complementaria a la del instalador universal. La prueba de atajos libera las texturas del fotograma simulado aunque no haya un renderizador.
+
 Quedan pendientes la prueba física del portapapeles en cada escritorio y la lectura de los paquetes de oficina con aplicaciones externas. Consulta el [análisis comparativo](ESCRITURA-03.md).
 
 ## 0.2.0 · diálogo y puntuación
