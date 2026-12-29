@@ -49,22 +49,8 @@ pub fn grapheme(text: &str, at: usize, backward: bool) -> Range<usize> {
     }
     at..at
 }
-pub fn find(text: &str, query: &str, from: usize, previous: bool) -> Option<Range<usize>> {
-    if query.is_empty() {
-        return None;
-    }
-    let b = byte(text, from);
-    let i = if previous {
-        text[..b].rfind(query).or_else(|| text.rfind(query))
-    } else {
-        text[b..]
-            .find(query)
-            .map(|n| b + n)
-            .or_else(|| text.find(query))
-    }?;
-    let a = scalar(text, i);
-    Some(a..a + query.chars().count())
-}
+mod search;
+pub use search::{equivalent, find, occurrences};
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
 pub enum Origin {
@@ -208,12 +194,16 @@ impl Buffer {
             return false;
         }
         self.editing = !r.is_empty() || r.end != self.text.len() || origin == Origin::Existing;
+        self.replace_marked(r, s, vec![origin; s.len()], origin);
+        true
+    }
+    fn replace_marked(&mut self, r: Range<usize>, s: &str, marks: Vec<Origin>, origin: Origin) {
         let c = Change {
             start: r.start,
             removed: self.text[r.clone()].into(),
             inserted: s.into(),
             before: self.marks[r.clone()].to_vec(),
-            after: vec![origin; s.len()],
+            after: marks,
         };
         let old = self.counts.retained;
         let previous = self.counts.total;
@@ -242,7 +232,46 @@ impl Buffer {
                 self.bytes -= old.cost;
             }
         }
-        true
+    }
+
+    /// Mueve bloques delimitados por rangos de bytes. Conserva los separadores en
+    /// su posición y mueve el origen de cada byte junto con su contenido.
+    pub fn move_block(&mut self, blocks: &[Range<usize>], from: usize, to: usize) -> Option<usize> {
+        if from == to || from >= blocks.len() || to >= blocks.len() {
+            return None;
+        }
+        let lo = from.min(to);
+        let hi = from.max(to);
+        let selected = &blocks[lo..=hi];
+        if selected.iter().any(|r| self.text.get(r.clone()).is_none())
+            || selected.windows(2).any(|pair| pair[0].end > pair[1].start)
+        {
+            return None;
+        }
+        let r = blocks[lo].start..blocks[hi].end;
+        let mut order: Vec<_> = selected.to_vec();
+        let item = order.remove(from - lo);
+        order.insert(to - lo, item);
+        let mut text = String::with_capacity(r.len());
+        let mut marks = Vec::with_capacity(r.len());
+        let mut pos = self.text[..r.start].chars().count();
+        for (i, block) in order.into_iter().enumerate() {
+            if i > 0 {
+                let gap = selected[i - 1].end..selected[i].start;
+                text.push_str(&self.text[gap.clone()]);
+                marks.extend_from_slice(&self.marks[gap]);
+            }
+            if i == to - lo {
+                pos += text.chars().count();
+            }
+            text.push_str(&self.text[block.clone()]);
+            marks.extend_from_slice(&self.marks[block]);
+        }
+        self.boundary();
+        self.editing = true;
+        self.replace_marked(r, &text, marks, Origin::Existing);
+        self.boundary();
+        Some(pos)
     }
     pub fn restore(&mut self, text: &str, title: &mut String, new_title: String) {
         self.boundary();

@@ -1,6 +1,6 @@
 # Ruta de mejoras de CrabWriter
 
-**0.3.6** · Versión estable para Windows, Linux y macOS. Las fases siguientes se ordenan por riesgo para el manuscrito y por frecuencia de uso. No tienen fechas comprometidas.
+**0.4.0** · Versión estable para Windows, Linux y macOS. Las fases siguientes se ordenan por riesgo para el manuscrito y por frecuencia de uso. No tienen fechas comprometidas.
 
 La [versión 0.3.6](adr/0016-sesiones-y-novela.md) incorpora escenas, sinopsis, ayudas opcionales para escribir en español, comparación parcial y tiempos de redacción y edición. Queda por evaluar la precisión de los avisos con distintos estilos narrativos y el seguimiento de escenas cuando cambian de posición.
 
@@ -8,13 +8,22 @@ El [reloj por documento](adr/0014-tiempo.md) ya permite distinguir el tiempo act
 
 ## Siguiente etapa de escritura
 
-El [análisis de la 0.3](ESCRITURA-03.md) compara el editor con Writer, Typora, LanguageTool y Poe. Las prioridades inmediatas son probar el portapapeles en distintos escritorios, ampliar la validación con lectores de DOCX y EPUB, medir falsos positivos con textos de prueba y avisar del tamaño restante de un libro ilustrado antes de guardar.
+El [análisis de la 0.3](ESCRITURA-03.md) compara el editor con Writer, Typora, LanguageTool y Poe. Las prioridades inmediatas son probar el portapapeles en distintos escritorios, ampliar la validación con lectores de DOCX y EPUB, medir falsos positivos con textos de prueba y validar el aviso de capacidad con imágenes reales.
+
+## Después de 0.4.0
+
+Los [formatos de salida](adr/0017-manuscrito-y-exportacion.md) y las [herramientas editoriales](adr/0018-edicion.md) ya forman parte de la aplicación.
+
+1. Verificar documentos reales en Word, LibreOffice y lectores EPUB y ampliar la importación de imágenes, tablas, notas y numeración.
+2. Evaluar perfiles personalizados y el intercambio bidireccional de revisiones con Word.
+3. Mejorar la identidad de escenas tras divisiones complejas y su traslado entre capítulos.
+4. Ampliar el reemplazo reversible a varios lotes y permitir comprobar el contexto de expresiones más largas.
 
 ## Qué cambió y cómo probarlo
 
 1. **Ventana.** En Windows, prueba el título, el menú, Aa, el contador y los controles de ventana desde la misma fila. Arrastra el espacio vacío y haz doble clic para restaurar. La [cabecera](CABECERA.md) reduce el panel de 82 a 48 puntos y reemplaza el marco exterior. Linux y macOS conservan sus controles nativos.
 2. **Concentración.** Activa la ocultación automática en Apariencia y después el foco en Escritura. Espera tres segundos y recupera la cabecera con Tab. La barra de formato se fija con Ctrl+Shift+K. [Comparación con Poe](POE_WRITER.md).
-3. **Protección.** Al actualizar desde los esquemas 0 a 7 se respalda la base antes de la transacción. El cierre espera a que se libere el perfil. Un conflicto permite preservar los cambios en una copia. [Cómo recuperar el perfil](STORAGE.md).
+3. **Protección.** Al actualizar desde los esquemas 0 a 8 se respalda la base antes de la transacción. El cierre espera a que se libere el perfil. Un conflicto permite preservar los cambios en una copia. [Cómo recuperar el perfil](STORAGE.md).
 4. **Libros.** Organiza capítulos, consulta la extensión y elige cuáles exportar. El recuento se reutiliza si la huella del contenido coincide. Todavía se lee el archivo para verificarlo. Una prueba cubre 100 capítulos, un cambio externo de la misma longitud y una exportación parcial tras reordenar.
 5. **Actividad.** Abre el calendario con el contador. Fija metas diaria y semanal en Todo y filtra por fecha, documento o proyecto abierto. La actividad ordinaria se divide a medianoche. Un compromiso se atribuye al día en que termina.
 6. **Distribución.** Cada plataforma tiene instalador, alternativa portátil y descargador de consola con verificación SHA-256. La [web](https://mhalberto.github.io/crabwriter/) muestra los tamaños publicados y capturas reales de la aplicación.
@@ -65,7 +74,7 @@ La numeración describe las metas del producto. Sólo se entrega 0.1.0-dev, con 
 | 0.4 Biblioteca | Recientes, favoritos, archivado reversible, búsqueda por nombre, libros con meta y recuentos, capítulos ordenables, .cw y exportación parcial | Catálogo por ruta, sin seguimiento de renombres externos, carpetas arbitrarias, papelera, diarios tipados, partes, notas, drag and drop, vista integral o historial de revisiones por libro. El manifiesto requiere ampliar el esquema. |
 | 0.5 Actividad | Metas diarias y semanales, calendario mensual con filtros de día y obra, totales, minutos activos, rachas e hitos derivados | Hay un gráfico de 14 días. Faltan comparaciones anuales e hitos literarios. No hay diario conjunto para actividad y contenido. |
 | 0.6 Español | Frecuencias, TTR, MATTR, vocabulario, apariciones, 11 retos y comparación opcional con lista propia | Ortografía es_MX local con sugerencias y corrección en la hoja. Faltan sinónimos y definiciones externas. Faltan fuentes aprobadas y validación lingüística de legibilidad, conectores, puntuación y sugerencias. |
-| 0.7 Publicación | Markdown, TXT, fuente Typst, PDF con compilador local, DOCX y EPUB básicos | La plantilla actual es A5 con Lora, numeración e índice para varios capítulos. Quedan portada, metadatos de autor, tamaños, márgenes, notas y matemáticas. Dos muestras pasan EPUBCheck. Falta revisión en lectores y procesadores reales. |
+| 0.7 Publicación | Markdown, TXT, fuente Typst, PDF con compilador local, DOCX y EPUB básicos | Hay portadilla, tamaños y márgenes en PDF y Typst. Se añadieron estilos y metadatos para DOCX y EPUB en desarrollo. Queda revisar las salidas en lectores y procesadores reales, además de evaluar notas y matemáticas. |
 | 0.8 Refinamiento | Revisiones locales, modos combinables y cuatro familias con tamaño, interlineado y ancho configurables | Sonido, voz, traducciones, accesibilidad verificada, historial avanzado, cuotas globales y recuperación ante caída del dispositivo requieren más adaptadores y pruebas. |
 | 0.9 Estabilización | Pruebas en GitHub Actions para tres sistemas, auditoría de dependencias con cargo-deny y empaquetado automatizado | Faltan validación en hardware de referencia y pruebas de uso prolongado. Windows 10 y 11 por separado siguen pendientes. |
 | 1.0 | Sin publicación | Requiere cerrar las brechas anteriores, firmar, aprobar licencias y verificar distribución y uso prolongado. |

@@ -801,3 +801,85 @@ fn autosave_proceeds_while_background_task_pending() -> Result<(), Box<dyn std::
     assert!(!a.dirty.pending());
     Ok(())
 }
+#[test]
+fn preparing_book_exports_and_backups_keeps_the_same_session()
+-> Result<(), Box<dyn std::error::Error>> {
+    let dir = tempfile::tempdir()?;
+    let ctx = Context::default();
+    let mut a = Writer::new(&ctx, Some(dir.path().into()))?;
+    wait(&mut a, &ctx);
+    draw(&mut a, &ctx, vec![Event::Text("uno dos".into())]);
+    a.send(Task::Save(a.snapshot()));
+    wait(&mut a, &ctx);
+    // Fuerza la escritura de posición antes de permitir cualquier diálogo del sistema.
+    for task in [
+        Task::CopyBook,
+        Task::Backup(true),
+        Task::ExportBook(Format::Docx, vec![], Box::default()),
+    ] {
+        a.view.pinned = !a.view.pinned;
+        a.navigate(task);
+        a.drive(&ctx);
+        assert!(a.next.is_some());
+        a.next = None;
+        assert_eq!(a.body.counts().written, 2);
+        wait(&mut a, &ctx);
+        assert!(a.last_edit.is_some());
+    }
+    Ok(())
+}
+#[test]
+fn correcting_a_full_book_retries_without_bypassing_conflicts()
+-> Result<(), Box<dyn std::error::Error>> {
+    let dir = tempfile::tempdir()?;
+    let ctx = Context::default();
+    let mut a = Writer::new(&ctx, Some(dir.path().into()))?;
+    wait(&mut a, &ctx);
+    a.saving = true;
+    a.fail(Problem::FullBook);
+    assert!(a.blocked);
+    a.touch();
+    assert!(!a.blocked && a.dirty.pending());
+    a.saving = true;
+    a.fail(Problem::Conflict);
+    a.touch();
+    assert!(a.blocked);
+    Ok(())
+}
+#[test]
+fn word_import_is_a_copy_and_book_changes_reload_the_editor()
+-> Result<(), Box<dyn std::error::Error>> {
+    let dir = tempfile::tempdir()?;
+    let ctx = Context::default();
+    let mut a = Writer::new(&ctx, Some(dir.path().into()))?;
+    wait(&mut a, &ctx);
+    let before = a.stamp().document;
+    a.navigate(Task::Import("# Título\n\nPrueba".into()));
+    wait(&mut a, &ctx);
+    assert_ne!(a.stamp().document, before);
+    assert_eq!(a.body.text(), "Prueba");
+    a.send(Task::CreateBook("Obra".into(), String::new(), 0));
+    wait(&mut a, &ctx);
+    a.send(Task::AddChapter("A".into()));
+    wait(&mut a, &ctx);
+    let book = a.book.clone().unwrap();
+    a.navigate(Task::OpenChapter(book.chapters[0].id));
+    wait(&mut a, &ctx);
+    a.substitute("Inés\n***\nInés");
+    a.send(Task::Save(a.snapshot()));
+    wait(&mut a, &ctx);
+    a.studio.edition.query = "Inés".into();
+    a.studio.edition.replacement = "Ana".into();
+    a.send(Task::PlanBatch(book.id, "Inés".into(), "Ana".into()));
+    wait(&mut a, &ctx);
+    let plan = a.studio.edition.batch.take().unwrap();
+    a.navigate(Task::ApplyBatch(plan));
+    wait(&mut a, &ctx);
+    assert_eq!(a.body.text(), "Ana\n***\nAna");
+    assert!(a.studio.edition.undo);
+    a.navigate(Task::UndoBatch(book.id));
+    wait(&mut a, &ctx);
+    assert_eq!(a.body.text(), "Inés\n***\nInés");
+    assert!(!a.dirty.pending());
+    Ok(())
+}

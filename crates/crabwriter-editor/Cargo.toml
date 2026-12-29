@@ -12,5 +12,6 @@ workspace=true
 [dependencies]
 
 unicode-segmentation.workspace=true
+unicode-normalization="0.1"
 [dev-dependencies]
 proptest="1"

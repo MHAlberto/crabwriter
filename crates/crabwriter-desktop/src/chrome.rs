@@ -22,7 +22,11 @@ impl Writer {
         let progress = self.session.running() && self.goal.show_progress;
         let timed = !self.session.running()
             && (self.studio.voice.is_some() || self.studio.ambience.is_some());
+        let low = self.capacity.filter(|c| {
+            c.remaining < 1024 * 1024 && !self.session.running() && self.error.is_empty()
+        });
         if progress
+            || low.is_some()
             || timed
             || self.journal.failed
             || !self.error.is_empty()
@@ -72,6 +76,11 @@ impl Writer {
                             );
                         } else if !self.notice.is_empty() {
                             ui.label(&self.notice);
+                        } else if let Some(c) = low {
+                            ui.label(format!(
+                                "Libro casi lleno · Quedan {} KiB de 16 MiB",
+                                c.remaining / 1024
+                            ));
                         }
                     });
                 });

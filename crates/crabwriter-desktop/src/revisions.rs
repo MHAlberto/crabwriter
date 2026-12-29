@@ -137,7 +137,9 @@ pub(super) fn show(ui: &mut Ui, diff: &Comparison, lines: &mut bool) {
 pub(super) fn columns(
     ui: &mut Ui,
     diff: &Comparison,
-    accepted: &mut std::collections::HashSet<usize>,
+    accepted: &mut std::collections::BTreeSet<[u8; 32]>,
+    pending_only: &mut bool,
+    cursor: &mut Option<usize>,
     enabled: bool,
 ) -> Option<usize> {
     let mut selected = None;
@@ -163,12 +165,45 @@ pub(super) fn columns(
             "Sin bloques de texto disponibles. Consulta Palabras para ver el título o los cambios extensos.",
         );
     }
+    let mut jump = None;
+    if live {
+        let pending = diff
+            .hunks
+            .iter()
+            .enumerate()
+            .filter(|(_, h)| !accepted.contains(&h.key))
+            .map(|(i, _)| i)
+            .collect::<Vec<_>>();
+        ui.horizontal_wrapped(|ui| {
+            ui.checkbox(pending_only, format!("Solo pendientes ({})", pending.len()));
+            if ui
+                .add_enabled(!pending.is_empty(), egui::Button::new("Siguiente cambio"))
+                .clicked()
+            {
+                jump = pending
+                    .iter()
+                    .find(|i| cursor.is_none_or(|at| **i > at))
+                    .or_else(|| pending.first())
+                    .copied();
+                *cursor = jump;
+            }
+        });
+    }
     egui::ScrollArea::vertical()
         .id_salt(("parallel", &diff.revision, &diff.target))
         .max_height(285.)
         .show(ui, |ui| {
             for (i, h) in diff.hunks.iter().enumerate() {
-                ui.separator();
+                if live && *pending_only && accepted.contains(&h.key) {
+                    continue;
+                }
+                let row = ui.separator();
+                if Some(i) == jump {
+                    row.scroll_to_me(Some(egui::Align::TOP));
+                }
+                if live && *cursor == Some(i) {
+                    ui.strong(format!("Cambio {}", i + 1));
+                }
                 ui.columns(2, |cols| {
                     cols[0].label(
                         RichText::new(h.previous.trim_end())
@@ -179,10 +214,10 @@ pub(super) fn columns(
                 });
                 if live {
                     ui.horizontal_wrapped(|ui| {
-                        if accepted.contains(&i) {
+                        if accepted.contains(&h.key) {
                             ui.strong("Cambio aceptado");
                             if ui.button("Volver a revisar").clicked() {
-                                accepted.remove(&i);
+                                accepted.remove(&h.key);
                             }
                         } else {
                             if ui
@@ -192,7 +227,7 @@ pub(super) fn columns(
                                 )
                                 .clicked()
                             {
-                                accepted.insert(i);
+                                accepted.insert(h.key);
                             }
                             if ui
                                 .add_enabled(
@@ -211,7 +246,7 @@ pub(super) fn columns(
     caption(
         ui,
         if live {
-            "Hasta 80 bloques. Aceptar marca el cambio en esta comparación. Recuperar modifica la hoja y recalcula las diferencias. Ctrl+Z deshace la recuperación."
+            "Hasta 80 bloques. Las decisiones se guardan en este perfil. Recuperar modifica la hoja y recalcula las diferencias. Ctrl+Z deshace la recuperación."
         } else {
             "Hasta 80 bloques. Comparación de solo lectura."
         },

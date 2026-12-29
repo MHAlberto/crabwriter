@@ -1,9 +1,10 @@
 mod books;
+pub use books::chapter_bytes;
 mod db;
 mod library;
 mod profile;
 mod vault;
-use crabwriter_application::{Catalog, Entry, Page, Problem, Snapshot, View};
+use crabwriter_application::{Capacity, Catalog, Entry, Page, Problem, Snapshot, View};
 use crabwriter_core::{Book, Document, Id};
 use directories::ProjectDirs;
 use sha2::{Digest, Sha256};
@@ -19,6 +20,8 @@ type Hash = [u8; 32];
 const MAX: u64 = 16 * 1024 * 1024;
 #[derive(Debug, Error)]
 pub enum Error {
+    #[error("El libro .cw supera 16 MiB")]
+    FullBook,
     #[error("Archivo modificado externamente")]
     Conflict,
     #[error("Error de archivo: {0}")]
@@ -31,6 +34,7 @@ pub enum Error {
 impl From<Error> for Problem {
     fn from(e: Error) -> Self {
         match e {
+            Error::FullBook => Self::FullBook,
             Error::Conflict => Self::Conflict,
             _ => Self::Failure(e.to_string()),
         }
@@ -110,12 +114,17 @@ pub struct Store {
     // Conservar el bloqueo del perfil hasta que redb haya cerrado sus archivos.
     _lock: fs::File,
     catalog: Catalog,
+    capacity: Option<Capacity>,
+    undo_batch: Option<(PathBuf, Hash, PathBuf, Hash)>,
     current: Option<(Entry, Hash)>,
     book: Option<(PathBuf, Book, Hash)>,
     mirrors: std::collections::HashMap<PathBuf, (PathBuf, Hash)>,
     counts: std::collections::HashMap<Id, (Hash, usize)>,
 }
 impl Store {
+    pub fn capacity(&self) -> Option<Capacity> {
+        self.capacity
+    }
     pub fn catalog(&self) -> &Catalog {
         &self.catalog
     }
@@ -169,6 +178,8 @@ impl Store {
             _lock: lock,
             db,
             catalog,
+            capacity: None,
+            undo_batch: None,
             current: None,
             book: None,
             mirrors: Default::default(),
@@ -194,6 +205,7 @@ impl Store {
             .map(|e| e.view.clone())
             .unwrap_or_default();
         view.annotations.clear();
+        view.editorial = Default::default();
         view.cursor = 0;
         view.scroll = 0.;
         Entry {
@@ -220,8 +232,12 @@ impl Store {
         entry.title = doc.title.clone();
         entry.words = Some(crabwriter_editor::words(&doc.body));
         self.remember(entry.clone())?;
+        self.capacity = None;
         self.current = Some((entry.clone(), digest));
         Ok(Page {
+            batch: None,
+            selection: None,
+            stale_match: false,
             book: self.active().cloned().map(Box::new),
             entry,
             doc,
@@ -262,10 +278,13 @@ impl Store {
         self.blank()
     }
     pub fn blank(&mut self) -> Result<Page> {
+        self.import_copy("")
+    }
+    pub fn import_copy(&mut self, text: &str) -> Result<Page> {
         let id = Id::fresh();
         let path = self.draft(id);
-        create_file(&path, "")?;
-        self.select(self.entry(path, id), "", false, hash(""))
+        create_file(&path, text)?;
+        self.select(self.entry(path, id), text, false, hash(text))
     }
     pub fn open(&mut self, path: PathBuf) -> Result<Page> {
         let path = fs::canonicalize(path)?;
@@ -287,6 +306,7 @@ impl Store {
         if let Some(last) = self.catalog.entries.first() {
             entry.view = View {
                 annotations: entry.view.annotations.clone(),
+                editorial: entry.view.editorial.clone(),
                 cursor: entry.view.cursor,
                 scroll: entry.view.scroll,
                 ..last.view.clone()
@@ -339,6 +359,9 @@ impl Store {
         e.view = s.view;
         e.title = s.doc.title;
         e.words = Some(crabwriter_editor::words(&s.doc.body));
+        if e.chapter.is_none() {
+            self.capacity = None;
+        }
         self.current = Some((e.clone(), digest));
         self.remember(e.clone())?;
         if pending.try_exists()? {

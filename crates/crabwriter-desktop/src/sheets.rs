@@ -68,6 +68,8 @@ impl Writer {
                             .clicked()
                         {
                             let note = Annotation {
+                                resolved: false,
+                                replies: vec![],
                                 start: self.selection.start,
                                 quote: self.selected().chars().take(300).collect(),
                                 text: std::mem::take(&mut self.studio.note),
@@ -75,36 +77,85 @@ impl Writer {
                             self.view.annotations.push(note);
                             self.send(Task::Position(self.view.clone()));
                         }
+                        let pending = self.view.annotations.iter().filter(|n| !n.resolved).count();
+                        ui.horizontal_wrapped(|ui| {
+                            ui.selectable_value(
+                                &mut self.studio.resolved,
+                                false,
+                                format!("Pendientes · {pending}"),
+                            );
+                            ui.selectable_value(
+                                &mut self.studio.resolved,
+                                true,
+                                format!("Resueltas · {}", self.view.annotations.len() - pending),
+                            );
+                        });
                         for (i, note) in self.view.annotations.clone().into_iter().enumerate().rev()
                         {
+                            if note.resolved != self.studio.resolved {
+                                continue;
+                            }
                             ui.separator();
                             if !note.quote.is_empty() {
                                 caption(ui, format!("«{}»", note.quote));
                             }
                             ui.label(&note.text);
+                            for reply in &note.replies {
+                                ui.indent(("reply", i), |ui| {
+                                    ui.label(reply);
+                                });
+                            }
+                            ui.add_enabled_ui(self.busy == 0 && !self.loading, |ui| {
+                                ui.horizontal_wrapped(|ui| {
+                                    if ui
+                                        .button(if note.resolved { "Reabrir" } else { "Resolver" })
+                                        .clicked()
+                                    {
+                                        self.view.annotations[i].resolved = !note.resolved;
+                                        self.studio.reply = None;
+                                        self.send(Task::Position(self.view.clone()));
+                                    }
+                                    if !note.resolved && ui.button("Responder").clicked() {
+                                        self.studio.reply = Some((i, String::new()));
+                                    }
+                                    if !self.selection.is_empty()
+                                        && ui.button("Vincular selección").clicked()
+                                    {
+                                        self.view.annotations[i].quote =
+                                            self.selected().chars().take(300).collect();
+                                        self.view.annotations[i].start = self.selection.start;
+                                        self.send(Task::Position(self.view.clone()));
+                                    }
+                                });
+                                if let Some((index, text)) = &mut self.studio.reply
+                                    && *index == i
+                                {
+                                    ui.add(
+                                        TextEdit::multiline(text).desired_rows(2).char_limit(3000),
+                                    );
+                                    if ui
+                                        .add_enabled(
+                                            !text.trim().is_empty(),
+                                            egui::Button::new("Guardar respuesta"),
+                                        )
+                                        .clicked()
+                                    {
+                                        self.view.annotations[i].replies.push(std::mem::take(text));
+                                        self.studio.reply = None;
+                                        self.send(Task::Position(self.view.clone()));
+                                    }
+                                }
+                            });
                             ui.horizontal_wrapped(|ui| {
                                 if ui.button("Ir al texto").clicked() {
-                                    let len = self.body.text().chars().count();
-                                    let start = note.start.min(len);
-                                    if note.quote.is_empty() {
-                                        self.set_selection(start..start);
-                                    } else if let Some((j, _)) =
-                                        self.body.text().match_indices(&note.quote).min_by_key(
-                                            |(j, _)| {
-                                                j.abs_diff(crabwriter_editor::byte(
-                                                    self.body.text(),
-                                                    start,
-                                                ))
-                                            },
-                                        )
-                                    {
-                                        let i = self.body.text()[..j].chars().count();
-                                        self.set_selection(i..i + note.quote.chars().count());
-                                    } else {
-                                        self.notice = "La cita cambió. La nota se conserva.".into();
+                                    if let Some(range)=locate_note(self.body.text(),&note){
+                                        self.set_selection(range);
+                                    }else{
+                                        self.notice="La cita cambió o aparece varias veces. Selecciona el texto y usa Vincular selección.".into();
                                     }
                                 }
                                 if ui.button("Quitar").clicked() && self.busy == 0 {
+                                    self.studio.reply = None;
                                     self.view.annotations.remove(i);
                                     self.send(Task::Position(self.view.clone()));
                                 }
@@ -184,4 +235,30 @@ impl Writer {
             self.view.workspace.guided = true;
         }
     }
+}
+
+fn locate_note(text: &str, note: &Annotation) -> Option<Range<usize>> {
+    let start = crabwriter_editor::byte(text, note.start);
+    if note.quote.is_empty() {
+        let i = text[..start].chars().count();
+        return Some(i..i);
+    }
+    if text[start..].starts_with(&note.quote) {
+        return Some(note.start..note.start + note.quote.chars().count());
+    }
+    let mut hits = crabwriter_editor::occurrences(text, &note.quote, false, 2);
+    if hits.len() == 1 { hits.pop() } else { None }
+}
+
+#[test]
+fn ambiguous_comment_requires_relinking() {
+    let note = Annotation {
+        start: 0,
+        quote: "Inés".into(),
+        text: String::new(),
+        resolved: false,
+        replies: vec![],
+    };
+    assert_eq!(locate_note("—Ine\u{301}s.", &note), Some(1..6));
+    assert_eq!(locate_note("—Inés, Inés.", &note), None);
 }

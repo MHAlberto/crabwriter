@@ -5,7 +5,7 @@
 <p align="center"><strong>Escribe a tu ritmo.</strong> Organiza capítulos, revisa en español de México y conserva tus libros en tu equipo.</p>
 <p align="center">
   <a href="https://mhalberto.github.io/crabwriter/#descargas"><strong>Descargar para Windows, Linux y macOS</strong></a> &nbsp;·&nbsp;
-  <a href="docs/GALERIA.md">Ver 32 capturas</a> &nbsp;·&nbsp;
+  <a href="docs/GALERIA.md">Ver la galería</a> &nbsp;·&nbsp;
   <a href="CHANGELOG.md">Novedades</a>
 </p>
 
@@ -18,7 +18,20 @@
 
 CrabWriter abre una hoja en blanco o el último capítulo que estabas escribiendo. Funciona sin cuenta, sin conexión y sin telemetría. Puedes guardar un libro completo en un archivo **.cw** o trabajar directamente con Markdown y texto plano.
 
-## Novedades de la 0.3.6
+## Novedades de la 0.4.0
+
+[![Tablero de escenas del capítulo](docs/screenshots/tablero-escenas.png)](docs/GALERIA.md)
+
+- **Importar Word**. En Archivo puedes abrir un DOCX y revisar qué se omitirá antes de crear una copia independiente.
+- **Comentarios**. Selecciona un fragmento y abre Notas para iniciar una conversación, responder, resolver o volver a vincular la cita.
+- **Control de cambios**. En Revisiones compara con la hoja, acepta o recupera cada párrafo y filtra los pendientes. La revisión se puede continuar al reiniciar.
+- **Vista previa**. En Exportar elige Novela, Manuscrito o Revisión y comprueba la composición página por página con Typst.
+- **Reemplazar en el libro**. Abre un capítulo .cw y ve a Proyectos. Selecciona las apariciones que quieras sustituir. Se guarda un respaldo y puedes deshacer el último lote.
+- **Tablero de escenas**. En Proyectos, abre el tablero del capítulo, reordena tarjetas, edita sus fichas y filtra por estado o punto de vista.
+
+La importación conserva texto y formato básico. Se omiten objetos, notas e historial de Word. El seguimiento de cambios funciona entre revisiones locales. [Alcance y límites de las herramientas editoriales](docs/adr/0018-edicion.md).
+
+## Escritura y sesiones
 
 [![Comparación de dos versiones de un capítulo](docs/screenshots/columnas.png)](docs/GALERIA.md)
 
@@ -101,7 +114,7 @@ Cada comando se puede deshacer. Los guiones que escribes normalmente conservan s
 3. Pulsa **Ctrl+M** para abrir el menú y **Esc** para volver a la hoja. El autoguardado modifica el archivo abierto. Usa **Ctrl+Shift+S** para trabajar sobre una copia.
 
 > [!IMPORTANT]
-> **Versión 0.3.6.** Antes de actualizar, cierra la aplicación y [respalda el perfil y tus libros](docs/STORAGE.md). La 0.3.6 respalda la base local y migra el perfil al esquema 8. Las versiones anteriores no pueden abrir el perfil migrado. Solo las copias **.cw.age** están cifradas. Los instaladores aún carecen de firma de distribución y notarización.
+> **Versión 0.4.0.** Antes de actualizar, cierra la aplicación y [respalda el perfil y tus libros](docs/STORAGE.md). La 0.4.0 respalda la base local y migra el perfil al esquema 9. Las versiones anteriores no pueden abrir el perfil migrado. Solo las copias **.cw.age** están cifradas. Los instaladores aún carecen de firma de distribución y notarización.
 
 <details>
 <summary><strong>Manual de uso y atajos de teclado</strong></summary>
@@ -156,7 +169,11 @@ En Calendario selecciona Todo para ajustar las metas diaria y semanal. Puedes fi
 
 ### Exportar
 
-Markdown conserva las marcas. TXT, EPUB y DOCX tienen una presentación básica que puede conservar símbolos Markdown. El PDF requiere el ejecutable opcional de Typst en una ruta absoluta de PATH. Se probó con 0.15.1. El archivo .typ se puede editar independientemente. Para compilarlo por tu cuenta instala Lora o pasa `--font-path assets/fonts`. Los destinos deben ser nuevos.
+DOCX, EPUB, PDF y Typst interpretan las marcas de la barra de formato en cada párrafo y el separador de escena `***`. Al exportar un proyecto, DOCX y EPUB llevan el título y la autoría del libro. Las listas de DOCX usan prefijos de texto. Markdown y TXT conservan las marcas. Consulta el [alcance del formato](docs/adr/0017-manuscrito-y-exportacion.md).
+
+En la biblioteca, «Buscar dentro de todos los textos» muestra hasta 200 coincidencias. Al elegir una del cuerpo, el editor la selecciona si el documento sigue igual. En libros .cw aparece un aviso cuando queda menos de 1 MiB de los 16 MiB disponibles. Si se rebasa el límite, usa **Guardar como** para conservar el capítulo por separado.
+
+El PDF requiere el ejecutable opcional de Typst en una ruta absoluta de PATH. Se probó con 0.15.1. El archivo .typ se puede editar independientemente. Para compilarlo por tu cuenta instala Lora o pasa `--font-path assets/fonts`. Los destinos deben ser nuevos.
 
 </details>
 

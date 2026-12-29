@@ -1,9 +1,12 @@
+pub use crabwriter_storage::chapter_bytes;
+mod editorial;
 pub mod media;
 mod office;
 mod output;
 mod pdf;
 pub mod pictures;
 pub mod updates;
+mod word;
 use crabwriter_application::{Format, Problem, Reply, Request, Task, Update};
 use crabwriter_storage::{Store, create_file};
 use std::{
@@ -27,6 +30,7 @@ fn lane(
                     .send(Reply {
                         stamp,
                         result: job(),
+                        capacity: None,
                         activity: None,
                         background: true,
                         backup_failed: false,
@@ -73,7 +77,10 @@ impl Worker {
             .spawn(move || {
                 let mut store = root.map_or_else(Store::profile, Ok).and_then(Store::new);
                 while let Ok(req) = work.recv() {
-                    let new_book_file = matches!(req.task, Task::SaveCw(_));
+                    let new_book_file = matches!(
+                        req.task,
+                        Task::SaveCw(_) | Task::ApplyBatch(_) | Task::UndoBatch(_)
+                    );
                     let background = req.task.background();
                     let activity = match &req.task {
                         Task::Activity(r) => Some((r.id, r.detail.sequence)),
@@ -109,6 +116,7 @@ impl Worker {
                     };
                     if results
                         .send(Reply {
+                            capacity: store.as_ref().ok().and_then(Store::capacity),
                             backup_failed,
                             background,
                             activity,
@@ -174,6 +182,11 @@ fn cw_destination() -> Option<PathBuf> {
 }
 fn execute(store: &mut Store, t: Task) -> Result<Update, Problem> {
     Ok(match t {
+        Task::Import(text) => Update::Loaded(store.import_copy(&text)?),
+        Task::PlanBatch(id, q, r) => Update::Batch(Box::new(store.plan_batch(id, q, r)?)),
+        Task::ApplyBatch(plan) => Update::Loaded(store.apply_batch(*plan)?),
+        Task::UndoBatch(id) => Update::Loaded(store.undo_batch(id)?),
+        Task::Preview(..) => unreachable!(),
         Task::BookHistory(id) => Update::BookHistory(id, store.book_history(id)?),
         Task::ReadBook(id) => {
             if store.active().is_none_or(|b| b.id != id) {
@@ -195,14 +208,7 @@ fn execute(store: &mut Store, t: Task) -> Result<Update, Problem> {
             let (hits, errors) = store.search_all(&query);
             Update::Matches(query, hits, errors)
         }
-        Task::Found(hit) => {
-            if let Some(id) = hit.chapter {
-                store.open_book(hit.path)?;
-                Update::Loaded(store.open_chapter(id)?)
-            } else {
-                Update::Loaded(store.open(hit.path)?)
-            }
-        }
+        Task::Found(hit) => Update::Loaded(store.open_hit(hit)?),
         Task::Vault(id, pass) => {
             use zeroize::Zeroizing;
             let mut password = Zeroizing::new(pass.0);
@@ -237,11 +243,20 @@ fn execute(store: &mut Store, t: Task) -> Result<Update, Problem> {
         Task::Open(p) => {
             let Some(path) = p.or_else(|| {
                 rfd::FileDialog::new()
-                    .add_filter("CrabWriter y texto", &["cw", "md", "markdown", "txt"])
+                    .add_filter(
+                        "CrabWriter, Word y texto",
+                        &["cw", "docx", "md", "markdown", "txt"],
+                    )
                     .pick_file()
             }) else {
                 return Ok(Update::Cancelled);
             };
+            if path
+                .extension()
+                .is_some_and(|s| s.eq_ignore_ascii_case("docx"))
+            {
+                return word::open(&path);
+            }
             if path
                 .extension()
                 .is_some_and(|s| s.eq_ignore_ascii_case("cw"))
@@ -395,7 +410,13 @@ impl<T: Send + 'static> Job<T> {
     }
 }
 fn prepare(store: &Store, t: Task) -> Result<BackgroundJob, Problem> {
-    let (fmt, docs, layout) = match t {
+    let mut preview = None;
+    let book = if matches!(t, Task::ExportBook(..) | Task::Preview(None, ..)) {
+        store.active()
+    } else {
+        None
+    };
+    let (fmt, docs, mut layout) = match t {
         Task::Inspect(text) => {
             let catalog = crabwriter_application::Catalog {
                 vocabulary: store.catalog().vocabulary.clone(),
@@ -422,11 +443,39 @@ fn prepare(store: &Store, t: Task) -> Result<BackgroundJob, Problem> {
                 Ok(Update::Exported(path))
             }));
         }
+        Task::Preview(doc, ids, options, page) => {
+            preview = Some(page);
+            (
+                Format::Pdf,
+                match doc {
+                    Some(doc) => vec![doc],
+                    None => store.compile(&ids)?,
+                },
+                options,
+            )
+        }
         Task::Export(f, d, l) => (f, vec![d], l),
         Task::ExportBook(f, ids, l) => (f, store.compile(&ids)?, l),
         _ => unreachable!(),
     };
+    let metadata = editorial::Metadata::new(book, &docs);
+    if book.is_some() {
+        if !layout.cover || layout.title.trim().is_empty() {
+            layout.title.clone_from(&metadata.title);
+        }
+        if !layout.cover || layout.author.trim().is_empty() {
+            layout.author.clone_from(&metadata.author);
+        }
+    } else if !layout.cover {
+        layout.title.clear();
+        layout.author.clear();
+    }
     Ok(Box::new(move || {
+        if let Some(page) = preview {
+            let (size, rgba) = pdf::preview(&output::render(&docs, fmt, &layout), page)
+                .map_err(|e| Problem::Failure(e.to_string()))?;
+            return Ok(Update::Preview(page, size, rgba));
+        }
         let Some(p) = destination(fmt) else {
             return Ok(Update::Cancelled);
         };
@@ -439,8 +488,10 @@ fn prepare(store: &Store, t: Task) -> Result<BackgroundJob, Problem> {
         match fmt {
             Format::Pdf => pdf::compile(&output::render(&docs, fmt, &layout), &p)
                 .map_err(|e| Problem::Failure(e.to_string()))?,
-            Format::Docx | Format::Epub => office::archive(&docs, &p, fmt == Format::Epub)
-                .map_err(|e| Problem::Failure(e.to_string()))?,
+            Format::Docx | Format::Epub => {
+                office::archive(&docs, &p, fmt == Format::Epub, &metadata)
+                    .map_err(|e| Problem::Failure(e.to_string()))?
+            }
             _ => create_file(&p, &output::render(&docs, fmt, &layout))?,
         }
         Ok(Update::Exported(p))

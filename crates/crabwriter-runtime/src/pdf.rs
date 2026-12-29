@@ -18,7 +18,7 @@ fn compiler() -> io::Result<PathBuf> {
             )
         })
 }
-pub(super) fn compile(source: &str, path: &Path) -> io::Result<()> {
+fn typeset(source: &str, page: Option<usize>) -> io::Result<tempfile::TempDir> {
     let dir = tempfile::tempdir()?;
     let root = dir.path();
     fs::write(
@@ -32,17 +32,25 @@ pub(super) fn compile(source: &str, path: &Path) -> io::Result<()> {
         use std::os::windows::process::CommandExt;
         cmd.creation_flags(0x08000000);
     }
+    if let Some(page) = page {
+        cmd.args(["compile", "--pages", &page.to_string(), "--ppi", "105"]);
+    } else {
+        cmd.arg("compile");
+    }
     let mut child = cmd
         .current_dir(root)
         .args([
-            "compile",
             "--root",
             ".",
             "--ignore-system-fonts",
             "--font-path",
             ".",
             "book.typ",
-            "book.pdf",
+            if page.is_some() {
+                "page.png"
+            } else {
+                "book.pdf"
+            },
         ])
         .stdin(Stdio::null())
         .stderr(Stdio::null())
@@ -65,7 +73,23 @@ pub(super) fn compile(source: &str, path: &Path) -> io::Result<()> {
             }
         }
     }
-    let mut pdf = fs::File::open(root.join("book.pdf"))?;
+    Ok(dir)
+}
+pub(super) fn preview(source: &str, page: usize) -> io::Result<([usize; 2], Vec<u8>)> {
+    let dir = typeset(source, Some(page))?;
+    let bytes = fs::read(dir.path().join("page.png"))
+        .map_err(|_| io::Error::other("No se encontró la página solicitada."))?;
+    let img = image::load_from_memory_with_format(&bytes, image::ImageFormat::Png)
+        .map_err(io::Error::other)?
+        .to_rgba8();
+    Ok((
+        [img.width() as usize, img.height() as usize],
+        img.into_raw(),
+    ))
+}
+pub(super) fn compile(source: &str, path: &Path) -> io::Result<()> {
+    let dir = typeset(source, None)?;
+    let mut pdf = fs::File::open(dir.path().join("book.pdf"))?;
     let mut tmp = tempfile::NamedTempFile::new_in(
         path.parent()
             .ok_or_else(|| io::Error::other("Destino inválido"))?,
@@ -90,6 +114,9 @@ mod tests {
             &Default::default(),
         );
         assert!(source.contains("image(bytes("));
+        let (size, pixels) = preview(&source, 1)?;
+        assert_eq!(pixels.len(), size[0] * size[1] * 4);
+        assert!(size[1] > size[0]);
         let dir = tempfile::tempdir()?;
         let path = dir.path().join("imagen.pdf");
         compile(&source, &path)?;

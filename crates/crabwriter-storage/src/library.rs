@@ -53,8 +53,22 @@ impl Store {
         }
         self.commit_catalog(c)
     }
+    pub fn open_hit(&mut self, hit: Hit) -> Result<Page> {
+        let mut page = if let Some(id) = hit.chapter {
+            self.open_book(hit.path)?;
+            self.open_chapter(id)?
+        } else {
+            self.open(hit.path)?
+        };
+        if hash(&page.doc.markdown()) == hit.digest {
+            page.selection = hit.range;
+        } else {
+            page.stale_match = true;
+        }
+        Ok(page)
+    }
     pub fn search_all(&self, query: &str) -> (Vec<Hit>, usize) {
-        let needle = query.trim().to_lowercase();
+        let needle = query.trim();
         let mut errors = 0;
         let mut hits = vec![];
         if needle.is_empty() {
@@ -72,22 +86,39 @@ impl Store {
                 return;
             }
             let doc = Document::parse(source);
-            if let Some(line) = doc
-                .source()
-                .lines()
-                .find(|l| l.to_lowercase().contains(&needle))
-            {
-                let lower = line.to_lowercase();
-                let offset = lower
-                    .find(&needle)
-                    .map_or(0, |i| lower[..i].chars().count().saturating_sub(36));
-                let title = doc.title;
-                hits.push(Hit {
-                    path: p.clone(),
-                    chapter: id,
-                    title,
-                    excerpt: line.chars().skip(offset).take(145).collect(),
-                });
+            let mut digest = None;
+            let mut number = 0;
+            for (title, text) in [(true, &doc.title), (false, &doc.body)] {
+                let matches = crabwriter_editor::occurrences(text, needle, true, 200 - hits.len());
+                let mut scalar = 0;
+                let mut byte = 0;
+                for range in matches {
+                    byte += crabwriter_editor::byte(&text[byte..], range.start - scalar);
+                    scalar = range.start;
+                    let start = text[..byte]
+                        .char_indices()
+                        .rev()
+                        .nth(23)
+                        .map_or(0, |(i, _)| i);
+                    number += 1;
+                    let excerpt = text[start..]
+                        .chars()
+                        .take(145)
+                        .collect::<String>()
+                        .replace(['\n', '\r'], " ");
+                    let left = byte - start;
+                    let end = left + crabwriter_editor::byte(&excerpt[left..], range.len());
+                    hits.push(Hit {
+                        highlight: left..end,
+                        path: p.clone(),
+                        chapter: id,
+                        title: doc.title.chars().take(100).collect(),
+                        excerpt,
+                        range: (!title).then_some(range),
+                        number,
+                        digest: *digest.get_or_insert_with(|| hash(source)),
+                    });
+                }
             }
         };
         let mut paths = HashSet::new();
@@ -303,6 +334,18 @@ fn paragraph_changes(
     let mut out = vec![];
     let mut offset = 0;
     let mut budget = 256 * 1024;
+    let base = hash(old);
+    let key = |line: usize, a: &str, b: &str| {
+        use sha2::Digest;
+        sha2::Sha256::new()
+            .chain_update(base)
+            .chain_update((line as u64).to_le_bytes())
+            .chain_update((a.len() as u64).to_le_bytes())
+            .chain_update(a)
+            .chain_update(b)
+            .finalize()
+            .into()
+    };
     let diff = TextDiff::configure()
         .deadline(deadline)
         .diff_lines(old, current);
@@ -325,12 +368,13 @@ fn paragraph_changes(
             budget -= bytes;
             if previous.len() == replacement.len() && previous.len() > 1 {
                 let mut at = offset;
-                for (a, b) in previous.iter().zip(replacement) {
+                for (j, (a, b)) in previous.iter().zip(replacement).enumerate() {
                     if out.len() >= 80 {
                         break;
                     }
                     let end = at + b.chars().count();
                     out.push(crabwriter_application::RevisionHunk {
+                        key: key(op.old_range().start + j, a, b),
                         current: at..end,
                         previous: (*a).into(),
                         replacement: (*b).into(),
@@ -341,6 +385,11 @@ fn paragraph_changes(
                 continue;
             }
             out.push(crabwriter_application::RevisionHunk {
+                key: key(
+                    op.old_range().start,
+                    &previous.concat(),
+                    &replacement.concat(),
+                ),
                 current: offset..offset + size,
                 previous: previous.concat(),
                 replacement: replacement.concat(),

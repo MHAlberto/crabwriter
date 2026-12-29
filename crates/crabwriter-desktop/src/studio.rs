@@ -4,6 +4,53 @@ use crabwriter_core::Card;
 use crabwriter_runtime::media::Playback;
 use desk::*;
 use egui::{TextEdit, Ui};
+fn result_label(ui: &Ui, hit: &Hit) -> egui::text::LayoutJob {
+    use egui::text::{LayoutJob, TextFormat};
+    let dark = ui.visuals().dark_mode;
+    let mut job = LayoutJob::default();
+    let format = TextFormat {
+        font_id: egui::FontId::proportional(15.),
+        color: ink(ui),
+        ..Default::default()
+    };
+    let mut name = if hit.title.trim().is_empty() {
+        "Sin título".to_owned()
+    } else {
+        hit.title.clone()
+    };
+    let width = if ui.available_width() < 480. { 12 } else { 30 };
+    if name.chars().count() > width {
+        name.truncate(crabwriter_editor::byte(&name, width));
+        name.push('…');
+    }
+    let location = if hit.range.is_some() {
+        format!("#{}", hit.number)
+    } else {
+        "Título".into()
+    };
+    job.append(
+        &format!("{name}   ·   {location}     "),
+        0.,
+        TextFormat {
+            color: muted(ui),
+            ..format.clone()
+        },
+    );
+    let range = hit.highlight.clone();
+    job.append(&hit.excerpt[..range.start], 0., format.clone());
+    job.append(
+        &hit.excerpt[range.clone()],
+        0.,
+        TextFormat {
+            color: theme::paper(dark),
+            background: ink(ui),
+            ..format.clone()
+        },
+    );
+    job.append(&hit.excerpt[range.end..], 0., format);
+    job
+}
+
 #[derive(Default)]
 pub(super) struct Studio {
     pub transition: Option<(Sheet, Instant)>,
@@ -20,7 +67,11 @@ pub(super) struct Studio {
     pub line_view: bool,
     pub compare_base: Option<PathBuf>,
     pub side_by_side: bool,
-    pub accepted: std::collections::HashSet<usize>,
+    pub reply: Option<(usize, String)>,
+    pub resolved: bool,
+    pub pending_only: bool,
+    pub review_cursor: Option<usize>,
+    pub edition: crate::edition::Tools,
     pub revision_title: String,
     pub opened: Option<Instant>,
     pub saved: Option<Instant>,
@@ -49,7 +100,9 @@ impl Studio {
         self.secret.clear();
         self.repeat.clear();
         self.comparison = None;
-        self.accepted.clear();
+        self.reply = None;
+        self.edition = Default::default();
+        self.review_cursor = None;
         self.compare_base = None;
         self.revision_title.clear();
         self.reading = None;
@@ -142,6 +195,22 @@ impl Writer {
             );
             caption(ui, "Crea una copia local del texto actual.");
         });
+        if self.studio.comparison.is_none()
+            && let Some(name) = &self.view.editorial.revision
+            && let Some(p) = self
+                .versions
+                .iter()
+                .find(|p| p.file_name().and_then(|n| n.to_str()) == Some(name))
+            && ui
+                .add_enabled(
+                    self.busy == 0,
+                    egui::Button::new("Continuar revisión pendiente"),
+                )
+                .clicked()
+        {
+            self.studio.side_by_side = true;
+            self.send(Task::Compare(p.clone(), self.snapshot().doc));
+        }
         if self.versions.is_empty() {
             ui.label("Aún no hay versiones anteriores.");
             return;
@@ -152,6 +221,7 @@ impl Writer {
                     caption(ui, format!("Segunda versión · {}", revisions::label(other)));
                 }
                 let mut partial = None;
+                let before = self.view.editorial.accepted.clone();
                 if ui
                     .selectable_label(self.studio.side_by_side, "Comparar en dos columnas")
                     .clicked()
@@ -162,7 +232,9 @@ impl Writer {
                     partial = revisions::columns(
                         ui,
                         diff,
-                        &mut self.studio.accepted,
+                        &mut self.view.editorial.accepted,
+                        &mut self.studio.pending_only,
+                        &mut self.studio.review_cursor,
                         !self.modes.read && !self.blocked && self.busy == 0,
                     );
                 } else {
@@ -180,6 +252,7 @@ impl Writer {
                         .clicked();
                     copy = ui.button("Exportar revisión como Markdown…").clicked();
                 });
+                let decided = before != self.view.editorial.accepted;
                 if let Some(index) = partial {
                     let h = &diff.hunks[index];
                     let range = h.current.clone();
@@ -215,6 +288,8 @@ impl Writer {
                     self.set_selection(0..0);
                     self.dismiss();
                     self.notice = "Revisión restaurada. Ctrl+Z deshace la restauración.".into();
+                } else if decided {
+                    self.send(Task::Position(self.view.clone()));
                 }
             } else {
                 caption(ui, "El documento cambió. Elige de nuevo una revisión.");
@@ -310,7 +385,7 @@ impl Writer {
             caption(
                 ui,
                 format!(
-                    "{} textos encontrados · Máximo 200 · {} archivos inaccesibles",
+                    "{} coincidencias · Máximo 200 · {} archivos inaccesibles",
                     hits.len(),
                     missed
                 ),
@@ -318,10 +393,7 @@ impl Writer {
             let mut chosen = None;
             for hit in hits {
                 if ui
-                    .add(
-                        egui::Button::new(format!("{}   ·   {}", hit.title, hit.excerpt))
-                            .truncate(),
-                    )
+                    .add(egui::Button::new(result_label(ui, hit)).truncate())
                     .on_hover_text(&hit.excerpt)
                     .clicked()
                 {

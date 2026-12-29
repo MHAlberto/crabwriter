@@ -4,6 +4,7 @@ mod spelling;
 use crabwriter_application::{Analysis, Catalog};
 pub use spelling::{Issue, proofread, proofread_levels};
 use std::collections::HashMap;
+use unicode_normalization::UnicodeNormalization;
 use unicode_segmentation::UnicodeSegmentation;
 
 pub fn analyze(text: &str, library: &Catalog, lexicon: &str) -> Analysis {
@@ -27,7 +28,10 @@ pub fn analyze(text: &str, library: &Catalog, lexicon: &str) -> Analysis {
     };
     let mut all = HashMap::new();
     let mut window = HashMap::new();
-    let tokens: Vec<_> = text.unicode_words().map(str::to_lowercase).collect();
+    let tokens: Vec<_> = text
+        .unicode_words()
+        .map(|w| w.nfc().collect::<String>().to_lowercase())
+        .collect();
     let width = tokens.len().clamp(1, 50);
     let mut sum = 0;
     for (i, t) in tokens.iter().enumerate() {
@@ -56,7 +60,7 @@ pub fn analyze(text: &str, library: &Catalog, lexicon: &str) -> Analysis {
     if !lexicon.is_empty() {
         let dict: std::collections::BTreeSet<_> = lexicon
             .lines()
-            .map(|l| l.trim().to_lowercase())
+            .map(|l| l.trim().nfc().collect::<String>().to_lowercase())
             .filter(|w| !w.is_empty())
             .collect();
         let mut missing: Vec<_> = all
@@ -167,4 +171,14 @@ mod tests {
         assert_eq!(a.unknown, vec![("méxco".into(), vec!["méxico".into()])]);
         assert_eq!(a.personal[0].1, 1);
     }
+}
+#[test]
+fn canonical_vocabulary() {
+    let a = analyze(
+        "niño nin\u{303}o árbol a\u{301}rbol",
+        &Catalog::default(),
+        "niño\nárbol",
+    );
+    assert_eq!((a.tokens, a.unique), (4, 2));
+    assert!(a.unknown.is_empty());
 }

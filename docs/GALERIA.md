@@ -1,8 +1,18 @@
-# CrabWriter en 32 capturas
+# Galería de CrabWriter
 
 [Volver a la portada](../README.md) · [Descargar](https://mhalberto.github.io/crabwriter/#descargas) · [Proyecto de ejemplo](../examples/Mi%20primer%20libro.cw)
 
-Un recorrido por CrabWriter 0.3, 0.3.5 y 0.3.6 en Windows. Las capturas muestran «La casa del viento» en un perfil de prueba. Selecciona cualquier imagen para verla a tamaño completo.
+Un recorrido por CrabWriter 0.3, 0.3.5, 0.3.6 y 0.4.0 en Windows. Las capturas muestran «La casa del viento» en un perfil de prueba. Selecciona cualquier imagen para verla a tamaño completo.
+
+## Edición de manuscritos en la 0.4.0
+
+| Tablero del capítulo | Título, punto de vista y estado |
+| --- | --- |
+| [![Tablero](screenshots/tablero-escenas.png)](screenshots/tablero-escenas.png) | [![Ficha de escena](screenshots/ficha-escena.png)](screenshots/ficha-escena.png) |
+| **Comentarios en el margen** | **Reemplazar en el libro** |
+| [![Comentarios](screenshots/comentarios-editoriales.png)](screenshots/comentarios-editoriales.png) | [![Reemplazar](screenshots/lote.png)](screenshots/lote.png) |
+| **Informe de Word** | **Vista previa de impresión** |
+| [![Importación](screenshots/importar-word.png)](screenshots/importar-word.png) | [![Prueba de página](screenshots/previa-pdf.png)](screenshots/previa-pdf.png) |
 
 ## Reescritura y lectura en la 0.3.6
 

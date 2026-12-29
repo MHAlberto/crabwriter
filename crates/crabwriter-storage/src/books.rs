@@ -50,9 +50,38 @@ impl Cw {
     }
     fn encode(&self) -> Result<String> {
         self.validate()?;
-        serde_json::to_string(self).map_err(data)
+        let json = serde_json::to_string(self).map_err(data)?;
+        if json.len() as u64 > MAX {
+            return Err(Error::FullBook);
+        }
+        Ok(json)
+    }
+    fn capacity(&self, id: Id, bytes: usize) -> Result<Capacity> {
+        let title = &self
+            .book
+            .chapters
+            .iter()
+            .find(|c| c.id == id)
+            .ok_or(Error::Conflict)?
+            .title;
+        let text = self.markdown.get(&id).ok_or(Error::Conflict)?;
+        let remaining = (MAX as usize).saturating_sub(bytes);
+        let chapter_limit = remaining + encoded_len(title) + encoded_len(text);
+        Ok(Capacity {
+            remaining,
+            chapter_limit,
+        })
     }
 }
+fn encoded_len(s: &str) -> usize {
+    // serde_json incluye dos comillas que pertenecen al contenedor.
+    serde_json::to_string(s).expect("cadena JSON").len() - 2
+}
+
+pub fn chapter_bytes(doc: &Document) -> usize {
+    encoded_len(&doc.title) + encoded_len(&doc.markdown())
+}
+
 fn validate(b: &Book) -> Result<()> {
     let mut seen = HashSet::new();
     if b.version != 1
@@ -189,12 +218,13 @@ impl Store {
                 .find(|c| c.id == id)
                 .ok_or(Error::Conflict)?;
             let title = Document::parse(text).title;
-            if !title.trim().is_empty() {
-                ch.title = title;
-            }
+            ch.title = title;
             file.markdown.insert(id, text.into());
             let json = file.encode()?;
-            self.replace_book(&e.path, file.book, &json, expected)
+            let capacity = file.capacity(id, json.len())?;
+            let digest = self.replace_book(&e.path, file.book, &json, expected)?;
+            self.capacity = Some(capacity);
+            Ok(digest)
         } else {
             atomic(&e.path, text, Some(expected))?;
             Ok(hash(text))
@@ -206,6 +236,7 @@ impl Store {
             return Err(Error::Conflict);
         }
         validate(&b)?;
+        let mut capacity = self.capacity;
         let source = if native(&path) {
             let mut file = Cw::parse(&verify(&path, h)?)?;
             let existing: HashMap<_, _> = current.chapters.iter().map(|c| (c.id, c)).collect();
@@ -221,11 +252,19 @@ impl Store {
                 file.version = 2;
             }
             file.book = b.clone();
-            file.encode()?
+            let json = file.encode()?;
+            if let Some((e, _)) = &self.current
+                && e.path == path
+                && let Some(id) = e.chapter
+            {
+                capacity = Some(file.capacity(id, json.len())?);
+            }
+            json
         } else {
             toml::to_string_pretty(&b).map_err(data)?
         };
         self.replace_book(&path, b.clone(), &source, h)?;
+        self.capacity = capacity;
         Ok(b)
     }
     pub fn add_chapter(&mut self, title: String) -> Result<Book> {
@@ -258,7 +297,9 @@ impl Store {
         if native(&path) {
             let (_, _, digest) = self.book.as_ref().ok_or(Error::Conflict)?;
             let source = verify(&path, *digest)?;
-            let text = body(&source, Some(id))?;
+            let mut file = Cw::parse(&source)?;
+            let capacity = file.capacity(id, file.encode()?.len())?;
+            let text = file.markdown.remove(&id).ok_or(Error::Conflict)?;
             let mut e = self
                 .catalog
                 .entries
@@ -268,7 +309,9 @@ impl Store {
                 .unwrap_or_else(|| self.entry(path, Id::fresh()));
             e.chapter = Some(id);
             self.inherit(&mut e);
-            self.select(e, &text, false, hash(&source))
+            let page = self.select(e, &text, false, hash(&source))?;
+            self.capacity = Some(capacity);
+            Ok(page)
         } else {
             self.open(path)
         }
@@ -418,6 +461,192 @@ impl Store {
         let mut page = self.open_chapter(id)?;
         self.position(s.view.clone())?;
         page.entry.view = s.view;
+        Ok(page)
+    }
+}
+use crabwriter_application::{Batch, BatchItem};
+
+// Se reconstruye la lista al aplicar. Las posiciones nunca vienen de la vista.
+fn replacements(file: &mut Cw, plan: &mut Batch, apply: bool) -> Result<()> {
+    if plan.query.is_empty()
+        || plan.query.len() > 1024
+        || plan.replacement.len() > 1024
+        || plan.query.contains(['\n', '\r'])
+        || plan.replacement.contains(['\n', '\r', '\0'])
+    {
+        return Err(Error::Invalid(
+            "Busca texto en una sola línea, de hasta 1024 bytes.",
+        ));
+    }
+    let mut index = 0;
+    let mut changed = false;
+    for chapter in &file.book.chapters {
+        let source = file.markdown.get_mut(&chapter.id).ok_or(Error::Conflict)?;
+        let mut doc = Document::parse(source);
+        let mut output = String::new();
+        let mut edited = false;
+        for line in doc.body.split_inclusive('\n') {
+            if crabwriter_core::picture_ref(line).is_some() {
+                output.push_str(line);
+                continue;
+            }
+            let mut cursor = 0;
+            let mut scalar = 0;
+            for range in crabwriter_editor::occurrences(line, &plan.query, false, 1001) {
+                if index >= 1000 {
+                    return Err(Error::Invalid(
+                        "Más de 1000 coincidencias. Acota la búsqueda antes de aplicar cambios.",
+                    ));
+                }
+                let at = cursor + crabwriter_editor::byte(&line[cursor..], range.start - scalar);
+                let end = at + crabwriter_editor::byte(&line[at..], range.len());
+                if apply {
+                    let hit = plan.matches.get(index).ok_or(Error::Conflict)?;
+                    if hit.chapter != chapter.id {
+                        return Err(Error::Conflict);
+                    }
+                    if hit.selected {
+                        output.push_str(&line[cursor..at]);
+                        output.push_str(&plan.replacement);
+                        edited = true;
+                    } else {
+                        output.push_str(&line[cursor..end]);
+                    }
+                } else {
+                    let left = line[..at]
+                        .char_indices()
+                        .rev()
+                        .nth(25)
+                        .map_or(0, |(i, _)| i);
+                    let right = end + crabwriter_editor::byte(&line[end..], 40);
+                    plan.matches.push(BatchItem {
+                        chapter: chapter.id,
+                        title: chapter.title.chars().take(64).collect(),
+                        context: format!(
+                            "{}«{}»{}",
+                            &line[left..at],
+                            &line[at..end],
+                            line[end..right].trim_end()
+                        ),
+                        selected: true,
+                    });
+                }
+                scalar = range.end;
+                cursor = end;
+                index += 1;
+            }
+            if apply {
+                output.push_str(&line[cursor..]);
+            }
+        }
+        if edited {
+            doc.body = output;
+            let markdown = doc.markdown();
+            if Document::parse(&markdown) != doc {
+                return Err(Error::Invalid(
+                    "El cambio altera la estructura del capítulo o sus imágenes.",
+                ));
+            }
+            *source = markdown;
+            changed = true;
+        }
+    }
+    if apply && (index != plan.matches.len() || !changed) {
+        return Err(Error::Conflict);
+    }
+    Ok(())
+}
+
+impl Store {
+    fn batch_source(&self, id: Id) -> Result<(PathBuf, Hash, Id, String)> {
+        let (path, book, digest) = self.book.as_ref().ok_or(Error::Conflict)?;
+        let (entry, current) = self.current.as_ref().ok_or(Error::Conflict)?;
+        if !native(path) || book.id != id || entry.path != *path || current != digest {
+            return Err(Error::Conflict);
+        }
+        let chapter = entry.chapter.ok_or(Error::Conflict)?;
+        Ok((path.clone(), *digest, chapter, verify(path, *digest)?))
+    }
+    pub fn plan_batch(&self, id: Id, query: String, replacement: String) -> Result<Batch> {
+        let (_, digest, _, source) = self.batch_source(id)?;
+        let mut batch = Batch {
+            book: id,
+            query,
+            replacement,
+            digest,
+            matches: vec![],
+        };
+        replacements(&mut Cw::parse(&source)?, &mut batch, false)?;
+        Ok(batch)
+    }
+    pub fn apply_batch(&mut self, mut plan: Batch) -> Result<Page> {
+        let (path, digest, chapter, source) = self.batch_source(plan.book)?;
+        if digest != plan.digest {
+            return Err(Error::Invalid("El libro cambió. Repite la vista previa."));
+        }
+        let mut file = Cw::parse(&source)?;
+        replacements(&mut file, &mut plan, true)?;
+        let json = file.encode()?;
+        let backup = self
+            .root
+            .join("backups")
+            .join(format!("antes-de-reemplazar-{}.cw", Id::fresh().0));
+        create_file(&backup, &source)?;
+        let page = self.commit_batch(&path, digest, chapter, file, &json, true)?;
+        self.undo_batch = Some((path, hash(&json), backup, digest));
+        Ok(page)
+    }
+    // Prepara la vista antes del reemplazo. Ningún fallo posterior del catálogo
+    // puede dejar el búfer anterior con la huella del archivo nuevo.
+    fn commit_batch(
+        &mut self,
+        path: &Path,
+        digest: Hash,
+        chapter: Id,
+        file: Cw,
+        json: &str,
+        applied: bool,
+    ) -> Result<Page> {
+        let capacity = file.capacity(chapter, json.len())?;
+        let doc = Document::parse(file.markdown.get(&chapter).ok_or(Error::Conflict)?);
+        let mut entry = self.current.as_ref().ok_or(Error::Conflict)?.0.clone();
+        entry.view.cursor = entry.view.cursor.min(doc.body.chars().count());
+        entry.words = Some(crabwriter_editor::words(&doc.body));
+        let mut catalog = self.catalog.clone();
+        for e in &mut catalog.entries {
+            if e.path == path {
+                e.words = None;
+            }
+        }
+        self.commit_catalog(catalog)?;
+        let after = self.replace_book(path, file.book.clone(), json, digest)?;
+        self.counts.clear();
+        self.current = Some((entry.clone(), after));
+        self.capacity = Some(capacity);
+        Ok(Page {
+            batch: Some(applied),
+            selection: None,
+            stale_match: false,
+            book: Some(Box::new(file.book)),
+            entry,
+            doc,
+            recovered: false,
+        })
+    }
+    pub fn undo_batch(&mut self, id: Id) -> Result<Page> {
+        let (path, digest, chapter, _) = self.batch_source(id)?;
+        let (original, expected, backup, before) = self
+            .undo_batch
+            .as_ref()
+            .ok_or(Error::Invalid("Sin reemplazo pendiente."))?;
+        if &path != original || digest != *expected {
+            return Err(Error::Invalid(
+                "El libro cambió después del reemplazo. Se conserva el respaldo.",
+            ));
+        }
+        let text = verify(backup, *before)?;
+        let page = self.commit_batch(&path, digest, chapter, Cw::parse(&text)?, &text, false)?;
+        self.undo_batch = None;
         Ok(page)
     }
 }

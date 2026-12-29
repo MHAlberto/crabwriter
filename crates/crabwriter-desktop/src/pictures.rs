@@ -14,6 +14,27 @@ pub(super) struct Pictures {
     textures: HashMap<String, Option<egui::TextureHandle>>,
     text_paste: bool,
 }
+fn picture_marker(before: &str, pic: &Picture) -> String {
+    let prefix = if before.is_empty() || before.ends_with('\n') {
+        ""
+    } else {
+        "\n"
+    };
+    format!("{prefix}![Imagen][cw-{}]\n", pic.key)
+}
+fn fits_book(
+    mut doc: crabwriter_core::Document,
+    range: Range<usize>,
+    pic: &Picture,
+    limit: usize,
+) -> bool {
+    let a = crabwriter_editor::byte(&doc.body, range.start);
+    let b = crabwriter_editor::byte(&doc.body, range.end);
+    let marker = picture_marker(&doc.body[..a], pic);
+    doc.body.replace_range(a..b, &marker);
+    doc.pictures.push(pic.clone());
+    crabwriter_runtime::chapter_bytes(&doc) <= limit
+}
 impl Writer {
     fn accepts_picture(&self) -> bool {
         self.entry.is_some()
@@ -31,7 +52,23 @@ impl Writer {
             return;
         }
         let wake = ctx.clone();
-        match Job::start(pictures::clipboard, move || wake.request_repaint()) {
+        let check = self
+            .capacity
+            .map(|c| (c.chapter_limit, self.snapshot().doc, self.selection.clone()));
+        match Job::start(
+            move || {
+                let pic = pictures::clipboard()?;
+                if let Some((limit, doc, range)) = check
+                    && !fits_book(doc, range, &pic, limit)
+                {
+                    return Err(
+                        "La imagen excede los 16 MiB del libro. Reduce su tamaño o pégala en otro documento.",
+                    );
+                }
+                Ok(pic)
+            },
+            move || wake.request_repaint(),
+        ) {
             Ok(job) => self.pictures.paste = Some((self.stamp(), self.selection.clone(), job)),
             Err(_) => self.notice = "No se pudo iniciar el pegado.".into(),
         }
@@ -53,12 +90,7 @@ impl Writer {
             return;
         }
         let before = &text[..crabwriter_editor::byte(text, range.start)];
-        let prefix = if before.is_empty() || before.ends_with('\n') {
-            ""
-        } else {
-            "\n"
-        };
-        let marker = format!("{prefix}![Imagen][cw-{}]\n", pic.key);
+        let marker = picture_marker(before, &pic);
         self.doc.pictures.push(pic);
         self.substitute(&marker);
     }
@@ -208,4 +240,17 @@ fn spacing_keeps_wrapped_rows_and_existing_blank_lines() {
         }
     });
     output.textures_delta.clear();
+}
+
+#[test]
+fn image_capacity_accounts_for_selection_and_metadata() {
+    let pic = pictures::encode(1, 1, vec![130; 4]).unwrap();
+    let doc = crabwriter_core::Document::parse("# Título\n\nÁrbol");
+    let mut test = doc.clone();
+    test.body = picture_marker("", &pic);
+    test.pictures.push(pic.clone());
+    let limit = crabwriter_runtime::chapter_bytes(&test);
+    assert!(fits_book(doc.clone(), 0..5, &pic, limit));
+    assert!(!fits_book(doc.clone(), 0..5, &pic, limit - 1));
+    assert!(!fits_book(doc, 5..5, &pic, limit));
 }

@@ -101,7 +101,7 @@ pub(super) const COMMANDS: &[(Action, &str, &str)] = &[
     (Spell, "Ortografía", "+O"),
     (Updates, "Actualizar", "+Y"),
     (New, "Nuevo documento", "N"),
-    (Open, "Abrir archivo…", "O"),
+    (Open, "Abrir archivo o importar Word…", "O"),
     (Save, "Guardar", "S"),
     (Copy, "Guardar como…", "+S"),
     (SaveProject, "Guardar como .cw…", "+U"),

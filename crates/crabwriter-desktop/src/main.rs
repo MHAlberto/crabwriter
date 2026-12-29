@@ -1,4 +1,6 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
+mod board;
+mod edition;
 mod extras;
 mod sheets;
 mod studio;
@@ -156,6 +158,8 @@ struct Writer {
     journal: session::Journal,
     loading: bool,
     saving: bool,
+    capacity: Option<crabwriter_application::Capacity>,
+    full_book: bool,
     blocked: bool,
     closing: bool,
     allow_close: bool,
@@ -226,6 +230,8 @@ impl Writer {
             journal: Default::default(),
             loading: false,
             saving: false,
+            capacity: None,
+            full_book: false,
             blocked: false,
             closing: false,
             allow_close: false,
@@ -281,6 +287,11 @@ impl Writer {
         }
     }
     fn touch(&mut self) {
+        if self.full_book {
+            self.blocked = false;
+            self.full_book = false;
+            self.error.clear();
+        }
         let now = Instant::now();
         self.start_activity(now);
         self.writing.edit(now, self.idle_limit());
@@ -307,6 +318,9 @@ impl Writer {
                 | Task::Found(_)
                 | Task::Recent(_)
                 | Task::SaveCw(_)
+                | Task::ApplyBatch(_)
+                | Task::UndoBatch(_)
+                | Task::Import(_)
         );
         let save = matches!(t, Task::Save(_) | Task::SaveAs(_));
         let bg = t.background();
@@ -335,6 +349,7 @@ impl Writer {
         self.closing = false;
         self.next = None;
         if self.saving || matches!(p, Problem::Conflict) {
+            self.full_book = self.saving && matches!(p, Problem::FullBook);
             self.blocked = true;
         }
         self.saving = false;
@@ -375,6 +390,11 @@ impl Writer {
                 }
                 Ok(Update::Cancelled) if r.background => continue,
                 Ok(u) => u,
+                Err(Problem::FullBook) if self.saving && r.stamp != self.stamp() => {
+                    // Otra edición pudo liberar espacio mientras se escribía la versión anterior.
+                    self.saving = false;
+                    continue;
+                }
                 Err(e) => {
                     self.fail(e);
                     if self.entry.is_none()
@@ -387,6 +407,8 @@ impl Writer {
             };
             match u {
                 Update::Loaded(mut page) => {
+                    self.full_book = false;
+                    self.capacity = r.capacity;
                     self.loading = false;
                     self.generation += 1;
                     self.studio.clear_document();
@@ -417,18 +439,34 @@ impl Writer {
                     self.entry = Some(page.entry);
                     self.restore = true;
                     self.composing = false;
-                    self.set_selection(self.view.cursor..self.view.cursor);
+                    self.set_selection(
+                        page.selection.unwrap_or(self.view.cursor..self.view.cursor),
+                    );
                     self.sheet = Sheet::None;
                     self.modes.read = false;
                     self.modes.blind = false;
                     self.studio.opened = Some(Instant::now());
                     self.blocked = false;
                     self.error.clear();
-                    self.notice = if page.recovered {
+                    self.notice = if page.stale_match {
+                        "El texto cambió. Vuelve a buscar para localizar la coincidencia.".into()
+                    } else if page.recovered {
                         "Borrador recuperado en una copia".into()
                     } else {
                         String::new()
                     };
+                    if let Some(applied) = page.batch {
+                        self.studio.edition.undo = applied;
+                        self.sheet = Sheet::Books;
+                        self.notice = if applied {
+                            "Reemplazo aplicado. Respaldo guardado en backups."
+                        } else {
+                            "Se deshizo el reemplazo."
+                        }
+                        .into();
+                        self.recount = true;
+                        self.send(Task::List);
+                    }
                     self.reset_clock();
                     if let Some((ch, path)) = self.studio.requested.take()
                         && self.book_documents().get(&self.stamp().document) == Some(&ch)
@@ -448,6 +486,39 @@ impl Writer {
                         self.studio.timeline = Some(rows);
                     }
                 }
+                Update::Import(text, report) => {
+                    self.loading = false;
+                    self.studio.edition.import = Some((text, report));
+                    self.sheet = Sheet::Menu;
+                }
+                Update::Batch(plan) => {
+                    if self.stamp() == r.stamp
+                        && self.book.as_ref().is_some_and(|b| b.id == plan.book)
+                        && self.studio.edition.query == plan.query
+                        && self.studio.edition.replacement == plan.replacement
+                    {
+                        self.studio.edition.batch = Some(plan);
+                    }
+                }
+                Update::Preview(page, size, pixels) => {
+                    if self.stamp() == r.stamp
+                        && self
+                            .studio
+                            .edition
+                            .request
+                            .as_ref()
+                            .is_some_and(|k| k.0 == r.stamp)
+                    {
+                        self.studio.edition.preview = Some((
+                            page,
+                            ctx.load_texture(
+                                "Vista previa",
+                                egui::ColorImage::from_rgba_unmultiplied(size, &pixels),
+                                egui::TextureOptions::LINEAR,
+                            ),
+                        ));
+                    }
+                }
                 Update::Reading(id, docs) => {
                     if self.book.as_ref().is_some_and(|b| b.id == id) {
                         self.sheet = Sheet::Books;
@@ -456,7 +527,15 @@ impl Writer {
                 }
                 Update::Compared(diff) => {
                     if r.stamp == self.stamp() {
-                        self.studio.accepted.clear();
+                        self.studio.review_cursor = None;
+                        if diff.target.is_none() {
+                            self.view.editorial.revision = diff
+                                .revision
+                                .file_name()
+                                .and_then(|s| s.to_str())
+                                .map(str::to_owned);
+                            self.send(Task::Position(self.view.clone()));
+                        }
                         self.studio.comparison = Some((r.stamp, diff));
                     }
                 }
@@ -464,6 +543,10 @@ impl Writer {
                     self.studio.found = Some((query, hits, missed))
                 }
                 Update::Saved(e) => {
+                    self.full_book = false;
+                    self.studio.edition.undo = false;
+                    self.studio.edition.batch = None;
+                    self.capacity = r.capacity;
                     self.saving = false;
                     self.first_dirty = Instant::now();
                     self.dirty.acknowledge(r.stamp, self.stamp());
@@ -474,7 +557,6 @@ impl Writer {
                         && let Some(b) = self.book.as_mut()
                         && self.catalog.active_book.as_ref() == Some(&e.path)
                         && let Some(c) = b.chapters.iter_mut().find(|c| c.id == ch)
-                        && !e.title.trim().is_empty()
                     {
                         c.title.clone_from(&e.title);
                     }
@@ -497,6 +579,7 @@ impl Writer {
                     self.records = r;
                 }
                 Update::OpenedBook(b) => {
+                    self.studio.edition = Default::default();
                     self.studio.timeline = None;
                     self.studio.reading = None;
                     self.studio.synopsis = None;
@@ -513,6 +596,10 @@ impl Writer {
                     self.send(Task::List);
                 }
                 Update::Manuscript(b) => {
+                    self.studio.edition.request = None;
+                    self.studio.edition.batch = None;
+                    self.studio.edition.undo = false;
+                    self.capacity = r.capacity;
                     self.proof.reset();
                     self.studio.timeline = None;
                     self.studio.reading = None;
@@ -603,7 +690,22 @@ impl Writer {
                 }
                 return;
             }
-            if self.last_edit.is_some() && !matches!(self.next, Some(Task::ReadBook(_))) {
+            if self.last_edit.is_some()
+                && (self.closing
+                    || matches!(
+                        self.next,
+                        Some(
+                            Task::New
+                                | Task::Open(_)
+                                | Task::Recent(_)
+                                | Task::Found(_)
+                                | Task::ApplyBatch(_)
+                                | Task::UndoBatch(_)
+                                | Task::Import(_)
+                                | Task::OpenChapter(_)
+                        )
+                    ))
+            {
                 self.finish_record(None);
                 return;
             }

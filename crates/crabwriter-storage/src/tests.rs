@@ -575,6 +575,8 @@ fn schema_five_annotations_and_trash_are_isolated() -> Result<()> {
             .any(|p| p.file_name().to_string_lossy().starts_with("activity-v5-"))
     );
     view.annotations.push(crabwriter_application::Annotation {
+        replies: vec![],
+        resolved: false,
         start: 0,
         quote: "hola".into(),
         text: "Nota".into(),
@@ -810,5 +812,173 @@ fn named_revision_survives_rotation_and_has_scalar_hunks() -> Result<()> {
     assert_eq!(b.text(), old.body);
     s.pin_revision(&pin, false)?;
     assert_eq!(s.revision(&rev)?, old);
+    Ok(())
+}
+#[test]
+fn canonical_hits_open_the_exact_match_unless_changed() -> Result<()> {
+    let dir = tempfile::tempdir()?;
+    let mut s = Store::new(dir.path().into())?;
+    s.create_book("Libro".into(), String::new(), 0)?;
+    let b = s.add_chapter("Uno".into())?;
+    s.open_chapter(b.chapters[0].id)?;
+    s.save(snapshot("# Uno\n\n📖 Ine\u{301}s, Inés."), None)?;
+    let hits = s.search_all("INÉS").0;
+    assert_eq!(hits.len(), 2);
+    assert_eq!(&hits[0].excerpt[hits[0].highlight.clone()], "Ine\u{301}s");
+    assert_eq!(&hits[1].excerpt[hits[1].highlight.clone()], "Inés");
+    let p = s.open_hit(hits[1].clone())?;
+    assert_eq!(p.selection, Some(9..13));
+    s.save(snapshot("# \n\nInés"), None)?;
+    assert!(s.active().unwrap().chapters[0].title.is_empty());
+    let changed = s.open_hit(hits[0].clone())?;
+    assert!(changed.selection.is_none() && changed.stale_match);
+    assert_eq!(s.compile(&[])?[0].title, "");
+    drop(s);
+    let mut s = Store::new(dir.path().into())?;
+    assert!(s.resume()?.doc.title.is_empty());
+    assert!(s.active().unwrap().chapters[0].title.is_empty());
+    Ok(())
+}
+
+#[test]
+fn capacity_accounts_for_other_chapters_and_allows_save_as() -> Result<()> {
+    let dir = tempfile::tempdir()?;
+    let mut store = Store::new(dir.path().into())?;
+    store.create_book("Prueba".into(), "Autora".into(), 0)?;
+    let a = store.add_chapter("Uno".into())?.chapters[0].id;
+    store.open_chapter(a)?;
+    store.save(snapshot(&"a".repeat(9 * 1024 * 1024)), None)?;
+    let b = store.add_chapter("Dos".into())?.chapters[1].id;
+    let page = store.open_chapter(b)?;
+    let path = page.entry.path;
+    let sample = snapshot("# Árbol \"dos\"\n\nNiño\\\tfin");
+    let limit = store.capacity().unwrap().chapter_limit;
+    store.save(sample.clone(), None)?;
+    let before = read(&path)?;
+    assert_eq!(
+        store.capacity().unwrap().remaining,
+        MAX as usize - before.len()
+    );
+    assert_eq!(
+        limit,
+        store.capacity().unwrap().remaining + chapter_bytes(&sample.doc)
+    );
+    let large = snapshot(&"b".repeat(7 * 1024 * 1024));
+    assert!(chapter_bytes(&large.doc) > limit);
+    assert!(matches!(
+        store.save(large.clone(), None),
+        Err(Error::FullBook)
+    ));
+    assert_eq!(read(&path)?, before);
+    assert_eq!(read(&store.recovery(page.entry.id))?, large.doc.markdown());
+    let copy = dir.path().join("capitulo.md");
+    store.save(large.clone(), Some(copy.clone()))?;
+    assert_eq!(read(&copy)?, large.doc.markdown());
+    assert!(store.capacity().is_none());
+    Ok(())
+}
+#[test]
+fn schema_eight_reopens_notes_and_persists_review_state() -> Result<()> {
+    let dir = tempfile::tempdir()?;
+    let mut s = Store::new(dir.path().into())?;
+    let id = s.import_copy("# Uno\n\nInés")?.entry.id;
+    let mut value = serde_json::to_value(s.catalog()).map_err(data)?;
+    let v = &mut value["entries"][0]["view"];
+    v.as_object_mut().unwrap().remove("editorial");
+    v["annotations"] = serde_json::json!([{"text":"Revisar","start":0,"quote":"Inés"}]);
+    let w = s.db.begin_write().map_err(data)?;
+    {
+        let mut meta = w
+            .open_table(redb::TableDefinition::<&str, &str>::new("meta"))
+            .map_err(data)?;
+        meta.insert("schema", "8").map_err(data)?;
+        meta.insert("catalog", value.to_string().as_str())
+            .map_err(data)?;
+    }
+    w.commit().map_err(data)?;
+    drop(s);
+    let mut s = Store::new(dir.path().into())?;
+    assert!(
+        fs::read_dir(dir.path().join("backups"))?
+            .flatten()
+            .any(|e| e.file_name().to_string_lossy().starts_with("activity-v8-"))
+    );
+    let mut v = s.resume()?.entry.view;
+    assert!(!v.annotations[0].resolved && v.annotations[0].replies.is_empty());
+    v.annotations[0].replies.push("Listo".into());
+    v.annotations[0].resolved = true;
+    v.editorial.accepted.insert([1; 32]);
+    v.editorial.revision = Some("ejemplo.md".into());
+    v.editorial.scenes.push(crabwriter_application::Scene {
+        id: Id::fresh(),
+        anchor: "Inés".into(),
+        title: "Entrada".into(),
+        pov: "Ana".into(),
+        state: 2,
+        summary: "Nota".into(),
+    });
+    s.position(v.clone())?;
+    let blank = s.blank()?;
+    assert!(
+        blank.entry.view.annotations.is_empty() && blank.entry.view.editorial.scenes.is_empty()
+    );
+    drop(s);
+    let mut s = Store::new(dir.path().into())?;
+    let reopened = s.recent(id)?;
+    assert_eq!(reopened.entry.view.editorial, v.editorial);
+    assert_eq!(reopened.entry.view.annotations, v.annotations);
+    assert_eq!(reopened.doc.markdown(), "# Uno\n\nInés");
+    Ok(())
+}
+
+#[test]
+fn selective_book_replacement_backup_conflict_and_undo() -> Result<()> {
+    let dir = tempfile::tempdir()?;
+    let mut s = Store::new(dir.path().into())?;
+    let id = s.create_book("Libro".into(), String::new(), 0)?.id;
+    let a = s.add_chapter("Inés".into())?.chapters[0].id;
+    let path = s.open_chapter(a)?.entry.path;
+    s.save(snapshot("# Inés\n\nIne\u{301}s, Inés y Inés."), None)?;
+    let b = s.add_chapter("Dos".into())?.chapters[1].id;
+    s.open_chapter(b)?;
+    s.save(snapshot("# Dos\n\n—Inés.\r\nLínea."), None)?;
+    let source = read(&path)?;
+    let mut plan = s.plan_batch(id, "Inés".into(), "Luz".into())?;
+    assert_eq!(plan.matches.len(), 4);
+    plan.matches[1].selected = false;
+    let after = s.apply_batch(plan.clone())?;
+    assert_eq!(after.doc.body, "—Luz.\r\nLínea.");
+    assert_eq!(s.compile(&[a])?[0].markdown(), "# Inés\n\nLuz, Inés y Luz.");
+    assert!(s.apply_batch(plan.clone()).is_err());
+    assert!(
+        fs::read_dir(dir.path().join("backups"))?
+            .flatten()
+            .any(|entry| read(&entry.path()).ok().as_ref() == Some(&source))
+    );
+    s.undo_batch(id)?;
+    assert_eq!(read(&path)?, source);
+    SIMULATE_FULL.set(true);
+    assert!(s.apply_batch(plan.clone()).is_err());
+    assert_eq!(read(&path)?, source);
+    s.apply_batch(plan.clone())?;
+    s.save(snapshot("# Dos\n\nEdición posterior."), None)?;
+    assert!(s.undo_batch(id).is_err());
+    fs::write(&path, "Edición externa")?;
+    assert!(s.apply_batch(plan).is_err());
+    assert_eq!(read(&path)?, "Edición externa");
+    Ok(())
+}
+
+#[test]
+fn review_keys_survive_rejection_of_another_block() -> Result<()> {
+    let dir = tempfile::tempdir()?;
+    let mut s = Store::new(dir.path().into())?;
+    s.blank()?;
+    s.checkpoint(&Document::parse("a\nb\nc"))?;
+    let path = s.versions()?.remove(0);
+    let both = s.compare(&path, Document::parse("A\nb\nC"))?;
+    let one = s.compare(&path, Document::parse("a\nb\nC"))?;
+    assert_eq!(both.hunks[1].key, one.hunks[0].key);
+    assert_ne!(both.hunks[0].key, one.hunks[0].key);
     Ok(())
 }

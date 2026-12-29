@@ -25,7 +25,7 @@ pub(super) fn scene_number(text: &str, cursor: usize) -> usize {
     let at = crabwriter_editor::byte(text, cursor);
     separators(text).take_while(|r| r.end <= at).count()
 }
-fn ranges(text: &str) -> Vec<Range<usize>> {
+pub(super) fn ranges(text: &str) -> Vec<Range<usize>> {
     let mut pos = 0;
     let mut v = Vec::new();
     for s in separators(text) {
@@ -36,23 +36,6 @@ fn ranges(text: &str) -> Vec<Range<usize>> {
     }
     v.push(pos..text.len());
     v
-}
-fn rearrange(text: &str, r: &[Range<usize>], from: usize, to: usize) -> (String, usize) {
-    let mut order: Vec<_> = r.iter().map(|s| &text[s.clone()]).collect();
-    let item = order.remove(from);
-    order.insert(to, item);
-    let mut out = String::with_capacity(text.len());
-    let mut start = 0;
-    for (i, s) in order.into_iter().enumerate() {
-        if i > 0 {
-            out.push_str(&text[r[i - 1].end..r[i].start]);
-        }
-        if i == to {
-            start = out.chars().count();
-        }
-        out.push_str(s);
-    }
-    (out, start)
 }
 fn chapter_card(b: &Book, id: Id) -> Option<usize> {
     let key = id.0.to_string();
@@ -136,6 +119,12 @@ impl Writer {
             }
         }
         if let Some(ch) = selected {
+            if ui.button("Tablero de escenas").clicked() {
+                self.studio.edition.board = true;
+            }
+            if self.capacity.is_some() {
+                self.batch_panel(ui, b.id);
+            }
             egui::CollapsingHeader::new("Escenas y sinopsis del capítulo actual")
                 .id_salt(("scenes", ch))
                 .show(ui, |ui| {
@@ -240,7 +229,7 @@ impl Writer {
             let row = ui
                 .horizontal_wrapped(|ui| {
                     ui.dnd_drag_source(ui.id().with(("scene", i)), (doc, i), |ui| {
-                        ui.label("⠿");
+                        ui.label("Mover");
                     });
                     if ui.button(format!("{:02}   {label}", i + 1)).clicked() {
                         jump = Some(text[..s.start].chars().count());
@@ -265,10 +254,11 @@ impl Writer {
                 change = Some((src.1, i));
             }
         }
-        if let Some((from, to)) = change {
-            let (out, pos) = rearrange(text, &r, from, to);
-            self.set_selection(0..text.chars().count());
-            self.substitute(&out);
+        if let Some((from, to)) = change
+            && let Some(pos) = self.body.move_block(&r, from, to)
+        {
+            self.view.cursor = pos;
+            self.touch();
             jump = Some(pos);
         }
         if let Some(pos) = jump {
@@ -280,8 +270,19 @@ impl Writer {
 #[test]
 fn scenes_preserve_combining_marks_and_line_endings() {
     let s = "nin\u{303}o\r\n***\r\nMéxico\n***\nZ";
-    let (out, pos) = rearrange(s, &ranges(s), 2, 1);
-    assert_eq!(out, "nin\u{303}o\r\n***\r\nZ\n***\nMéxico");
-    assert_eq!(scene_number(&out, pos), 1);
-    assert_eq!(rearrange(&out, &ranges(&out), 1, 2).0, s);
+    let mut b = Buffer::new(String::new());
+    b.replace(0..0, s, Origin::Typed);
+    let pos = b.move_block(&ranges(s), 2, 1).unwrap();
+    assert_eq!(b.text(), "nin\u{303}o\r\n***\r\nZ\n***\nMéxico");
+    assert_eq!(scene_number(b.text(), pos), 1);
+    assert_eq!(
+        (b.counts().retained, b.counts().written, b.counts().removed),
+        (3, 3, 0)
+    );
+    b.history(false);
+    assert_eq!(b.text(), s);
+    b.history(true);
+    assert_eq!(b.counts().retained, 3);
+    b.move_block(&ranges(b.text()), 1, 2).unwrap();
+    assert_eq!(b.text(), s);
 }

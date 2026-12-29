@@ -5,6 +5,7 @@ use std::path::PathBuf;
 #[derive(Default, Clone, Debug, Serialize, Deserialize, PartialEq)]
 #[serde(default)]
 pub struct View {
+    pub editorial: Box<Editorial>,
     pub workspace: Preferences,
     pub annotations: Vec<Annotation>,
     pub spelling: SpellMode,
@@ -100,6 +101,9 @@ pub struct Meaning {
 }
 #[derive(Clone, Debug)]
 pub struct Page {
+    pub batch: Option<bool>,
+    pub selection: Option<std::ops::Range<usize>>,
+    pub stale_match: bool,
     pub book: Option<Box<Book>>,
     pub entry: Entry,
     pub doc: Document,
@@ -159,12 +163,21 @@ pub struct Labels {
 }
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
 pub struct Annotation {
+    #[serde(default)]
+    pub replies: Vec<String>,
+    #[serde(default)]
+    pub resolved: bool,
     pub start: usize,
     pub quote: String,
     pub text: String,
 }
 #[derive(Clone, Debug)]
 pub struct Hit {
+    /// Bytes de la coincidencia dentro del fragmento visible.
+    pub highlight: std::ops::Range<usize>,
+    pub range: Option<std::ops::Range<usize>>,
+    pub digest: [u8; 32],
+    pub number: usize,
     pub path: PathBuf,
     pub chapter: Option<Id>,
     pub title: String,
@@ -196,6 +209,7 @@ pub struct WordDiff {
 }
 #[derive(Debug)]
 pub struct RevisionHunk {
+    pub key: [u8; 32],
     pub current: std::ops::Range<usize>,
     pub previous: String,
     pub replacement: String,
@@ -206,8 +220,44 @@ impl std::fmt::Debug for Secret {
         f.write_str("[oculto]")
     }
 }
+#[derive(Clone, Debug, Default, Serialize, Deserialize, PartialEq)]
+pub struct Editorial {
+    pub accepted: std::collections::BTreeSet<[u8; 32]>,
+    pub revision: Option<String>,
+    pub scenes: Vec<Scene>,
+}
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
+pub struct Scene {
+    pub id: Id,
+    pub anchor: String,
+    pub title: String,
+    pub pov: String,
+    pub summary: String,
+    pub state: u8,
+}
+#[derive(Clone, Debug)]
+pub struct Batch {
+    pub book: Id,
+    pub digest: [u8; 32],
+    pub query: String,
+    pub replacement: String,
+    pub matches: Vec<BatchItem>,
+}
+#[derive(Clone, Debug)]
+pub struct BatchItem {
+    pub chapter: Id,
+    pub title: String,
+    pub context: String,
+    pub selected: bool,
+}
+
 #[derive(Debug)]
 pub enum Task {
+    Import(String),
+    PlanBatch(Id, String, String),
+    ApplyBatch(Box<Batch>),
+    UndoBatch(Id),
+    Preview(Option<Document>, Vec<Id>, Box<Print>, usize),
     Label(Id, Labels),
     Trash(Id),
     FindAll(String),
@@ -253,12 +303,19 @@ impl Task {
     pub fn background(&self) -> bool {
         matches!(
             self,
-            Self::Inspect(_) | Self::Export(..) | Self::ExportBook(..) | Self::Csv(_)
+            Self::Inspect(_)
+                | Self::Preview(..)
+                | Self::Export(..)
+                | Self::ExportBook(..)
+                | Self::Csv(_)
         )
     }
 }
 #[derive(Debug)]
 pub enum Update {
+    Import(String, String),
+    Batch(Box<Batch>),
+    Preview(usize, [usize; 2], Vec<u8>),
     Reading(Id, Vec<Document>),
     Recorded(Id, u64),
     Matches(String, Vec<Hit>, usize),
@@ -303,6 +360,7 @@ pub struct Request {
 }
 #[derive(Debug)]
 pub struct Reply {
+    pub capacity: Option<Capacity>,
     pub background: bool,
     pub activity: Option<(Id, u64)>,
     pub backup_failed: bool,
@@ -311,6 +369,7 @@ pub struct Reply {
 }
 #[derive(Debug, Clone)]
 pub enum Problem {
+    FullBook,
     Conflict,
     Unavailable(String),
     Failure(String),
@@ -318,6 +377,9 @@ pub enum Problem {
 impl std::fmt::Display for Problem {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
+            Self::FullBook => f.write_str(
+                "El libro supera 16 MiB. Reduce el contenido o guarda el capítulo por separado.",
+            ),
             Self::Conflict => write!(
                 f,
                 "El archivo cambió fuera del editor. Guarda una copia con otro nombre."
@@ -325,6 +387,13 @@ impl std::fmt::Display for Problem {
             Self::Unavailable(s) | Self::Failure(s) => f.write_str(s),
         }
     }
+}
+
+/// Bytes disponibles en el JSON compacto del libro, incluidos los escapes.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Capacity {
+    pub remaining: usize,
+    pub chapter_limit: usize,
 }
 
 #[derive(Default)]

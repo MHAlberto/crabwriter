@@ -15,7 +15,8 @@ crabwriter-core={path="../crabwriter-core"}
 crabwriter-storage={path="../crabwriter-storage"}
 rfd="=0.17.2"
 tempfile="3.27"
-zip={version="=9.9.0",default-features=false}
+zip={version="=9.9.0",default-features=false,features=["deflate-flate2-zlib-rs"]}
+roxmltree="0.21"
 jiff.workspace=true
 crabwriter-language={path="../crabwriter-language"}
 semver="1"

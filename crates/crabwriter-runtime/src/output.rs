@@ -1,3 +1,4 @@
+use crate::editorial::{Block, Line};
 use crabwriter_application::Format;
 use crabwriter_core::{Document, picture_ref};
 fn literal(text: &str) -> String {
@@ -15,6 +16,34 @@ fn literal(text: &str) -> String {
     }
     s.push('"');
     s
+}
+fn typeset(line: Line<'_>) -> String {
+    let mut runs = vec![];
+    for (text, style) in line.runs {
+        let mut s = format!("text({})", literal(text));
+        for (on, func) in [
+            (style.bold, "strong"),
+            (style.italic, "emph"),
+            (style.strike, "strike"),
+        ] {
+            if on {
+                s = format!("{func}({s})");
+            }
+        }
+        runs.push(s);
+    }
+    let content = if runs.is_empty() {
+        "text(\"\")".to_owned()
+    } else {
+        runs.join(" + ")
+    };
+    match line.kind {
+        Block::Heading(n) => format!("#heading(level: {n}, {content})\n"),
+        Block::Scene => "#align(center, line(length: 20%))\n".into(),
+        Block::Bullet => format!("#list({content})\n"),
+        Block::Number(n) => format!("#enum(start: {n}, {content})\n"),
+        Block::Paragraph => format!("#par({content})\n"),
+    }
 }
 pub(super) fn render(
     docs: &[Document],
@@ -83,14 +112,20 @@ pub(super) fn render(
                 options.font.clamp(9, 18)
             };
             let mut out = format!(
-                "#set page(paper: \"{size}\", margin: {margin}mm, numbering: \"1\")\n#set text(font: \"Lora\", lang: \"es\", size: {font}pt)\n#set par(justify: true, leading: 0.8em)\n"
+                "#set page(paper: \"{size}\", margin: {margin}mm, numbering: \"1\")\n#set text(font: \"Lora\", lang: \"es\", size: {font}pt)\n#set par(justify: true, leading: 0.8em)\n#show emph: set text(font: \"Libertinus Serif\")\n"
             );
+            let doc_title = if options.title.trim().is_empty() {
+                docs.first().map_or("", |d| &d.title)
+            } else {
+                &options.title
+            };
+            out.push_str(&format!(
+                "#set document(title: {}, author: {})\n",
+                literal(doc_title),
+                literal(&options.author)
+            ));
             if options.cover {
-                let name = if options.title.is_empty() {
-                    docs.first().map_or("", |d| &d.title)
-                } else {
-                    &options.title
-                };
+                let name = doc_title;
                 out.push_str(&format!("#v(22%)\n#align(center, text(size: 22pt, weight: \"bold\", {}))\n#v(1em)\n#align(center, text({}))\n#pagebreak()\n",literal(name),literal(&options.author)));
             }
             if docs.len() > 1 {
@@ -127,7 +162,7 @@ pub(super) fn render(
                             continue;
                         }
                     }
-                    out.push_str(&format!("#par(text({}))\n", literal(line)));
+                    out.push_str(&typeset(Line::parse(line)));
                 }
             }
             out

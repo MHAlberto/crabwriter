@@ -23,7 +23,16 @@ impl Writer {
             .resizable(false)
             .collapsible(false)
             .title_bar(!matches!(sheet, Sheet::Time | Sheet::Goal))
-            .default_height(if sheet == Sheet::Time {
+            .min_height(
+                if sheet == Sheet::Export && self.studio.edition.request.is_some() {
+                    (ctx.content_rect().height() - 125.).clamp(160., 730.)
+                } else {
+                    0.
+                },
+            )
+            .default_height(if sheet == Sheet::Export {
+                (ctx.content_rect().height() - 125.).clamp(160., 305.)
+            } else if sheet == Sheet::Time {
                 462.
             } else if sheet == Sheet::Goal {
                 if ctx.content_rect().height() < 730. {
@@ -34,7 +43,9 @@ impl Writer {
             } else {
                 208.
             })
-            .default_width(if sheet == Sheet::Time {
+            .default_width(if sheet == Sheet::Export {
+                (ctx.content_rect().width() - 65.).clamp(270., 530.)
+            } else if sheet == Sheet::Time {
                 (ctx.content_rect().width() - 76.).clamp(292., 422.)
             } else if sheet == Sheet::Goal {
                 (ctx.content_rect().width() - 72.).clamp(290., 516.)
@@ -153,7 +164,7 @@ impl Writer {
                     .hint_text("Reemplazar por"),
             );
             if ui.button("Reemplazar coincidencia").clicked() && !self.fields.query.is_empty() {
-                if self.selected() == self.fields.query {
+                if crabwriter_editor::equivalent(self.selected(), &self.fields.query) {
                     self.substitute(&self.fields.replacement.clone());
                 }
                 self.search(false);
@@ -184,7 +195,21 @@ impl Writer {
         }
     }
     pub(super) fn export_panel(&mut self, ui: &mut Ui, book: bool) {
-        ui.label("Usa un nombre nuevo. Para PDF se requiere Typst instalado.");
+        ui.label("Elige un nombre nuevo. PDF y vista previa requieren Typst.");
+        ui.horizontal_wrapped(|ui| {
+            for (label, size, margin, font) in [
+                ("Novela · A5", 0, 18, 11),
+                ("Manuscrito · Carta", 2, 25, 12),
+                ("Revisión · A4", 1, 30, 14),
+            ] {
+                if ui.button(label).clicked() {
+                    let layout = &mut self.view.workspace.typeset;
+                    layout.size = size;
+                    layout.margin = margin;
+                    layout.font = font;
+                }
+            }
+        });
         ui.collapsing("Maquetación de PDF y Typst", |ui| {
             let layout = &mut self.view.workspace.typeset;
             ui.horizontal_wrapped(|ui| {
@@ -221,6 +246,7 @@ impl Writer {
                 }
             }
         });
+        self.proof_page(ui, book);
         ui.horizontal_wrapped(|ui| {
             for (fmt, label) in [
                 (Format::Markdown, "Markdown"),

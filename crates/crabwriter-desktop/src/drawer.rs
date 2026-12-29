@@ -18,6 +18,9 @@ impl Writer {
         }
     }
     pub(super) fn files(&mut self, ui: &mut Ui) {
+        if self.import_panel(ui) {
+            return;
+        }
         if !self.view.workspace.guided {
             ui.horizontal_wrapped(|ui| {
                 if desk::primary(ui, "Primeros pasos") {

@@ -590,6 +590,10 @@ impl Writer {
                     .map(|ch| ch.id)
             })
             .or_else(|| b.chapters.first().map(|ch| ch.id));
+        if selected.is_some() && self.studio.edition.board {
+            self.scene_board(ui);
+            return;
+        }
         self.novel_tools(ui, &b, selected);
         let counts: Vec<_> = b
             .chapters
@@ -755,17 +759,22 @@ impl Writer {
         }
         let max_words = counts.iter().flatten().copied().max().unwrap_or(0).max(1);
         for (i, ch) in b.chapters.iter().enumerate() {
+            let name = if selected == Some(ch.id) {
+                self.doc.title.as_str()
+            } else {
+                &ch.title
+            };
+            let name = if name.trim().is_empty() {
+                "Sin título"
+            } else {
+                name
+            };
             if !self.fields.organize {
                 let count = counts[i].map_or_else(|| "—".into(), |n| format!("{} pal.", number(n)));
                 let count = if let Some(time) = times.get(&ch.id) {
                     format!("{}   ·   {count}", reports::period(*time))
                 } else {
                     count
-                };
-                let name = if selected == Some(ch.id) && !self.doc.title.trim().is_empty() {
-                    &self.doc.title
-                } else {
-                    &ch.title
                 };
                 let title = format!(
                     "{:02}     {}{}",
@@ -800,10 +809,11 @@ impl Writer {
                 }
                 continue;
             }
+            let name = name.to_owned();
             let response = ui
                 .horizontal_wrapped(|ui| {
                     ui.dnd_drag_source(egui::Id::new(("move_chapter", ch.id)), i, |ui| {
-                        ui.label("⠿ Arrastrar");
+                        ui.label("Arrastrar");
                     });
                     let mut selected = self.fields.selected.contains(&ch.id);
                     if ui.checkbox(&mut selected, "").changed() {
@@ -813,7 +823,7 @@ impl Writer {
                             self.fields.selected.retain(|x| *x != ch.id);
                         }
                     }
-                    if ui.button(&ch.title).clicked() {
+                    if ui.button(name).clicked() {
                         self.navigate(Task::OpenChapter(ch.id));
                     }
                     ui.label(

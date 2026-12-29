@@ -1,5 +1,20 @@
 # Historial
 
+## 0.4.0
+
+- **Importar Word**. En Archivo puedes abrir un DOCX y revisar qué se omitirá antes de crear una copia independiente.
+- **Comentarios**. Selecciona un fragmento y abre Notas para iniciar una conversación, responder, resolver o volver a vincular la cita.
+- **Control de cambios**. En Revisiones compara con la hoja, acepta o recupera cada párrafo y filtra los pendientes. La revisión se puede continuar al reiniciar.
+- **Vista previa**. En Exportar elige Novela, Manuscrito o Revisión y comprueba la composición página por página con Typst.
+- **Reemplazar en el libro**. Abre un capítulo .cw y ve a Proyectos. Selecciona las apariciones que quieras sustituir. Se guarda un respaldo y puedes deshacer el último lote.
+- **Tablero de escenas**. En Proyectos, abre el tablero del capítulo, reordena tarjetas, edita sus fichas y filtra por estado o punto de vista.
+- El perfil se migra al esquema 9 con copia previa. Las versiones anteriores no abren la base migrada.
+
+- Biblioteca muestra y resalta hasta 200 coincidencias. La búsqueda y el vocabulario reconocen formas Unicode equivalentes.
+- Mover una escena conserva la procedencia de las palabras. Exportar un proyecto y crear respaldos mantienen la sesión de escritura. Al borrar el título de un capítulo también se actualiza el índice.
+- Se comprueba la capacidad del libro antes de pegar imágenes. Si el libro supera los 16 MiB, se puede guardar el capítulo por separado.
+- DOCX, EPUB, PDF y Typst aplican los estilos de la barra, los títulos y los separadores de escenas. DOCX y EPUB reciben los datos del libro al exportar el proyecto.
+
 ## 0.3.6
 
 - **Revisiones** permite nombrar un final alternativo, protegerlo como favorito y compararlo en dos columnas con la hoja o con otra revisión. Frente a la hoja, acepta cambios o recupera un bloque. Ctrl+Z deshace la restauración del título y el cuerpo.

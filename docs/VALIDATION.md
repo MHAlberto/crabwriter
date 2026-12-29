@@ -1,5 +1,20 @@
 # Validación
 
+## 0.4.0 · manuscrito y exportación
+
+En Windows, `cargo xtask verify` completó 104 pruebas, la compilación de distribución y la documentación. También pasó Clippy con todas las características. Los perfiles temporales cubren permisos, recuperación, conflictos, reinicio tras borrar el título, búsquedas con caracteres descompuestos, sustitución de una selección por una imagen y reordenamiento de escenas con deshacer. Se probó un .cw con 9 MiB en un capítulo y un intento de guardar otros 7 MiB en el segundo. Se comprobaron el original intacto, el borrador de recuperación y el guardado del segundo capítulo en Markdown.
+
+Se verificaron la migración desde el esquema 8 con una nota antigua, la persistencia de respuestas y decisiones, el aislamiento entre documentos y la asociación de fichas al reordenar escenas. Un DOCX comprimido sintético con inserciones y eliminaciones se abrió sin alterar el original. La prueba de reemplazo por libro excluyó una coincidencia y comprobó la copia anterior, deshacer, la interrupción por falta de espacio simulada y el rechazo de cambios externos. La medición opcional del búfer en modo release abrió 100 000 y 500 000 palabras en aproximadamente 5 y 25 ms respectivamente. No incluye el tiempo de presentar el documento en la ventana.
+
+Las tres pruebas opcionales de `cargo test -p crabwriter-runtime --locked typst_ -- --ignored` pasaron. Para conservar las muestras, establece `CRABWRITER_SAMPLE_DIR` en un directorio vacío con ruta absoluta antes de ejecutar las pruebas. Se crean libro.docx, libro.epub y libro.pdf sin sobrescribir archivos.
+
+- **EPUB**. El libro sintético de 20 capítulos pasó EPUBCheck 5.4.0 sin errores ni advertencias. Se revisaron el XML, el índice y los metadatos.
+- **DOCX**. Se comprobó el XML de los componentes. La lectura independiente mediante python-docx confirmó 20 encabezados de primer nivel, una imagen y los datos del libro. Las pruebas de Rust verifican los estilos y las marcas de texto.
+- **PDF**. El archivo contiene 22 páginas con portadilla e índice. Se inspeccionaron el texto extraído, los metadatos, las fuentes y una muestra de páginas renderizadas. Se comprobó la cursiva de Libertinus Serif, la negrita, el tachado, las listas y la imagen sintética.
+- **Interfaz**. El recorrido `cargo run --features visual-smoke -- --visual-smoke` generó 90 capturas. Se inspeccionaron los resultados resaltados, la selección en la hoja, el aviso con 512 KiB disponibles simulados, el tablero, los comentarios, los reemplazos, el informe de importación y la página de Typst. Se ajustó la ventana de exportación y se sustituyeron símbolos sin glifo por texto legible. El recorrido usa un perfil temporal y requiere Typst en PATH.
+
+Quedan pendientes la revisión visual en Word, LibreOffice y lectores EPUB, y el recorrido de esta versión en Linux y macOS.
+
 ## 0.3.6 · edición y recuperación
 
 En Windows se completaron `cargo xtask verify` con 88 pruebas, Clippy con todas las características y las dos exportaciones opcionales con Typst. Se usaron perfiles temporales. Hay pruebas de migración desde esquema 7, secuencias repetidas y tardías, disco lleno simulado durante el reemplazo, recuperación tras reiniciar, permisos de solo lectura, autoguardado con trabajo pendiente, alternancia entre informes, CSV, sprints, Esc, diálogo, comparación entre dos guardados, texto descompuesto, rotación protegida y lectura del libro tras editar.

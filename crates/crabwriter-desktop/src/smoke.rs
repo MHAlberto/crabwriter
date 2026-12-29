@@ -111,6 +111,16 @@ impl eframe::App for Walk {
             "a-ciegas",
             "historial-libro",
             "sprint",
+            "capacidad-libro",
+            "coincidencias",
+            "coincidencia-seleccionada",
+            "comentarios-editoriales",
+            "capitulo-tablero",
+            "tablero-escenas",
+            "ficha-escena",
+            "lote",
+            "previa-pdf",
+            "importar-word",
         ];
         if self.step >= names.len() {
             self.app.allow_close = true;
@@ -486,6 +496,94 @@ impl eframe::App for Walk {
                     a.start_clock(&ctx);
                     a.studio.clock.sprint = true;
                     a.action(&ctx, Action::Time);
+                }
+                80 => {
+                    a.end_clock(false);
+                    a.dismiss();
+                    a.modes.blind = false;
+                    a.view.dark = false;
+                    a.view.workspace.night = false;
+                    a.capacity = Some(crabwriter_application::Capacity {
+                        remaining: 512 * 1024,
+                        chapter_limit: 1024 * 1024,
+                    });
+                    a.notice.clear();
+                }
+                81 => {
+                    a.action(&ctx, Action::Library);
+                    a.fields.filter = "la".into();
+                    a.send(Task::FindAll(a.fields.filter.clone()));
+                }
+                82 => {
+                    let hits = &a.studio.found.as_ref().unwrap().1;
+                    let hit = hits
+                        .iter()
+                        .filter(|h| h.range.is_some())
+                        .nth(1)
+                        .unwrap()
+                        .clone();
+                    a.navigate(Task::Found(hit));
+                }
+                83 => {
+                    a.studio.notes = true;
+                    a.view.annotations.push(crabwriter_application::Annotation {
+                        start: a.selection.start,
+                        quote: a.selected().into(),
+                        text: "Revisar la concordancia".into(),
+                        resolved: false,
+                        replies: vec!["Revisado en la segunda lectura".into()],
+                    });
+                }
+                84 => {
+                    a.studio.notes = false;
+                    a.navigate(Task::OpenChapter(a.book.as_ref().unwrap().chapters[0].id));
+                }
+                85 => {
+                    a.body=Buffer::new("La casa flotaba sobre el valle.\n***\n—¿Qué hora es?\n***\nLas seis. El árbol ya da sombra.".into());
+                    a.touch();
+                    a.send(Task::Save(a.snapshot()));
+                    a.sheet = Sheet::Books;
+                    a.studio.edition.board = true;
+                }
+                86 => {
+                    a.sheet = Sheet::Books;
+                    let cards = &mut a.view.editorial.scenes;
+                    for (i, (c, title)) in cards
+                        .iter_mut()
+                        .zip(["El regreso", "La pregunta", "El árbol"])
+                        .enumerate()
+                    {
+                        c.title = title.into();
+                        c.state = i as u8;
+                        c.pov = "Inés".into();
+                    }
+                    a.studio.edition.scene = Some(cards[0].id);
+                }
+                87 => {
+                    a.sheet = Sheet::Books;
+                    a.studio.edition.board = false;
+                    a.studio.edition.query = "La".into();
+                    a.studio.edition.replacement = "Una".into();
+                    a.send(Task::PlanBatch(
+                        a.book.as_ref().unwrap().id,
+                        "La".into(),
+                        "Una".into(),
+                    ));
+                }
+                88 => {
+                    a.sheet = Sheet::Export;
+                    let p = a.view.workspace.typeset.clone();
+                    a.studio.edition.request = Some((a.stamp(), None, vec![], p.clone()));
+                    a.send(Task::Preview(
+                        Some(a.snapshot().doc),
+                        vec![],
+                        Box::new(p),
+                        1,
+                    ));
+                }
+                89 => {
+                    a.sheet = Sheet::Menu;
+                    a.studio.edition.import=Some((a.snapshot().doc.markdown(),"3 párrafos · Se conservan los encabezados y el formato básico. Se omiten los comentarios y los objetos incrustados.".into()));
                 }
                 _ => (),
             }

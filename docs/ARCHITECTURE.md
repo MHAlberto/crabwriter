@@ -21,7 +21,7 @@ El dominio conserva identificadores, título, convenciones de Markdown, capítul
 
 Desktop transforma eventos en acciones y dibuja el estado. Una selección está en escalares. El adaptador TextBuffer entrega las modificaciones al motor. Las acciones de archivo producen tareas que runtime recibe mediante sync_channel con cuatro posiciones en cada dirección. El trabajador serializa operaciones sobre Store y solicita un repintado al responder. El cierre normal espera el guardado, el registro de actividad y la posición. Las respuestas de aperturas anteriores se descartan por generación. El análisis se aplica sólo a la revisión actual.
 
-Runtime aloja diálogos, publicación y la coordinación de lenguaje y almacenamiento. El análisis, las exportaciones y los diálogos comparten por ahora un trabajador. Una operación larga puede demorar el autoguardado. Faltan cancelación intermedia y presupuestos de trabajo independientes. Los adaptadores de ventana son llamadas de escritorio sobre ViewportCommand. Estos dos límites aún no requieren un SDK de plataforma ni complementos.
+Runtime aloja diálogos, publicación y la coordinación de lenguaje y almacenamiento. El análisis y la exportación tienen trabajadores separados con colas de dos tareas cada uno. La preparación de capítulos, la búsqueda global y las copias externas todavía ocupan el trabajador de almacenamiento y pueden demorar el autoguardado. Falta cancelación intermedia. Los adaptadores de ventana son llamadas de escritorio sobre ViewportCommand. Estos dos límites aún no requieren un SDK de plataforma ni complementos.
 
 ## Dependencias
 
@@ -52,3 +52,7 @@ Dependencias de crates.io fijadas en Cargo.lock, con sus versiones y licencias e
 El [ADR 0014](adr/0014-tiempo.md) describe el reloj por documento y el temporizador de la ventana. Desktop calcula los tramos de actividad. El [ADR 0016](adr/0016-sesiones-y-novela.md) documenta el esquema 8, la confirmación de actividad, las colas de análisis y exportación, las escenas y la restauración parcial.
 
 El [ADR 0015](adr/0015-revisiones.md) describe los puntos de revisión manuales y la comparación por palabras. El trabajador de almacenamiento calcula los fragmentos con similar y unicode-segmentation.
+
+El [ADR 0017](adr/0017-manuscrito-y-exportacion.md) documenta la conversión editorial, la capacidad y el mapeo de coincidencias al original. Editor y lenguaje comparten [unicode-normalization 0.1.26](https://github.com/unicode-rs/unicode-normalization), con licencia MIT o Apache-2.0 y Unicode-3.0. NFC se usa para comparar texto sin alterar la ortografía, las marcas ni las posiciones del manuscrito. La variante cursiva del PDF usa Libertinus Serif incluida en el compilador externo Typst.
+
+El [ADR 0018](adr/0018-edicion.md) describe la migración al esquema 9, la importación sin modificar originales, el tablero de escenas, las decisiones locales, el reemplazo por libro y la vista previa. El lector de Word emplea [roxmltree 0.21.3](https://github.com/RazrFalcon/roxmltree) de crates.io, MIT o Apache-2.0, sin DTD y con límites de tamaño y nodos. El lector ZIP existente habilita Deflate con flate2 y zlib-rs. Los archivos exportados siguen usando entradas almacenadas.
