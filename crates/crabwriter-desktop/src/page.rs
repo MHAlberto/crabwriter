@@ -7,6 +7,7 @@ use egui::{
 struct Adapter<'a> {
     buffer: &'a mut Buffer,
     source: Origin,
+    helpers: [bool; 3],
 }
 impl TextBuffer for Adapter<'_> {
     fn type_id(&self) -> std::any::TypeId {
@@ -19,7 +20,12 @@ impl TextBuffer for Adapter<'_> {
         true
     }
     fn insert_text(&mut self, s: &str, i: CharIndex) -> usize {
-        self.buffer.replace(i.0..i.0, s, self.source);
+        let s = if self.source == Origin::Typed && self.helpers.iter().any(|x| *x) {
+            smart_input(self.buffer.text(), i.0, s, self.helpers)
+        } else {
+            std::borrow::Cow::Borrowed(s)
+        };
+        self.buffer.replace(i.0..i.0, &s, self.source);
         s.chars().count()
     }
     fn delete_char_range(&mut self, r: Range<CharIndex>) {
@@ -94,7 +100,25 @@ impl Writer {
     }
     pub(super) fn page(&mut self, ui: &mut egui::Ui) {
         let dark = self.view.dark;
-        let ink = theme::ink(dark);
+        let ink = if dark && self.view.workspace.night {
+            egui::Color32::from_gray(187)
+        } else {
+            theme::ink(dark)
+        };
+        let motion = !self.view.workspace.reduced_motion;
+        ui.visuals_mut().text_cursor.blink = motion && self.view.workspace.cursor_blink;
+        if motion && let Some(t) = self.studio.opened {
+            let p = t.elapsed().as_secs_f32() / 0.16;
+            if p < 1. {
+                ui.multiply_opacity(0.75 + 0.25 * p);
+                ui.ctx().request_repaint();
+            }
+        }
+        let fade = ui.ctx().animate_bool_with_time(
+            ui.id().with("focus_fade"),
+            self.modes.focus,
+            if motion { 0.16 } else { 0. },
+        );
         let available = ui.available_width();
         let width = self.column(available);
         let size = self.view.typography.size as f32;
@@ -229,9 +253,11 @@ impl Writer {
                                 ..byte(text, g.cursor_end_of_row(&c).index.0);
                         }
                         let gray = egui::Color32::from_gray(if dark {
-                            238 - self.view.dim * 2
+                            ink.r()
+                                .saturating_sub((self.view.dim as f32 * 2. * fade) as u8)
+                                .max(42)
                         } else {
-                            23 + self.view.dim * 2
+                            23 + (self.view.dim as f32 * 2. * fade) as u8
                         });
                         let format = |color| TextFormat {
                             font_id: theme::face(self.view.font, size),
@@ -286,6 +312,10 @@ impl Writer {
                         self.pictures.arrange(&mut galley, gap, max, &mut drawings);
                         galley
                     };
+                    let skip_helpers = ui.input(|i| {
+                        i.modifiers.shift && i.key_pressed(egui::Key::Enter)
+                            || i.events.iter().any(|e| matches!(e, egui::Event::Ime(_)))
+                    });
                     let editor = |b: &mut dyn TextBuffer| {
                         TextEdit::multiline(b)
                             .id(body_id)
@@ -309,6 +339,16 @@ impl Writer {
                         editor(&mut Adapter {
                             buffer: &mut self.body,
                             source,
+                            helpers: if self.composing || !self.selection.is_empty() || skip_helpers
+                            {
+                                [false; 3]
+                            } else {
+                                [
+                                    self.view.workspace.dialogue,
+                                    self.view.workspace.quotes,
+                                    self.view.workspace.spacing,
+                                ]
+                            },
                         })
                     };
                     out.state.clear_undoer();
@@ -347,7 +387,7 @@ impl Writer {
                         }
                     }
                     let mut popup = None;
-                    if self.marks_visible() && self.sheet == Sheet::None {
+                    if !modes.blind && self.marks_visible() && self.sheet == Sheet::None {
                         let clip = ui.clip_rect().expand(60.);
                         let top = out
                             .galley
@@ -457,12 +497,12 @@ impl Writer {
                             } else {
                                 caret
                             };
-                            self.floating(ui, anchor);
+                            if !modes.blind {
+                                self.floating(ui, anchor);
+                            }
                         }
                         if (modes.typewriter && (moved || out.response.changed()))
-                            || (selecting
-                                && !self.selection.is_empty()
-                                && !ui.clip_rect().intersects(caret))
+                            || (selecting && !ui.clip_rect().intersects(caret))
                         {
                             let mut rect = out
                                 .galley
@@ -499,6 +539,17 @@ impl Writer {
             });
         });
         self.view.scroll = output.state.offset.y;
+        if self.modes.blind {
+            let r = ui.clip_rect().intersect(ui.max_rect());
+            ui.painter().rect_filled(r, 0., self.paper());
+            ui.painter().text(
+                r.center(),
+                egui::Align2::CENTER_CENTER,
+                "Escritura a ciegas   ·   Esc para revelar",
+                egui::FontId::proportional(14.),
+                theme::quiet(dark),
+            );
+        }
     }
 }
 
@@ -541,4 +592,56 @@ fn inline(job: &mut LayoutJob, mut remaining: &str, base: TextFormat) {
     if !remaining.is_empty() {
         job.append(remaining, 0., base);
     }
+}
+fn smart_input<'a>(
+    text: &str,
+    cursor: usize,
+    s: &'a str,
+    [dialogue, quotes, spacing]: [bool; 3],
+) -> std::borrow::Cow<'a, str> {
+    use std::borrow::Cow;
+    if s.chars().count() != 1 {
+        return Cow::Borrowed(s);
+    }
+    let pos = byte(text, cursor);
+    let before = text[..pos].rsplit('\n').next().unwrap_or_default();
+    if before.contains(['\u{60}', '@']) || before.contains("://") {
+        return Cow::Borrowed(s);
+    }
+    if dialogue
+        && s == "\n"
+        && before.trim_start().starts_with('—')
+        && before.trim() != "—"
+        && (pos == text.len() || text[pos..].starts_with('\n'))
+    {
+        return Cow::Owned(format!(
+            "\n{}—",
+            &before[..before.len() - before.trim_start().len()]
+        ));
+    }
+    if quotes && s == "\"" {
+        return Cow::Borrowed(if before.rfind('«') > before.rfind('»') {
+            "»"
+        } else {
+            "«"
+        });
+    }
+    if spacing
+        && before.ends_with([',', ';', ':', '!', '?', '.'])
+        && s.starts_with(char::is_alphabetic)
+        && !before.ends_with("..")
+    {
+        return Cow::Owned(format!(" {s}"));
+    }
+    Cow::Borrowed(s)
+}
+#[test]
+fn spanish_typing_helpers() {
+    let all = [true; 3];
+    assert_eq!(smart_input("  —nin\u{303}o", 8, "\n", all), "\n  —");
+    assert_eq!(smart_input("—", 1, "\n", all), "\n");
+    assert_eq!(smart_input("«hola", 5, "\"", all), "»");
+    assert_eq!(smart_input("3.", 2, "5", all), "5");
+    assert_eq!(smart_input("Sí,", 3, "a", all), " a");
+    assert_eq!(smart_input("Sí,", 3, "a", [false; 3]), "a");
 }

@@ -49,6 +49,6 @@ Dependencias de crates.io fijadas en Cargo.lock, con sus versiones y licencias e
 - [similar 2.7.0](https://github.com/mitsuhiko/similar), Apache-2.0, compara líneas con un presupuesto de 400 ms.
 - [image 0.25.10](https://github.com/image-rs/image), MIT o Apache-2.0, decodifica portadas PNG y JPEG a 120 × 160 con límites de 8192 píxeles por lado y 128 MiB de asignación del decodificador. Las definiciones y las ondas de audio son propias.
 
-El [ADR 0014](adr/0014-tiempo.md) describe el reloj por documento y el temporizador de la ventana. Desktop calcula los tramos de actividad y conserva el contrato de registro del esquema 7.
+El [ADR 0014](adr/0014-tiempo.md) describe el reloj por documento y el temporizador de la ventana. Desktop calcula los tramos de actividad. El [ADR 0016](adr/0016-sesiones-y-novela.md) documenta el esquema 8, la confirmación de actividad, las colas de análisis y exportación, las escenas y la restauración parcial.
 
 El [ADR 0015](adr/0015-revisiones.md) describe los puntos de revisión manuales y la comparación por palabras. El trabajador de almacenamiento calcula los fragmentos con similar y unicode-segmentation.

@@ -158,6 +158,8 @@ impl Store {
             }
         }
         Ok(Comparison {
+            target: None,
+            hunks: paragraph_changes(&old.body, &now.body, deadline),
             revision: path.to_owned(),
             words: word_diff(&diff, deadline),
             old,
@@ -289,6 +291,62 @@ fn word_diff(lines: &TextDiff<'_, '_, '_, str>, deadline: std::time::Instant) ->
                 out.excerpts.push(spans);
             }
         }
+    }
+    out
+}
+fn paragraph_changes(
+    old: &str,
+    current: &str,
+    deadline: std::time::Instant,
+) -> Vec<crabwriter_application::RevisionHunk> {
+    use similar::DiffTag;
+    let mut out = vec![];
+    let mut offset = 0;
+    let mut budget = 256 * 1024;
+    let diff = TextDiff::configure()
+        .deadline(deadline)
+        .diff_lines(old, current);
+    for op in diff.ops() {
+        if out.len() == 80 || std::time::Instant::now() >= deadline {
+            break;
+        }
+        let previous = &diff.old_slices()[op.old_range()];
+        let replacement = &diff.new_slices()[op.new_range()];
+        let size = replacement.iter().map(|s| s.chars().count()).sum::<usize>();
+        if op.tag() != DiffTag::Equal {
+            let bytes = previous
+                .iter()
+                .chain(replacement)
+                .map(|s| s.len())
+                .sum::<usize>();
+            if bytes > budget {
+                break;
+            }
+            budget -= bytes;
+            if previous.len() == replacement.len() && previous.len() > 1 {
+                let mut at = offset;
+                for (a, b) in previous.iter().zip(replacement) {
+                    if out.len() >= 80 {
+                        break;
+                    }
+                    let end = at + b.chars().count();
+                    out.push(crabwriter_application::RevisionHunk {
+                        current: at..end,
+                        previous: (*a).into(),
+                        replacement: (*b).into(),
+                    });
+                    at = end;
+                }
+                offset += size;
+                continue;
+            }
+            out.push(crabwriter_application::RevisionHunk {
+                current: offset..offset + size,
+                previous: previous.concat(),
+                replacement: replacement.concat(),
+            });
+        }
+        offset += size;
     }
     out
 }

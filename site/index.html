@@ -21,7 +21,7 @@
 <div class="lead">
 <p class="kicker">Editor de escritorio <span>·</span> {{version}}</p>
 <h1>Escribe a<br><em>tu ritmo.<svg viewBox="0 0 338 27" aria-hidden="true"><path d="M4 23 Q153 -4 333 10 Q216 5 48 22" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round"/></svg></em></h1>
-<p class="intro">Consulta tu tiempo de escritura, usa el Pomodoro silencioso y revisa en español de México. Escribe sin conexión y conserva tus libros en tu equipo.</p>
+<p class="intro">Organiza escenas, compara revisiones y mide cuánto tiempo dedicas a tu libro. Escribe sin conexión y conserva tus libros en tu equipo.</p>
 <a class="primary" href="#descargas">Descargar CrabWriter <span aria-hidden="true">↓</span></a>
 <small>Windows, Linux y macOS</small>
 </div>
@@ -51,7 +51,7 @@
 <figcaption><strong>Análisis.</strong> Consulta el tiempo de lectura, las palabras más frecuentes y la longitud de las oraciones.</figcaption></figure>
 <input class="choice" type="radio" name="vista" id="v5"><label for="v5"><span aria-hidden="true">06</span>Estadísticas</label>
 <figure><a href="estadisticas.png" aria-label="Ampliar captura de Estadísticas"><img src="estadisticas.png" width="1080" height="800" alt="Estadísticas en CrabWriter" loading="lazy"></a>
-<figcaption><strong>Estadísticas.</strong> Compara tus últimos catorce días de escritura. Selecciona una barra para abrir esa fecha en el calendario.</figcaption></figure>
+<figcaption><strong>Estadísticas.</strong> Consulta el tiempo de redacción y edición, el cambio neto y tu ritmo semanal. Exporta las sesiones a CSV.</figcaption></figure>
 <input class="choice" type="radio" name="vista" id="v6"><label for="v6"><span aria-hidden="true">07</span>Calendario</label>
 <figure><a href="calendario.png" aria-label="Ampliar captura de Calendario"><img src="calendario.png" width="1080" height="800" alt="Calendario en CrabWriter" loading="lazy"></a>
 <figcaption><strong>Calendario.</strong> Consulta el tiempo activo del mes y de cada día. Filtra por documento o libro.</figcaption></figure>
@@ -69,12 +69,12 @@
 <figcaption><strong>Plan de escritura.</strong> Elige la fecha de entrega y los días en los que vas a escribir. Consulta el objetivo de hoy en Calendario.</figcaption></figure>
 <input class="choice" type="radio" name="vista" id="v11"><label for="v11"><span aria-hidden="true">12</span>Revisiones</label>
 <figure><a href="revision-comparada.png" aria-label="Ampliar captura de Revisiones"><img src="revision-comparada.png" width="1080" height="800" alt="Palabras tachadas y añadidas en una revisión" loading="lazy"></a>
-<figcaption><strong>Revisiones.</strong> Guarda una revisión y compara las palabras añadidas y retiradas antes de restaurar o exportar el texto.</figcaption></figure>
+<figcaption><strong>Revisiones.</strong> Compara dos versiones, protege tus favoritas y recupera párrafos sin sustituir el resto del capítulo.</figcaption></figure>
 <input class="choice" type="radio" name="vista" id="v12"><label for="v12"><span aria-hidden="true">13</span>Pomodoro</label>
 <figure><a href="intervalo.png" aria-label="Ampliar captura del Pomodoro"><img src="intervalo.png" width="1080" height="800" alt="Tiempo de escritura del capítulo y cuenta regresiva en modo oscuro" loading="lazy"></a>
 <figcaption><strong>Tiempo de escritura.</strong> Pulsa el reloj para ver tus minutos y palabras en este capítulo o iniciar un Pomodoro silencioso.</figcaption></figure>
 </fieldset>
-<p><a href="https://github.com/MHAlberto/crabwriter/blob/main/docs/GALERIA.md">Ver las 28 capturas en GitHub →</a></p>
+<p><a href="https://github.com/MHAlberto/crabwriter/blob/main/docs/GALERIA.md">Ver las 32 capturas en GitHub →</a></p>
 </div></section>
 <section class="features wrap">
 <article><span>01</span><h3>Tu propia hoja</h3><p>Elige entre cuatro tipografías. Centra la línea activa con el modo máquina de escribir o selecciona texto para darle formato.</p></article>
@@ -89,7 +89,7 @@
 <article><h3>Linux</h3><p>Ubuntu 24.04 · x86-64</p>{{linux}} {{lzip}} {{ldown}}</article>
 <article><h3>macOS</h3><p>Apple Silicon e Intel</p>{{mac}} {{dmg}} {{mdown}}</article>
 </div>
-<p class="notice"><strong>Antes de instalar.</strong> Los paquetes aún no tienen firma de distribución ni notarización. Tu sistema podría bloquearlos. Si estás actualizando, cierra CrabWriter y <a href="https://github.com/MHAlberto/crabwriter/blob/main/docs/STORAGE.md">respalda tus archivos y tu perfil</a>. La versión anterior no puede abrir el perfil actualizado.</p>
+<p class="notice"><strong>Antes de instalar.</strong> Los paquetes aún no tienen firma de distribución ni notarización. Tu sistema podría bloquearlos. Si estás actualizando, cierra CrabWriter y <a href="https://github.com/MHAlberto/crabwriter/blob/main/docs/STORAGE.md">respalda tus archivos y tu perfil</a>. La 0.3.6 migra la base al esquema 8. La versión anterior no puede abrir el perfil actualizado.</p>
 <details><summary>¿Dónde se guardan mis libros?</summary><p>Consulta Biblioteca → Dónde se guarda mi biblioteca. En una instalación personal de Windows, los proyectos nuevos suelen guardarse junto a la app, en DatosCrabWriter. Los archivos abiertos desde otras carpetas siguen allí.</p></details>
 <details><summary>¿Qué archivo elijo?</summary><p>El instalador integra la aplicación en tu equipo. También puedes extraer un ZIP portátil o abrir la imagen de disco en macOS. El descargador es una utilidad de consola opcional. Usa curl para obtener el instalador desde GitHub, comprueba su huella y lo guarda en Descargas o en el directorio de trabajo si no encuentra esa carpeta. Tendrás que abrirlo para instalar.</p></details>
 <details><summary>¿Cómo verifico las descargas?</summary><p>Compara el SHA-256 con el de la lista publicada. Usa Get-FileHash en Windows, sha256sum en Linux o shasum -a 256 en macOS.</p>{{sha}}</details>

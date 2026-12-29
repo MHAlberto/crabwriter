@@ -1,5 +1,13 @@
 # Validación
 
+## 0.3.6 · edición y recuperación
+
+En Windows se completaron `cargo xtask verify` con 88 pruebas, Clippy con todas las características y las dos exportaciones opcionales con Typst. Se usaron perfiles temporales. Hay pruebas de migración desde esquema 7, secuencias repetidas y tardías, disco lleno simulado durante el reemplazo, recuperación tras reiniciar, permisos de solo lectura, autoguardado con trabajo pendiente, alternancia entre informes, CSV, sprints, Esc, diálogo, comparación entre dos guardados, texto descompuesto, rotación protegida y lectura del libro tras editar.
+
+El recorrido con `cargo run --features visual-smoke -- --visual-smoke` generó 80 capturas. La comprobación automática de dimensiones y contraste descarta capturas vacías. La inspección manual por muestreo incluyó la comparación en columnas, la lectura continua, el historial del libro, los modos a ciegas y sprint, el reloj, Proyectos, Estadísticas y Ortografía. El máximo observado de memoria residente del proceso de depuración durante el recorrido fue 112 MiB. Faltan mediciones de batería en hardware real, lectores de pantalla y revisión visual en escritorios físicos de Linux y macOS.
+
+Con `cargo test --release -p crabwriter-editor long_manuscripts -- --ignored --nocapture`, una ejecución local midió 5.7 y 28.7 ms para abrir 100 000 y 500 000 palabras sintéticas. Diez inserciones al final con su deshacer tomaron 0.57 y 1.64 ms en total, respectivamente. Estas cifras corresponden al búfer, sin composición tipográfica, ortografía ni guardado. No se usan como umbrales de aprobación.
+
 ## 0.3.5 · tiempo e historial
 
 En Windows se ejecutaron cargo xtask verify, Clippy con todas las características y las dos pruebas de Typst. Las pruebas de reloj simulan el límite de inactividad, cambio de documento, pausa, pérdida del foco, suma de tramos, reinicio de la sesión y reapertura del libro. La sesión informativa se reinicia al abrir la aplicación y las estadísticas leen los registros previos. Se verificó el atajo Ctrl+T con un perfil temporal y con una asignación existente. Las pruebas de resumen incluyen una semana entre dos años y registros duplicados.

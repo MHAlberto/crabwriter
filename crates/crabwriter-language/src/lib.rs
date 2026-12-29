@@ -1,8 +1,8 @@
 mod review;
-pub use review::lexical;
+pub use review::{antonyms, lexical};
 mod spelling;
 use crabwriter_application::{Analysis, Catalog};
-pub use spelling::{Issue, proofread};
+pub use spelling::{Issue, proofread, proofread_levels};
 use std::collections::HashMap;
 use unicode_segmentation::UnicodeSegmentation;
 

@@ -1,22 +1,16 @@
-## CrabWriter 0.3.5
+## CrabWriter 0.3.6
 
-[Descargas por sistema](https://mhalberto.github.io/crabwriter/#descargas) · [28 capturas](https://github.com/MHAlberto/crabwriter/blob/v0.3.5/docs/GALERIA.md) · [Respaldo y recuperación](https://github.com/MHAlberto/crabwriter/blob/v0.3.5/docs/STORAGE.md)
+[Descargas por sistema](https://mhalberto.github.io/crabwriter/#descargas) · [32 capturas](https://github.com/MHAlberto/crabwriter/blob/v0.3.6/docs/GALERIA.md) · [Respaldo y recuperación](https://github.com/MHAlberto/crabwriter/blob/v0.3.6/docs/STORAGE.md)
 
-| Sesión del documento | Pomodoro en curso |
-| --- | --- |
-| ![Tiempo activo, palabras y duración de los intervalos](https://raw.githubusercontent.com/MHAlberto/crabwriter/v0.3.5/docs/screenshots/sesion.png) | ![Progreso y controles de pausa en modo oscuro](https://raw.githubusercontent.com/MHAlberto/crabwriter/v0.3.5/docs/screenshots/intervalo.png) |
+![Recuperación de párrafos en dos columnas](https://raw.githubusercontent.com/MHAlberto/crabwriter/v0.3.6/docs/screenshots/columnas.png)
 
-Pulsa el reloj junto al recuento de palabras o usa **Ctrl+T** (⌘+T en Mac). El reloj empieza al editar. Se pausa al salir de la hoja o al alcanzar el límite de inactividad que eliges en Apariencia. Al regresar a un capítulo recuperas sus minutos y palabras hasta cerrar la aplicación. **Nueva sesión** reinicia ese contador y conserva el historial del calendario.
+- **Revisiones** permite nombrar un final alternativo, protegerlo como favorito y compararlo en dos columnas con la hoja o con otra revisión. Frente a la hoja, acepta cambios o recupera un bloque. Ctrl+Z deshace la restauración del título y el cuerpo.
+- **Proyectos** reúne el historial del libro, la lectura continua de sus capítulos, las sinopsis, los estados de revisión y las fichas de personajes, relaciones, organizaciones, objetos y vocabulario. Divide escenas en el cursor y reordénalas con el ratón o con Subir y Bajar.
+- **Escritura** ofrece ayudas opcionales para continuar diálogos con Enter, usar «comillas» y separar palabras después de signos. Mayús+Enter evita la raya. En Ortografía puedes activar por separado ortografía, gramática y estilo. Las sugerencias de estilo son orientativas.
+- **Sesión** incluye un sprint sin descanso. Ctrl+Shift+W activa la escritura a ciegas y Esc revela el texto. En Apariencia puedes suavizar la tinta nocturna, atenuar la cabecera y reducir el movimiento.
+- **Estadísticas y Calendario** muestran el crecimiento neto, el tiempo estimado de edición, las semanas y meses comparados y los intervalos completados. Busca sesiones por título o fecha y exporta el alcance elegido a CSV. Consultar los informes conserva la sesión en curso.
 
-Para escribir por intervalos, elige **15/3, 25/5 o 50/10 minutos** o ajusta ambas duraciones. El Pomodoro cuenta hacia atrás aunque dejes de teclear. Puedes pausarlo, reanudarlo o terminarlo. Al acabar, el descanso empieza en silencio. En el calendario puedes consultar el tiempo activo del mes o elegir una fecha y filtrar por documento o proyecto.
-
-### Historial y tiempo por libro
-
-En **Revisiones** (Ctrl+Shift+V o ⌘+Shift+V), pulsa **Guardar revisión** antes de reescribir. Elige una fecha y pulsa **Comparar**. En **Palabras** verás lo eliminado tachado y lo añadido subrayado, con su contexto. **Líneas** muestra renglones completos. Comparar deja intacta la hoja. Puedes exportar el guardado o restaurarlo.
-
-Cada texto conserva hasta 10 revisiones manuales y 30 automáticas en el perfil local. **Proyectos** suma el tiempo de escritura del libro y de cada capítulo. En **Calendario**, elige **Tiempo** y pulsa una fecha para ver cuánto dedicaste a cada texto. El historial de tiempo y las revisiones se quedan en el perfil de este equipo.
-
-[Ver la comparación por palabras](https://github.com/MHAlberto/crabwriter/blob/v0.3.5/docs/screenshots/revision-comparada.png)
+**Antes de actualizar**, cierra la aplicación y respalda el perfil y tus libros. La 0.3.6 respalda la base local y migra el perfil al esquema 8. Las versiones anteriores no pueden abrir el perfil migrado. Los minutos por escena se asignan a la posición histórica y los tiempos de redacción y edición son estimaciones. La actividad detallada se registra a partir de esta versión.
 
 Versión estable para Windows x64, Ubuntu 24.04 x64 y macOS universal (Apple Silicon e Intel). Los instaladores aún no tienen firma de distribución ni notarización. El sistema puede bloquear su apertura.
 
@@ -26,6 +20,6 @@ Versión estable para Windows x64, Ubuntu 24.04 x64 y macOS universal (Apple Sil
 
 Los descargadores son herramientas opcionales de consola. Descargan el instalador de esta versión desde GitHub mediante curl, comprueban su SHA-256 y lo dejan en Descargas sin ejecutarlo. Los archivos directos permiten instalar sin ese paso.
 
-La escritura y la corrección ortográfica funcionan sin conexión. Para buscar una versión posterior abre Actualizar y pulsa Buscar actualizaciones. La descarga usa curl del sistema y requiere acceso a GitHub. El botón Guardar, cerrar e instalar se ofrece después de verificar el paquete. Para exportar PDF requiere Typst local. El autoguardado modifica el documento abierto. Respalda tus manuscritos y el perfil antes de actualizar. El esquema 7 se conserva desde la 0.3.0. Las versiones anteriores a la 0.3 no pueden leerlo.
+La escritura y la corrección ortográfica funcionan sin conexión. Para buscar una versión posterior abre Actualizar y pulsa Buscar actualizaciones. La descarga usa curl del sistema y requiere acceso a GitHub. El botón Guardar, cerrar e instalar se ofrece después de verificar el paquete. Para exportar PDF requiere Typst local. El autoguardado modifica el documento abierto.
 
 [Guía de uso](https://github.com/MHAlberto/crabwriter#readme) · [Plan de mejoras](https://github.com/MHAlberto/crabwriter/blob/main/docs/ROADMAP.md)

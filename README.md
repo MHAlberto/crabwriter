@@ -5,7 +5,7 @@
 <p align="center"><strong>Escribe a tu ritmo.</strong> Organiza capítulos, revisa en español de México y conserva tus libros en tu equipo.</p>
 <p align="center">
   <a href="https://mhalberto.github.io/crabwriter/#descargas"><strong>Descargar para Windows, Linux y macOS</strong></a> &nbsp;·&nbsp;
-  <a href="docs/GALERIA.md">Ver 28 capturas</a> &nbsp;·&nbsp;
+  <a href="docs/GALERIA.md">Ver 32 capturas</a> &nbsp;·&nbsp;
   <a href="CHANGELOG.md">Novedades</a>
 </p>
 
@@ -18,7 +18,19 @@
 
 CrabWriter abre una hoja en blanco o el último capítulo que estabas escribiendo. Funciona sin cuenta, sin conexión y sin telemetría. Puedes guardar un libro completo en un archivo **.cw** o trabajar directamente con Markdown y texto plano.
 
-## Tiempo de escritura en la 0.3.5
+## Novedades de la 0.3.6
+
+[![Comparación de dos versiones de un capítulo](docs/screenshots/columnas.png)](docs/GALERIA.md)
+
+- **Revisiones** permite nombrar un final alternativo, protegerlo como favorito y compararlo en dos columnas con la hoja o con otra revisión. Frente a la hoja, acepta cambios o recupera un bloque. Ctrl+Z deshace la restauración del título y el cuerpo.
+- **Proyectos** reúne el historial del libro, la lectura continua de sus capítulos, las sinopsis, los estados de revisión y las fichas de personajes, relaciones, organizaciones, objetos y vocabulario. Divide escenas en el cursor y reordénalas con el ratón o con Subir y Bajar.
+- **Escritura** ofrece ayudas opcionales para continuar diálogos con Enter, usar «comillas» y separar palabras después de signos. Mayús+Enter evita la raya. En Ortografía puedes activar por separado ortografía, gramática y estilo. Las sugerencias de estilo son orientativas.
+- **Sesión** incluye un sprint sin descanso. Ctrl+Shift+W activa la escritura a ciegas y Esc revela el texto. En Apariencia puedes suavizar la tinta nocturna, atenuar la cabecera y reducir el movimiento.
+- **Estadísticas y Calendario** muestran el crecimiento neto, el tiempo estimado de edición, las semanas y meses comparados y los intervalos completados. Busca sesiones por título o fecha y exporta el alcance elegido a CSV. Consultar los informes conserva la sesión en curso.
+
+El tiempo de escena corresponde a su posición histórica. Las eliminaciones cuentan las reducciones en el número de palabras. El tiempo de edición se estima a partir de las operaciones del editor. Los informes detallados comienzan al actualizar. [Cómo se calculan los datos y qué se guarda](docs/adr/0016-sesiones-y-novela.md).
+
+## Tiempo de escritura
 
 Pulsa el reloj junto al recuento de palabras o usa **Ctrl+T** (⌘+T en Mac). El reloj empieza al editar. Se pausa al salir de la hoja o al alcanzar el límite de inactividad que eliges en Apariencia. Al regresar a un capítulo recuperas sus minutos y palabras hasta cerrar la aplicación. **Nueva sesión** reinicia ese contador y conserva el historial del calendario.
 
@@ -32,7 +44,7 @@ Para escribir por intervalos, elige **15/3, 25/5 o 50/10 minutos** o ajusta amba
 
 En **Revisiones** (Ctrl+Shift+V o ⌘+Shift+V), pulsa **Guardar revisión** antes de reescribir. Elige una fecha y pulsa **Comparar**. En **Palabras** verás lo eliminado tachado y lo añadido subrayado, con su contexto. **Líneas** muestra renglones completos. Comparar deja intacta la hoja. Puedes exportar el guardado o restaurarlo.
 
-Cada texto conserva hasta 10 revisiones manuales y 30 automáticas en el perfil local. **Proyectos** suma el tiempo de escritura del libro y de cada capítulo. En **Calendario**, elige **Tiempo** y pulsa una fecha para ver cuánto dedicaste a cada texto. El historial de tiempo y las revisiones se quedan en el perfil de este equipo.
+Cada texto conserva hasta 10 revisiones manuales y 30 automáticas en el perfil local, además de las favoritas. **Proyectos** suma el tiempo de escritura del libro y de cada capítulo. En **Calendario**, elige **Tiempo** y pulsa una fecha para ver cuánto dedicaste a cada texto. El historial de tiempo y las revisiones se quedan en el perfil de este equipo.
 
 [Ver la comparación](docs/screenshots/revision-comparada.png) · [Ver el calendario por tiempo](docs/screenshots/calendario.png)
 
@@ -89,7 +101,7 @@ Cada comando se puede deshacer. Los guiones que escribes normalmente conservan s
 3. Pulsa **Ctrl+M** para abrir el menú y **Esc** para volver a la hoja. El autoguardado modifica el archivo abierto. Usa **Ctrl+Shift+S** para trabajar sobre una copia.
 
 > [!IMPORTANT]
-> **Versión 0.3.5.** Antes de actualizar, cierra la aplicación y [respalda el perfil y tus libros](docs/STORAGE.md). Se conserva el esquema 7 de la 0.3.0. Si vienes de una versión anterior a la 0.3, el perfil se migra y esas versiones ya no podrán abrirlo. Solo las copias **.cw.age** están cifradas. Los instaladores aún carecen de firma de distribución y notarización.
+> **Versión 0.3.6.** Antes de actualizar, cierra la aplicación y [respalda el perfil y tus libros](docs/STORAGE.md). La 0.3.6 respalda la base local y migra el perfil al esquema 8. Las versiones anteriores no pueden abrir el perfil migrado. Solo las copias **.cw.age** están cifradas. Los instaladores aún carecen de firma de distribución y notarización.
 
 <details>
 <summary><strong>Manual de uso y atajos de teclado</strong></summary>

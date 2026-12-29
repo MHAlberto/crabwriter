@@ -24,6 +24,7 @@ impl Writer {
             && (self.studio.voice.is_some() || self.studio.ambience.is_some());
         if progress
             || timed
+            || self.journal.failed
             || !self.error.is_empty()
             || (!self.notice.is_empty() && !self.session.running())
         {
@@ -38,6 +39,17 @@ impl Writer {
                     ui.horizontal_wrapped(|ui| {
                         if timed {
                             self.timer_status(ui);
+                        }
+                        if self.journal.failed
+                            && ui
+                                .add_enabled(
+                                    self.busy == 0,
+                                    egui::Button::new("Reintentar actividad"),
+                                )
+                                .clicked()
+                        {
+                            self.error.clear();
+                            self.retry_activity();
                         }
                         if !self.error.is_empty() {
                             ui.label(&self.error);

@@ -16,7 +16,18 @@ pub(super) fn label(path: &Path) -> String {
         .and_then(|s| jiff::civil::DateTime::strptime("%Y%m%d-%H%M%S", s).ok())
         .map(|t| t.strftime("%d/%m/%Y   %H:%M:%S UTC").to_string())
         .unwrap_or_else(|| name.chars().take(19).collect());
-    format!("{date}    ·    {kind}")
+    let favorite = if name.ends_with(".pin.md") {
+        "Favorita · "
+    } else {
+        ""
+    };
+    let title = name
+        .split_once("--")
+        .map(|(_, s)| s.trim_end_matches(".md").trim_end_matches(".pin"))
+        .unwrap_or_default();
+    format!("{favorite}{date}    ·    {kind}  {title}")
+        .trim_end()
+        .to_owned()
 }
 
 pub(super) fn show(ui: &mut Ui, diff: &Comparison, lines: &mut bool) {
@@ -122,4 +133,88 @@ pub(super) fn show(ui: &mut Ui, diff: &Comparison, lines: &mut bool) {
                     }
                 });
         });
+}
+pub(super) fn columns(
+    ui: &mut Ui,
+    diff: &Comparison,
+    accepted: &mut std::collections::HashSet<usize>,
+    enabled: bool,
+) -> Option<usize> {
+    let mut selected = None;
+    section(ui, "Párrafos modificados");
+    caption(ui, label(&diff.revision));
+    ui.spacing_mut().item_spacing.x = if ui.available_width() > 520. {
+        24.
+    } else {
+        12.
+    };
+    let live = diff.target.is_none();
+    ui.columns(2, |cols| {
+        cols[0].strong("Versión anterior");
+        cols[1].strong(if live {
+            "Hoja actual"
+        } else {
+            "Segunda versión"
+        });
+    });
+    if diff.hunks.is_empty() {
+        caption(
+            ui,
+            "Sin bloques de texto disponibles. Consulta Palabras para ver el título o los cambios extensos.",
+        );
+    }
+    egui::ScrollArea::vertical()
+        .id_salt(("parallel", &diff.revision, &diff.target))
+        .max_height(285.)
+        .show(ui, |ui| {
+            for (i, h) in diff.hunks.iter().enumerate() {
+                ui.separator();
+                ui.columns(2, |cols| {
+                    cols[0].label(
+                        RichText::new(h.previous.trim_end())
+                            .font(theme::serif(16.))
+                            .color(muted(&cols[0])),
+                    );
+                    cols[1].label(RichText::new(h.replacement.trim_end()).font(theme::serif(16.)));
+                });
+                if live {
+                    ui.horizontal_wrapped(|ui| {
+                        if accepted.contains(&i) {
+                            ui.strong("Cambio aceptado");
+                            if ui.button("Volver a revisar").clicked() {
+                                accepted.remove(&i);
+                            }
+                        } else {
+                            if ui
+                                .add_enabled(
+                                    enabled,
+                                    egui::Button::new("Aceptar cambio").frame(true),
+                                )
+                                .clicked()
+                            {
+                                accepted.insert(i);
+                            }
+                            if ui
+                                .add_enabled(
+                                    enabled,
+                                    egui::Button::new("Rechazar y recuperar").frame(true),
+                                )
+                                .clicked()
+                            {
+                                selected = Some(i);
+                            }
+                        }
+                    });
+                }
+            }
+        });
+    caption(
+        ui,
+        if live {
+            "Hasta 80 bloques. Aceptar marca el cambio en esta comparación. Recuperar modifica la hoja y recalcula las diferencias. Ctrl+Z deshace la recuperación."
+        } else {
+            "Hasta 80 bloques. Comparación de solo lectura."
+        },
+    );
+    selected
 }

@@ -140,6 +140,7 @@ mod tests {
         let mut rows = vec![];
         for day in 0..7 {
             rows.push(Record {
+                detail: Default::default(),
                 hour: None,
                 id: Id::fresh(),
                 document: Id::fresh(),

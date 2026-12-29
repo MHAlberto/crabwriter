@@ -12,6 +12,8 @@ mod chrome;
 mod desk;
 mod drawer;
 mod format;
+mod insights;
+mod novel;
 mod page;
 mod panels;
 mod pictures;
@@ -109,6 +111,7 @@ struct Modes {
     focus: bool,
     typewriter: bool,
     draft: bool,
+    blind: bool,
     read: bool,
     full: bool,
     styled: bool,
@@ -149,6 +152,8 @@ struct Writer {
     generation: u64,
     dirty: Dirty,
     busy: usize,
+    background: usize,
+    journal: session::Journal,
     loading: bool,
     saving: bool,
     blocked: bool,
@@ -217,6 +222,8 @@ impl Writer {
             generation: 0,
             dirty: Dirty::default(),
             busy: 0,
+            background: 0,
+            journal: Default::default(),
             loading: false,
             saving: false,
             blocked: false,
@@ -275,7 +282,10 @@ impl Writer {
     }
     fn touch(&mut self) {
         let now = Instant::now();
+        self.start_activity(now);
         self.writing.edit(now, self.idle_limit());
+        self.writing.scene = novel::scene_number(self.body.text(), self.view.cursor);
+        self.writing.editing = self.body.last_was_edit();
         if !self.dirty.pending() {
             self.first_dirty = now;
         }
@@ -299,20 +309,29 @@ impl Writer {
                 | Task::SaveCw(_)
         );
         let save = matches!(t, Task::Save(_) | Task::SaveAs(_));
+        let bg = t.background();
+        let activity = matches!(t, Task::Activity(_));
         match self.worker.submit(Request {
             stamp: self.stamp(),
             task: t,
         }) {
             Ok(()) => {
                 self.busy += 1;
+                self.background += usize::from(bg);
                 self.loading |= load;
                 self.saving |= save;
             }
+            Err(p) if activity => {
+                self.journal.failed = true;
+                self.error = p.to_string();
+            }
+            Err(p) if bg => self.error = p.to_string(),
             Err(p) => self.fail(p),
         }
     }
     fn fail(&mut self, p: Problem) {
         self.error = p.to_string();
+        self.studio.requested = None;
         self.closing = false;
         self.next = None;
         if self.saving || matches!(p, Problem::Conflict) {
@@ -328,15 +347,33 @@ impl Writer {
                 Ok(None) => break,
                 Err(e) => {
                     self.busy = 0;
+                    self.background = 0;
                     self.fail(e);
                     break;
                 }
             };
             self.busy -= 1;
+            self.background -= usize::from(r.background);
+            if let Some((id, sequence)) = r.activity {
+                if r.result.is_err() {
+                    self.journal.failed = true;
+                    self.error =
+                        "No se pudo registrar la actividad. Los contadores siguen pendientes."
+                            .into();
+                } else {
+                    self.acknowledge_activity(id, sequence);
+                }
+                continue;
+            }
             if r.stamp.generation != self.generation {
                 continue;
             }
             let u = match r.result {
+                Err(e) if r.background => {
+                    self.error = e.to_string();
+                    continue;
+                }
+                Ok(Update::Cancelled) if r.background => continue,
                 Ok(u) => u,
                 Err(e) => {
                     self.fail(e);
@@ -383,6 +420,8 @@ impl Writer {
                     self.set_selection(self.view.cursor..self.view.cursor);
                     self.sheet = Sheet::None;
                     self.modes.read = false;
+                    self.modes.blind = false;
+                    self.studio.opened = Some(Instant::now());
                     self.blocked = false;
                     self.error.clear();
                     self.notice = if page.recovered {
@@ -391,12 +430,33 @@ impl Writer {
                         String::new()
                     };
                     self.reset_clock();
+                    if let Some((ch, path)) = self.studio.requested.take()
+                        && self.book_documents().get(&self.stamp().document) == Some(&ch)
+                    {
+                        self.sheet = Sheet::Versions;
+                        self.send(Task::Backups);
+                        self.send(Task::Compare(path, self.snapshot().doc));
+                    }
                     if let Some(p) = self.startup.take() {
                         self.navigate(Task::Open(Some(p)));
                     }
                 }
+                Update::Recorded(id, seq) => self.acknowledge_activity(id, seq),
+                Update::BookHistory(id, rows) => {
+                    if self.book.as_ref().is_some_and(|b| b.id == id) && self.sheet == Sheet::Books
+                    {
+                        self.studio.timeline = Some(rows);
+                    }
+                }
+                Update::Reading(id, docs) => {
+                    if self.book.as_ref().is_some_and(|b| b.id == id) {
+                        self.sheet = Sheet::Books;
+                        self.studio.reading = Some((id, docs));
+                    }
+                }
                 Update::Compared(diff) => {
                     if r.stamp == self.stamp() {
+                        self.studio.accepted.clear();
                         self.studio.comparison = Some((r.stamp, diff));
                     }
                 }
@@ -407,6 +467,9 @@ impl Writer {
                     self.saving = false;
                     self.first_dirty = Instant::now();
                     self.dirty.acknowledge(r.stamp, self.stamp());
+                    if !self.dirty.pending() {
+                        self.studio.saved = Some(Instant::now());
+                    }
                     if let Some(ch) = e.chapter
                         && let Some(b) = self.book.as_mut()
                         && self.catalog.active_book.as_ref() == Some(&e.path)
@@ -416,6 +479,7 @@ impl Writer {
                         c.title.clone_from(&e.title);
                     }
                     self.entry = Some(e);
+                    self.studio.timeline = None;
                     self.blocked = false;
                     self.error.clear();
                 }
@@ -427,11 +491,17 @@ impl Writer {
                     self.closing = false;
                 }
                 Update::Library(c, r) => {
+                    self.studio.insights = None;
                     self.studio.load_art(ctx, &c);
                     self.catalog = c;
                     self.records = r;
                 }
                 Update::OpenedBook(b) => {
+                    self.studio.timeline = None;
+                    self.studio.reading = None;
+                    self.studio.synopsis = None;
+                    self.studio.card = None;
+                    self.proof.reset();
                     self.loading = false;
                     self.book = Some(b);
                     self.fields.organize = false;
@@ -443,6 +513,10 @@ impl Writer {
                     self.send(Task::List);
                 }
                 Update::Manuscript(b) => {
+                    self.proof.reset();
+                    self.studio.timeline = None;
+                    self.studio.reading = None;
+                    self.studio.insights = None;
                     let changed = self.book.as_ref().is_none_or(|old| old.id != b.id);
                     if changed {
                         self.fields.selected.clear();
@@ -489,11 +563,11 @@ impl Writer {
         self.sheet = Sheet::None;
     }
     fn drive(&mut self, ctx: &Context) {
-        if self.busy != 0 {
+        if self.busy != self.background {
             return;
         }
         if std::mem::take(&mut self.recount)
-            && matches!(self.sheet, Sheet::Books | Sheet::Progress)
+            && matches!(self.sheet, Sheet::Books | Sheet::Progress | Sheet::Stats)
             && let Some(b) = &self.book
         {
             self.send(Task::ChapterCounts(b.id));
@@ -520,8 +594,16 @@ impl Writer {
             } else {
                 ctx.request_repaint_after(due);
             }
-        } else if leaving {
-            if self.last_edit.is_some() {
+        } else if leaving && self.background == 0 {
+            if !self.journal.pending.is_empty() {
+                if self.journal.failed {
+                    self.closing = false;
+                    self.next = None;
+                    self.error = "Hay actividad pendiente. Reintenta antes de salir.".into();
+                }
+                return;
+            }
+            if self.last_edit.is_some() && !matches!(self.next, Some(Task::ReadBook(_))) {
                 self.finish_record(None);
                 return;
             }
@@ -581,6 +663,25 @@ impl Writer {
         self.tick(&ctx);
         self.tick_timer(&ctx);
         self.update_writing_time(&ctx);
+        if self.last_edit.is_some()
+            && !self.session.running()
+            && !self.journal.failed
+            && self.busy == 0
+            && !self.closing
+            && self.next.is_none()
+            && !self.dirty.pending()
+            && self.last_edit.is_some_and(|t| t >= self.journal.checkpoint)
+        {
+            let due = Duration::from_secs(45).saturating_sub(self.journal.checkpoint.elapsed());
+            if due.is_zero() {
+                self.snapshot_activity();
+            } else {
+                ctx.request_repaint_after(due);
+            }
+        }
+        if self.view.workspace.reduced_motion {
+            ui.style_mut().animation_time = 0.;
+        }
         self.chrome(ui);
         self.side_notes(ui);
         egui::CentralPanel::default().frame(egui::Frame::NONE.fill(self.paper())).show(ui,|ui|{

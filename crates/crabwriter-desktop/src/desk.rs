@@ -276,10 +276,17 @@ impl Writer {
         }
         ui.scope_builder(egui::UiBuilder::new().max_rect(area), |ui| {
             egui::ScrollArea::vertical()
-                .id_salt(("desk", sheet as u8, self.fields.showing_books))
+                .id_salt((
+                    "desk",
+                    sheet as u8,
+                    self.fields.showing_books,
+                    self.studio.reading.is_some(),
+                ))
                 .auto_shrink([false, false])
                 .show(ui, |ui| {
-                    if let Some((_, start)) = self.studio.transition {
+                    if !self.view.workspace.reduced_motion
+                        && let Some((_, start)) = self.studio.transition
+                    {
                         let t = start.elapsed().as_secs_f32() / 0.12;
                         if t < 1.0 {
                             ui.multiply_opacity(0.7 + 0.3 * t);

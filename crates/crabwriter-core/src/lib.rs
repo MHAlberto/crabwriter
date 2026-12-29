@@ -219,8 +219,22 @@ impl Session {
     }
 }
 
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+#[serde(default)]
+pub struct SessionDetail {
+    pub sequence: u64,
+    pub start: Option<u32>,
+    pub end: Option<u32>,
+    pub removed: usize,
+    pub net: i64,
+    pub editing_seconds: u64,
+    pub pomodoros: usize,
+    pub scenes: std::collections::BTreeMap<usize, u64>,
+}
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct Record {
+    #[serde(default)]
+    pub detail: SessionDetail,
     #[serde(default)]
     pub hour: Option<u8>,
     pub id: Id,

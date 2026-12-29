@@ -122,11 +122,22 @@ impl Writer {
                 }
                 if r.clicked() {
                     self.view.dark = i == 3;
+                    self.view.workspace.night = false;
                     self.view.workspace.tint = if i == 3 { 0 } else { i as u8 };
                 }
             }
         });
         self.sample(ui);
+        if ui
+            .checkbox(
+                &mut self.view.workspace.night,
+                "Lectura nocturna · tinta suave",
+            )
+            .changed()
+            && self.view.workspace.night
+        {
+            self.view.dark = true;
+        }
         section(ui, "Tipografía");
         ui.horizontal_wrapped(|ui| {
             for (i, font) in theme::FAMILIES.iter().enumerate() {
@@ -207,6 +218,18 @@ impl Writer {
             "Inactividad",
             Slider::new(&mut self.view.idle, 5..=300).suffix(" s"),
         );
+        section(ui, "Movimiento y visibilidad");
+        ui.checkbox(
+            &mut self.view.workspace.quiet_header,
+            "Atenuar la cabecera al escribir",
+        );
+        ui.checkbox(
+            &mut self.view.workspace.reduced_motion,
+            "Reducir movimiento",
+        );
+        ui.add_enabled_ui(!self.view.workspace.reduced_motion, |ui| {
+            ui.checkbox(&mut self.view.workspace.cursor_blink, "Parpadeo del cursor");
+        });
         ui.checkbox(&mut self.view.pinned, "Fijar barra de formato");
         ui.checkbox(
             &mut self.view.hide_in_focus,

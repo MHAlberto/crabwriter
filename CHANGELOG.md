@@ -1,5 +1,15 @@
 # Historial
 
+## 0.3.6
+
+- **Revisiones** permite nombrar un final alternativo, protegerlo como favorito y compararlo en dos columnas con la hoja o con otra revisión. Frente a la hoja, acepta cambios o recupera un bloque. Ctrl+Z deshace la restauración del título y el cuerpo.
+- **Proyectos** reúne el historial del libro, la lectura continua de sus capítulos, las sinopsis, los estados de revisión y las fichas de personajes, relaciones, organizaciones, objetos y vocabulario. Divide escenas en el cursor y reordénalas con el ratón o con Subir y Bajar.
+- **Escritura** ofrece ayudas opcionales para continuar diálogos con Enter, usar «comillas» y separar palabras después de signos. Mayús+Enter evita la raya. En Ortografía puedes activar por separado ortografía, gramática y estilo. Las sugerencias de estilo son orientativas.
+- **Sesión** incluye un sprint sin descanso. Ctrl+Shift+W activa la escritura a ciegas y Esc revela el texto. En Apariencia puedes suavizar la tinta nocturna, atenuar la cabecera y reducir el movimiento.
+- **Estadísticas y Calendario** muestran el crecimiento neto, el tiempo estimado de edición, las semanas y meses comparados y los intervalos completados. Busca sesiones por título o fecha y exporta el alcance elegido a CSV. Consultar los informes conserva la sesión en curso.
+- Se separaron los trabajos de exportación y análisis del autoguardado. La actividad pendiente se conserva hasta que la base confirme la escritura.
+- La 0.3.6 respalda la base local y migra el perfil al esquema 8. Las versiones anteriores no pueden abrir el perfil migrado.
+
 ## 0.3.5
 
 - Reloj de escritura por documento con pausa automática y acceso desde la cabecera, Escritura y Ctrl+T.

@@ -122,6 +122,16 @@ pub enum Format {
 #[derive(Default, Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(default)]
 pub struct Preferences {
+    pub reduced_motion: bool,
+    pub dialogue: bool,
+    pub quotes: bool,
+    pub spacing: bool,
+    pub no_spelling: bool,
+    pub no_grammar: bool,
+    pub no_style: bool,
+    pub night: bool,
+    pub quiet_header: bool,
+    pub cursor_blink: bool,
     pub tint: u8,
     pub margin: u16,
     pub pages: bool,
@@ -170,6 +180,8 @@ pub struct Advice {
 pub struct Comparison {
     pub old: Document,
     pub revision: PathBuf,
+    pub target: Option<PathBuf>,
+    pub hunks: Vec<RevisionHunk>,
     pub words: WordDiff,
     pub changes: Vec<(char, String)>,
     pub inserted: usize,
@@ -181,6 +193,12 @@ pub struct WordDiff {
     pub removed: usize,
     pub excerpts: Vec<Vec<(char, String)>>,
     pub truncated: bool,
+}
+#[derive(Debug)]
+pub struct RevisionHunk {
+    pub current: std::ops::Range<usize>,
+    pub previous: String,
+    pub replacement: String,
 }
 pub struct Secret(pub String);
 impl std::fmt::Debug for Secret {
@@ -224,10 +242,25 @@ pub enum Task {
     Learn(String, Meaning),
     WordList,
     Backups,
-    Checkpoint(Document),
+    Checkpoint(Document, String),
+    PinRevision(PathBuf, bool),
+    ComparePair(PathBuf, PathBuf),
+    ReadBook(Id),
+    BookHistory(Id),
+    Csv(String),
+}
+impl Task {
+    pub fn background(&self) -> bool {
+        matches!(
+            self,
+            Self::Inspect(_) | Self::Export(..) | Self::ExportBook(..) | Self::Csv(_)
+        )
+    }
 }
 #[derive(Debug)]
 pub enum Update {
+    Reading(Id, Vec<Document>),
+    Recorded(Id, u64),
     Matches(String, Vec<Hit>, usize),
     Compared(Box<Comparison>),
     Loaded(Page),
@@ -242,6 +275,7 @@ pub enum Update {
     Dictionary(String, Vec<String>),
     Analysis(Analysis),
     Versions(Vec<PathBuf>),
+    BookHistory(Id, Vec<(Id, PathBuf)>),
 }
 #[derive(Debug, Default, Clone)]
 pub struct Analysis {
@@ -269,6 +303,8 @@ pub struct Request {
 }
 #[derive(Debug)]
 pub struct Reply {
+    pub background: bool,
+    pub activity: Option<(Id, u64)>,
     pub backup_failed: bool,
     pub stamp: Stamp,
     pub result: Result<Update, Problem>,

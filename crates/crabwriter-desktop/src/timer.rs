@@ -6,6 +6,7 @@ use egui::Ui;
 pub(super) struct Clock {
     pub until: Option<Instant>,
     pub rest: bool,
+    pub sprint: bool,
     pub previous_focus: bool,
     pub words: usize,
     pub summary: String,
@@ -34,6 +35,13 @@ impl Clock {
             .map(|left| (1. - left.as_secs_f32() / self.length.as_secs_f32().max(1.)).clamp(0., 1.))
     }
     fn phase(&self) -> &'static str {
+        if self.sprint {
+            return if self.paused.is_some() {
+                "Sprint en pausa"
+            } else {
+                "Sprint"
+            };
+        }
         match (self.rest, self.paused.is_some()) {
             (true, true) => "Descanso en pausa",
             (true, false) => "Descanso",
@@ -143,6 +151,14 @@ impl Writer {
             "Intervalo detenido"
         };
         let summary = format!("{label} · {words} palabras escritas");
+        if clock.sprint {
+            self.finish_record(None);
+            self.studio.clock.summary = summary.replace("Intervalo", "Sprint");
+            return;
+        }
+        if completed {
+            self.journal.pomodoros += 1;
+        }
         self.finish_record(None);
         clock.summary = summary;
         clock.rest = completed;
@@ -213,7 +229,15 @@ impl Writer {
             .interact(rect, id, egui::Sense::click())
             .on_hover_cursor(egui::CursorIcon::PointingHand);
         let hot = response.hovered() || response.has_focus();
-        let fade = ui.ctx().animate_bool_with_time(id, hot, 0.15);
+        let fade = ui.ctx().animate_bool_with_time(
+            id,
+            hot,
+            if self.view.workspace.reduced_motion {
+                0.
+            } else {
+                0.15
+            },
+        );
         let ink = desk::ink(ui);
         let color = if hot { ink } else { desk::muted(ui) };
         ui.painter()
@@ -350,6 +374,9 @@ impl Writer {
     fn pomodoro_panel(&mut self, ui: &mut Ui, now: Instant) {
         let clock = &self.studio.clock;
         if let Some(left) = clock.remaining(now) {
+            if !self.view.workspace.reduced_motion && clock.paused.is_none() {
+                ui.ctx().request_repaint_after(Duration::from_millis(150));
+            }
             ui.horizontal(|ui| {
                 let (r, _) = ui.allocate_exact_size(egui::vec2(68., 68.), egui::Sense::hover());
                 dial(ui, r.center(), 28., clock.progress(now), desk::ink(ui));
@@ -433,6 +460,13 @@ impl Writer {
                 .clicked()
             {
                 self.start_clock(ui.ctx());
+            }
+            if ui
+                .button("Sprint   ·   Solo escritura, sin descanso")
+                .clicked()
+            {
+                self.start_clock(ui.ctx());
+                self.studio.clock.sprint = true;
             }
         }
     }

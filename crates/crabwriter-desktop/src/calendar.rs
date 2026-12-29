@@ -59,6 +59,18 @@ impl Writer {
                 self.chosen_day = None;
             }
         });
+        if !self.view.workspace.reduced_motion {
+            let t = ui.ctx().animate_value_with_time(
+                ui.id().with("month"),
+                (self.month.year() as i32 * 12 + i32::from(self.month.month())) as f32,
+                0.16,
+            );
+            let distance = (t
+                - (self.month.year() as i32 * 12 + i32::from(self.month.month())) as f32)
+                .abs()
+                .min(1.);
+            ui.multiply_opacity(1. - 0.25 * distance);
+        }
         let month: Vec<_> = days
             .iter()
             .filter(|(d, _)| d.first_of_month() == self.month)
@@ -142,7 +154,11 @@ impl Writer {
                         let hover = ui.ctx().animate_bool_with_time(
                             res.id,
                             res.hovered() || res.has_focus(),
-                            0.12,
+                            if self.view.workspace.reduced_motion {
+                                0.
+                            } else {
+                                0.12
+                            },
                         );
                         let fill = if selected {
                             ink

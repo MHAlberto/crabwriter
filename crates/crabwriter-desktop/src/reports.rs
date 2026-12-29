@@ -222,7 +222,7 @@ impl Writer {
                 ui.selectable_value(&mut self.fields.scope, 2, "Proyecto abierto");
             }
         });
-        let documents = self.book_documents();
+
         if self.fields.scope == 1 {
             caption(
                 ui,
@@ -237,18 +237,9 @@ impl Writer {
         {
             caption(ui, &b.title);
         }
-        let mut records: Vec<_> = self
-            .records
-            .iter()
-            .filter(|r| match self.fields.scope {
-                1 => r.document == self.stamp().document,
-                2 => documents.contains_key(&r.document),
-                _ => true,
-            })
-            .cloned()
-            .collect();
-        records.sort_by_key(|r| r.date);
-        let stats = Summary::calculate(&records, today);
+        let insights = self.insights(today);
+        let records = &insights.records;
+        let stats = &insights.stats;
         let days = &stats.days;
         let daily = days.get(&today).copied().unwrap_or(0);
         if self.sheet == Sheet::Stats {
@@ -288,7 +279,8 @@ impl Writer {
                 self.chosen_day = Some(today);
                 self.action(ui.ctx(), Action::Progress);
             }
-            self.fortnight(ui, &stats, today);
+            self.fortnight(ui, stats, today);
+            self.details(ui, &insights);
             section(ui, "Ritmo de escritura");
             numbers(
                 ui,
@@ -333,7 +325,7 @@ impl Writer {
                     ),
                 );
             }
-            self.annual(ui, days, &records, today);
+            self.annual(ui, days, records, today);
             section(ui, "Origen del texto");
             numbers(
                 ui,
@@ -429,42 +421,6 @@ impl Writer {
                 }
             }
         }
-        section(ui, "Sesiones");
-        let mut shown = 0;
-        for r in records
-            .iter()
-            .rev()
-            .filter(|r| {
-                self.chosen_day
-                    .map_or_else(|| r.date.first_of_month() == self.month, |d| r.date == d)
-            })
-            .take(20)
-        {
-            shown += 1;
-            let name = self
-                .catalog
-                .entries
-                .iter()
-                .find(|e| e.id == r.document)
-                .map(|e| e.title.as_str())
-                .filter(|s| !s.is_empty())
-                .unwrap_or("Sin título");
-            ui.horizontal_wrapped(|ui| {
-                ui.label(r.date.strftime("%d/%m/%Y").to_string());
-                ui.label(RichText::new(name).font(theme::serif(16.)));
-                caption(
-                    ui,
-                    format!(
-                        "{} palabras   ·   {} activos de {}",
-                        number(r.written),
-                        period(r.active_seconds),
-                        period(r.seconds)
-                    ),
-                );
-            });
-        }
-        if shown == 0 {
-            caption(ui, "Sin sesiones registradas en este periodo.");
-        }
+        self.session_rows(ui, records);
     }
 }

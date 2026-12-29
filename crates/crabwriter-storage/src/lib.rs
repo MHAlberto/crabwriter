@@ -69,6 +69,8 @@ fn verify(path: &Path, expected: Hash) -> Result<String> {
     }
     Ok(now)
 }
+#[cfg(test)]
+thread_local! {static SIMULATE_FULL:std::cell::Cell<bool>=const{std::cell::Cell::new(false)};}
 fn atomic(path: &Path, text: &str, expected: Option<Hash>) -> Result<()> {
     if text.len() as u64 > MAX || text.contains('\0') {
         return Err(Error::Invalid("texto inválido o superior a 16 MiB"));
@@ -86,6 +88,10 @@ fn atomic(path: &Path, text: &str, expected: Option<Hash>) -> Result<()> {
     temp.as_file().sync_all()?;
     if let Some(expected) = expected {
         verify(path, expected)?;
+        #[cfg(test)]
+        if SIMULATE_FULL.replace(false) {
+            return Err(io::Error::from(io::ErrorKind::StorageFull).into());
+        }
         temp.persist(path).map_err(|e| e.error)?;
     } else {
         temp.persist_noclobber(path).map_err(|e| e.error)?;
@@ -325,7 +331,7 @@ impl Store {
             let original = books::body(&source, e.chapter)?;
             if original != text {
                 if !original.is_empty() {
-                    self.keep_revision(e.id, &original, false)?;
+                    self.keep_revision(e.id, &original, None)?;
                 }
                 digest = self.save_body(&e, &source, &text, expected)?;
             }
@@ -341,19 +347,58 @@ impl Store {
         Ok(e)
     }
     pub fn checkpoint(&self, doc: &Document) -> Result<()> {
+        self.named_checkpoint(doc, "")
+    }
+    pub fn named_checkpoint(&self, doc: &Document, label: &str) -> Result<()> {
         let (entry, _) = self
             .current
             .as_ref()
             .ok_or(Error::Invalid("sin documento"))?;
-        self.keep_revision(entry.id, &doc.markdown(), true)
+        self.keep_revision(entry.id, &doc.markdown(), Some(label))
     }
 
-    fn keep_revision(&self, id: Id, text: &str, manual: bool) -> Result<()> {
+    pub fn pin_revision(&self, path: &Path, pin: bool) -> Result<()> {
+        if !self.versions()?.iter().any(|p| p == path) {
+            return Err(Error::Invalid("revisión desconocida"));
+        }
+        let name = path
+            .file_name()
+            .and_then(|s| s.to_str())
+            .ok_or(Error::Invalid("nombre de revisión"))?;
+        if pin == name.ends_with(".pin.md") {
+            return Ok(());
+        }
+        let next = if pin {
+            path.with_extension("pin.md")
+        } else {
+            path.with_file_name(format!("{}.md", name.trim_end_matches(".pin.md")))
+        };
+        // El destino debe ser nuevo, incluso en caso de una colisión externa.
+        let snapshot = read(path)?;
+        create_file(&next, &snapshot)?;
+        verify(path, hash(&snapshot))?;
+        fs::remove_file(path)?;
+        Ok(())
+    }
+    fn keep_revision(&self, id: Id, text: &str, label: Option<&str>) -> Result<()> {
+        let manual = label.is_some();
+        let title: String = label
+            .unwrap_or_default()
+            .trim()
+            .chars()
+            .filter(|c| c.is_alphanumeric() || " _-".contains(*c))
+            .take(42)
+            .collect();
+        let title = if title.is_empty() {
+            title
+        } else {
+            format!("--{title}")
+        };
         let dir = self.backup_dir(id);
         fs::create_dir_all(&dir)?;
         let kind = if manual { "manual-" } else { "" };
         let name = format!(
-            "{}-{kind}{}.md",
+            "{}-{kind}{}{title}.md",
             jiff::Timestamp::now().strftime("%Y%m%d-%H%M%S%.3f"),
             Id::fresh().0
         );
@@ -363,6 +408,7 @@ impl Store {
         for p in self
             .versions()?
             .into_iter()
+            .filter(|p| !p.to_string_lossy().ends_with(".pin.md"))
             .filter(|p| {
                 p.file_name()
                     .is_some_and(|n| n.to_string_lossy().contains("-manual-"))
@@ -381,6 +427,9 @@ impl Store {
             .ok_or(Error::Invalid("sin documento"))?
             .0
             .id;
+        self.versions_of(id)
+    }
+    fn versions_of(&self, id: Id) -> Result<Vec<PathBuf>> {
         let dir = self.backup_dir(id);
         if !dir.try_exists()? {
             return Ok(vec![]);

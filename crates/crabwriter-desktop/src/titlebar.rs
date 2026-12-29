@@ -180,6 +180,30 @@ impl Writer {
                     }
                     ui.ctx().request_repaint_after(due);
                 }
+                if self.view.workspace.quiet_header
+                    && editing
+                    && self.error.is_empty()
+                    && !self.blocked
+                {
+                    let quiet = self.last_edit.is_some_and(|t| {
+                        t > self.header_interaction && t.elapsed() < Duration::from_secs(3)
+                    });
+                    if quiet {
+                        ui.ctx().request_repaint_after(
+                            Duration::from_secs(3).saturating_sub(self.changed.elapsed()),
+                        );
+                    }
+                    let fade = ui.ctx().animate_bool_with_time(
+                        ui.id().with("quiet_header"),
+                        quiet,
+                        if self.view.workspace.reduced_motion {
+                            0.
+                        } else {
+                            0.24
+                        },
+                    );
+                    ui.multiply_opacity(1. - fade * 0.45);
+                }
                 let w = row.width();
                 let compact = w < 590.;
                 let toggle = if ui.input(|i| i.viewport().maximized.unwrap_or(false)) {
@@ -417,7 +441,17 @@ impl Writer {
                 FontId::proportional(13.),
                 muted,
             );
-            p.circle_filled(saved.left_center() - vec2(9., 0.), 1.5, muted);
+            let radius = if !self.view.workspace.reduced_motion
+                && !self.dirty.pending()
+                && let Some(t) = self.studio.saved
+                && t.elapsed() < Duration::from_millis(450)
+            {
+                ui.ctx().request_repaint();
+                1.5 + 1.8 * (t.elapsed().as_secs_f32() * std::f32::consts::PI / 0.45).sin()
+            } else {
+                1.5
+            };
+            p.circle_filled(saved.left_center() - vec2(9., 0.), radius, muted);
             p.text(
                 saved.left_center() - vec2(18., 0.),
                 Align2::RIGHT_CENTER,

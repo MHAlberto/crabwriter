@@ -351,6 +351,27 @@ impl Store {
         }
         Ok(docs)
     }
+    pub fn book_history(&self, id: Id) -> Result<Vec<(Id, PathBuf)>> {
+        let (path, b, _) = self.book.as_ref().ok_or(Error::Invalid("sin libro"))?;
+        if id != b.id {
+            return Err(Error::Conflict);
+        }
+        let mut rows = vec![];
+        for ch in &b.chapters {
+            let p = self.chapter(ch.id)?;
+            let key = native(path).then_some(ch.id);
+            if let Some(e) = self
+                .catalog()
+                .entries
+                .iter()
+                .find(|e| e.path == p && e.chapter == key)
+            {
+                rows.extend(self.versions_of(e.id)?.into_iter().map(|v| (ch.id, v)));
+            }
+        }
+        rows.sort_unstable_by(|a, b| b.1.file_name().cmp(&a.1.file_name()));
+        Ok(rows)
+    }
     pub fn compile(&self, ids: &[Id]) -> Result<Vec<Document>> {
         Ok(self
             .texts(ids)?

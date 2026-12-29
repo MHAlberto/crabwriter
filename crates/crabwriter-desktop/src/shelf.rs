@@ -554,6 +554,9 @@ impl Writer {
             return;
         }
         let Some(b) = self.book.clone() else { return };
+        if self.book_reader(ui, &b) {
+            return;
+        }
         ui.horizontal_wrapped(|ui| {
             if ui.button("‹  Mis proyectos").clicked() {
                 self.fields.showing_books = true;
@@ -587,6 +590,7 @@ impl Writer {
                     .map(|ch| ch.id)
             })
             .or_else(|| b.chapters.first().map(|ch| ch.id));
+        self.novel_tools(ui, &b, selected);
         let counts: Vec<_> = b
             .chapters
             .iter()
@@ -767,7 +771,13 @@ impl Writer {
                     "{:02}     {}{}",
                     i + 1,
                     name,
-                    if ch.done { "    ·  Listo" } else { "" }
+                    if ch.done {
+                        "    ·  Listo"
+                    } else if novel::in_review(&b, ch.id) {
+                        "    ·  En revisión"
+                    } else {
+                        "    ·  Borrador"
+                    }
                 );
                 let button = egui::Button::new("")
                     .left_text(RichText::new(title).font(theme::serif(17.)))
@@ -844,6 +854,7 @@ impl Writer {
                 if ui.checkbox(&mut done, "Listo").changed() {
                     let mut next = b.clone();
                     next.chapters[i].done = done;
+                    self.studio.synopsis = None;
                     self.send(Task::UpdateBook(next));
                 }
             });

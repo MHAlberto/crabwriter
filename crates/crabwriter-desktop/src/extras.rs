@@ -81,6 +81,10 @@ impl Writer {
                         } else if meaning.is_none() {
                             caption(ui, "Sin entrada en el glosario local.");
                         }
+                        if let Some(opposites) = crabwriter_runtime::antonyms(&word) {
+                            caption(ui, "Antónimos");
+                            ui.label(opposites);
+                        }
                         if ui.button("Consultar en Vocabulario").clicked() {
                             self.set_selection(r);
                             self.action(ui.ctx(), Action::Review);
@@ -111,7 +115,7 @@ impl Writer {
                 number(a.tokens.saturating_sub(a.dialogue))
             ),
         );
-        section(ui, "Gramática y puntuación");
+        section(ui, "Gramática, puntuación y estilo");
         caption(
             ui,
             "Revisión orientativa de concordancia, signos, espacios y repeticiones. Decide según el contexto.",
@@ -133,6 +137,9 @@ impl Writer {
                 ui.horizontal_wrapped(|ui| {
                     if ui.button("Ver en el texto").clicked() {
                         chosen = Some(item.clone());
+                    }
+                    if item.rule.starts_with("Estilo") {
+                        return;
                     }
                     let fix = match item.replacement.as_str() {
                         "" => "Quitar repetición o espacio".to_owned(),

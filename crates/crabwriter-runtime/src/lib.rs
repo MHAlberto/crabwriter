@@ -11,12 +11,44 @@ use std::{
     sync::mpsc::{self, Receiver, SyncSender, TryRecvError},
 };
 
+type BackgroundJob = Box<dyn FnOnce() -> Result<Update, Problem> + Send>;
+type Packet = (crabwriter_core::Stamp, BackgroundJob);
+fn lane(
+    name: &str,
+    results: SyncSender<Reply>,
+    wake: std::sync::Arc<impl Fn() + Send + Sync + 'static>,
+) -> std::io::Result<(SyncSender<Packet>, JoinOnDrop)> {
+    let (sender, rx) = mpsc::sync_channel::<Packet>(2);
+    let handle = std::thread::Builder::new()
+        .name(name.into())
+        .spawn(move || {
+            while let Ok((stamp, job)) = rx.recv() {
+                if results
+                    .send(Reply {
+                        stamp,
+                        result: job(),
+                        activity: None,
+                        background: true,
+                        backup_failed: false,
+                    })
+                    .is_err()
+                {
+                    break;
+                }
+                wake();
+            }
+        })?;
+    Ok((sender, JoinOnDrop(Some(handle))))
+}
+
 pub struct Worker {
     tx: SyncSender<Request>,
     rx: Receiver<Reply>,
     // Rust suelta los campos en orden. Cerrar ambos canales antes de esperar
     // evita bloquear el hilo si estaba esperando trabajo o enviando una respuesta.
     _join: JoinOnDrop,
+    _analysis: JoinOnDrop,
+    _exports: JoinOnDrop,
 }
 struct JoinOnDrop(Option<std::thread::JoinHandle<()>>);
 impl Drop for JoinOnDrop {
@@ -27,16 +59,43 @@ impl Drop for JoinOnDrop {
     }
 }
 impl Worker {
-    pub fn spawn(root: Option<PathBuf>, wake: impl Fn() + Send + 'static) -> std::io::Result<Self> {
+    pub fn spawn(
+        root: Option<PathBuf>,
+        wake: impl Fn() + Send + Sync + 'static,
+    ) -> std::io::Result<Self> {
         let (tx, work) = mpsc::sync_channel::<Request>(4);
         let (results, rx) = mpsc::sync_channel(4);
+        let wake = std::sync::Arc::new(wake);
+        let (analysis, _analysis) = lane("crabwriter-analysis", results.clone(), wake.clone())?;
+        let (exports, _exports) = lane("crabwriter-export", results.clone(), wake.clone())?;
         let handle = std::thread::Builder::new()
             .name("crabwriter-io".into())
             .spawn(move || {
                 let mut store = root.map_or_else(Store::profile, Ok).and_then(Store::new);
                 while let Ok(req) = work.recv() {
                     let new_book_file = matches!(req.task, Task::SaveCw(_));
+                    let background = req.task.background();
+                    let activity = match &req.task {
+                        Task::Activity(r) => Some((r.id, r.detail.sequence)),
+                        _ => None,
+                    };
                     let result = match &mut store {
+                        Ok(s) if background => {
+                            let lane = if matches!(req.task, Task::Inspect(_)) {
+                                &analysis
+                            } else {
+                                &exports
+                            };
+                            match prepare(s, req.task) {
+                                Ok(job) => match lane.try_send((req.stamp, job)) {
+                                    Ok(()) => continue,
+                                    Err(_) => Err(Problem::Unavailable(
+                                        "Hay tareas pendientes. Inténtalo otra vez.".into(),
+                                    )),
+                                },
+                                Err(e) => Err(e),
+                            }
+                        }
                         Ok(s) => execute(s, req.task),
                         Err(e) => Err(Problem::Unavailable(e.to_string())),
                     };
@@ -51,6 +110,8 @@ impl Worker {
                     if results
                         .send(Reply {
                             backup_failed,
+                            background,
+                            activity,
                             stamp: req.stamp,
                             result,
                         })
@@ -65,6 +126,8 @@ impl Worker {
             tx,
             rx,
             _join: JoinOnDrop(Some(handle)),
+            _analysis,
+            _exports,
         })
     }
     pub fn submit(&self, r: Request) -> Result<(), Problem> {
@@ -111,6 +174,22 @@ fn cw_destination() -> Option<PathBuf> {
 }
 fn execute(store: &mut Store, t: Task) -> Result<Update, Problem> {
     Ok(match t {
+        Task::BookHistory(id) => Update::BookHistory(id, store.book_history(id)?),
+        Task::ReadBook(id) => {
+            if store.active().is_none_or(|b| b.id != id) {
+                return Err(Problem::Failure("Cambió el libro abierto".into()));
+            }
+            Update::Reading(id, store.compile(&[])?)
+        }
+        Task::PinRevision(path, pin) => {
+            store.pin_revision(&path, pin)?;
+            Update::Versions(store.versions()?)
+        }
+        Task::ComparePair(path, other) => {
+            let mut diff = store.compare(&path, store.revision(&other)?)?;
+            diff.target = Some(other);
+            Update::Compared(Box::new(diff))
+        }
         Task::Compare(p, doc) => Update::Compared(Box::new(store.compare(&p, doc)?)),
         Task::FindAll(query) => {
             let (hits, errors) = store.search_all(&query);
@@ -206,7 +285,7 @@ fn execute(store: &mut Store, t: Task) -> Result<Update, Problem> {
         }
         Task::Activity(r) => {
             store.record(&r)?;
-            Update::Done
+            Update::Recorded(r.id, r.detail.sequence)
         }
         Task::Label(..)
         | Task::Trash(_)
@@ -261,38 +340,11 @@ fn execute(store: &mut Store, t: Task) -> Result<Update, Problem> {
         Task::UpdateBook(b) => Update::Manuscript(store.update_book(b)?),
         Task::AddChapter(title) => Update::Manuscript(store.add_chapter(title)?),
         Task::OpenChapter(id) => Update::Loaded(store.open_chapter(id)?),
-        Task::Export(fmt, ..) | Task::ExportBook(fmt, ..) => {
-            let Some(p) = destination(fmt) else {
-                return Ok(Update::Cancelled);
-            };
-            if p.extension().is_some_and(|x| x.eq_ignore_ascii_case("cw")) {
-                return Err(Problem::Failure(
-                    "Para crear un .cw usa Guardar como .cw o Guardar copia .cw.".into(),
-                ));
-            }
-            let (docs, layout) = match t {
-                Task::Export(_, d, l) => (vec![d], l),
-                Task::ExportBook(_, ids, l) => (store.compile(&ids)?, l),
-                _ => unreachable!(),
-            };
-            match fmt {
-                Format::Pdf => pdf::compile(&output::render(&docs, fmt, &layout), &p)
-                    .map_err(|e| Problem::Failure(e.to_string()))?,
-                Format::Docx | Format::Epub => office::archive(&docs, &p, fmt == Format::Epub)
-                    .map_err(|e| Problem::Failure(e.to_string()))?,
-                _ => create_file(&p, &output::render(&docs, fmt, &layout))?,
-            }
-            Update::Exported(p)
-        }
+        Task::Export(..) | Task::ExportBook(..) | Task::Csv(_) | Task::Inspect(_) => unreachable!(),
         Task::Dictionary => Update::Dictionary(
             store.lexicon()?,
             store.catalog().vocabulary.keys().cloned().collect(),
         ),
-        Task::Inspect(text) => Update::Analysis(crabwriter_language::analyze(
-            &text,
-            store.catalog(),
-            &store.lexicon()?,
-        )),
         Task::Learn(term, meaning) => {
             store.learn(term, meaning)?;
             let (c, r) = store.list()?;
@@ -308,14 +360,14 @@ fn execute(store: &mut Store, t: Task) -> Result<Update, Problem> {
             store.import_lexicon(&p)?;
             Update::Done
         }
-        Task::Checkpoint(doc) => {
-            store.checkpoint(&doc)?;
+        Task::Checkpoint(doc, name) => {
+            store.named_checkpoint(&doc, &name)?;
             Update::Versions(store.versions()?)
         }
         Task::Backups => Update::Versions(store.versions()?),
     })
 }
-pub use crabwriter_language::{Issue, lexical, proofread};
+pub use crabwriter_language::{Issue, antonyms, lexical, proofread, proofread_levels};
 
 // Cada operación tiene su propio canal de una sola respuesta. Soltarlo cancela la entrega.
 pub struct Job<T>(Receiver<T>);
@@ -341,4 +393,56 @@ impl<T: Send + 'static> Job<T> {
             Err(_) => Err(Problem::Unavailable("La tarea se interrumpió.".into())),
         }
     }
+}
+fn prepare(store: &Store, t: Task) -> Result<BackgroundJob, Problem> {
+    let (fmt, docs, layout) = match t {
+        Task::Inspect(text) => {
+            let catalog = crabwriter_application::Catalog {
+                vocabulary: store.catalog().vocabulary.clone(),
+                ..Default::default()
+            };
+            let lexicon = store.lexicon()?;
+            return Ok(Box::new(move || {
+                Ok(Update::Analysis(crabwriter_language::analyze(
+                    &text, &catalog, &lexicon,
+                )))
+            }));
+        }
+        Task::Csv(text) => {
+            return Ok(Box::new(move || {
+                let Some(path) = rfd::FileDialog::new()
+                    .set_title("Exportar sesiones")
+                    .set_file_name("Sesiones.csv")
+                    .add_filter("CSV", &["csv"])
+                    .save_file()
+                else {
+                    return Ok(Update::Cancelled);
+                };
+                create_file(&path, &text)?;
+                Ok(Update::Exported(path))
+            }));
+        }
+        Task::Export(f, d, l) => (f, vec![d], l),
+        Task::ExportBook(f, ids, l) => (f, store.compile(&ids)?, l),
+        _ => unreachable!(),
+    };
+    Ok(Box::new(move || {
+        let Some(p) = destination(fmt) else {
+            return Ok(Update::Cancelled);
+        };
+        if p.extension().is_some_and(|x| x.eq_ignore_ascii_case("cw")) {
+            return Err(Problem::Failure(
+                "Para crear un .cw usa Guardar como .cw o Guardar copia .cw.".into(),
+            ));
+        }
+
+        match fmt {
+            Format::Pdf => pdf::compile(&output::render(&docs, fmt, &layout), &p)
+                .map_err(|e| Problem::Failure(e.to_string()))?,
+            Format::Docx | Format::Epub => office::archive(&docs, &p, fmt == Format::Epub)
+                .map_err(|e| Problem::Failure(e.to_string()))?,
+            _ => create_file(&p, &output::render(&docs, fmt, &layout))?,
+        }
+        Ok(Update::Exported(p))
+    }))
 }

@@ -271,6 +271,7 @@ pub fn suggestions(text: &str) -> Vec<Advice> {
         }
         offset += line.chars().count();
     }
+    out.extend(style_notes(text));
     out.sort_by_key(|a| a.range.start);
     out
 }
@@ -385,5 +386,138 @@ mod tests {
         );
         assert_eq!(dialogue_words("—Hola —dijo— amigo.\nVio «dos libros»."), 4);
         assert!(lexical("¡Casa!").is_some());
+    }
+}
+fn style_notes(text: &str) -> Vec<Advice> {
+    let mut notes = vec![];
+    let mut recent = std::collections::HashMap::new();
+    let mut tense = 0;
+    let mut length = 0;
+    let mut scalar = 0;
+    let mut last_end = 0;
+    let mut previous = String::new();
+    for (index, (pos, word)) in text.unicode_word_indices().enumerate() {
+        if notes.len() >= 200 {
+            break;
+        }
+        let gap = &text[last_end..pos];
+        if gap.contains(['.', '!', '?', '\n', '\u{fffc}']) {
+            length = 0;
+            tense = 0;
+            previous.clear();
+        }
+        scalar += gap.chars().count();
+        let start = scalar;
+        scalar += word.chars().count();
+        last_end = pos + word.len();
+        length += 1;
+        let key = word.to_lowercase();
+        let verb = match key.as_str() {
+            "camina" | "mira" | "dice" | "piensa" | "responde" | "pregunta" | "recuerda"
+            | "vuelve" => 1,
+            "caminó" | "miró" | "dijo" | "pensó" | "respondió" | "preguntó" | "recordó"
+            | "volvió" => 2,
+            _ => 0,
+        };
+        let repeat = key.len() >= 6
+            && key.len() <= 64
+            && !matches!(
+                key.as_str(),
+                "aunque" | "cuando" | "porque" | "mientras" | "después" | "siempre" | "también"
+            )
+            && recent
+                .insert(key.clone(), index)
+                .is_some_and(|last| (2..=10).contains(&(index - last)));
+        let rule = if length == 41 {
+            Some("Estilo · oración de más de 40 palabras")
+        } else if matches!(
+            (previous.as_str(), key.as_str()),
+            ("subir", "arriba")
+                | ("bajar", "abajo")
+                | ("entrar", "adentro")
+                | ("salir", "afuera")
+                | ("volver", "nuevamente")
+                | ("prever", "anticipadamente")
+        ) {
+            Some("Estilo · posible redundancia")
+        } else if matches!(
+            key.as_str(),
+            "literalmente" | "básicamente" | "realmente" | "simplemente"
+        ) && repeat
+        {
+            Some("Estilo · posible muletilla")
+        } else if verb != 0
+            && tense != 0
+            && tense != verb
+            && matches!(previous.as_str(), "y" | "pero" | "luego" | "después")
+        {
+            Some("Estilo · comprueba el cambio de tiempo verbal")
+        } else if repeat {
+            Some("Estilo · palabra cercana repetida")
+        } else {
+            None
+        };
+        if verb != 0 {
+            tense = verb;
+        }
+        if let Some(rule) = rule {
+            notes.push(Advice {
+                range: start..scalar,
+                rule,
+                replacement: word.into(),
+            });
+        }
+        if recent.len() > 2048 {
+            recent.retain(|_, v| index - *v <= 10);
+        }
+        previous = key;
+    }
+    notes
+}
+
+pub fn antonyms(word: &str) -> Option<&'static str> {
+    Some(match word.to_lowercase().as_str() {
+        "feliz" | "alegre" => "triste, infeliz",
+        "triste" => "alegre, feliz",
+        "rápido" => "lento, pausado",
+        "lento" => "veloz, rápido",
+        "grande" => "pequeño, diminuto",
+        "pequeño" => "grande, enorme",
+        "silencio" => "ruido, bullicio",
+        "ruido" => "silencio, quietud",
+        "luz" => "oscuridad, sombra",
+        "oscuridad" => "luz, claridad",
+        "miedo" => "valor, valentía",
+        "bonito" => "feo, desagradable",
+        "abrir" => "cerrar, clausurar",
+        "cerrar" => "abrir",
+        "entrar" => "salir",
+        "salir" => "entrar",
+        "recordar" => "olvidar",
+        "olvidar" => "recordar",
+        "día" => "noche",
+        "noche" => "día",
+        "cerca" => "lejos",
+        "lejos" => "cerca",
+        "alto" => "bajo",
+        "bajo" => "alto",
+        "antes" => "después",
+        "después" => "antes",
+        _ => return None,
+    })
+}
+#[test]
+fn narrative_warnings_have_scalar_offsets() {
+    let s = "nin\u{303}o mira y dijo. Subir arriba. Realmente es realmente breve.";
+    let a = style_notes(s);
+    assert_eq!(a.len(), 3);
+    for n in a {
+        assert_eq!(
+            s.chars()
+                .skip(n.range.start)
+                .take(n.range.len())
+                .collect::<String>(),
+            n.replacement
+        );
     }
 }

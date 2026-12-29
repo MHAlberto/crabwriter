@@ -50,6 +50,15 @@ pub fn proofread(
     extra: &[String],
     suggest: Option<usize>,
 ) -> Vec<Issue> {
+    proofread_levels(text, lexicon, extra, suggest, [true, true, true])
+}
+pub fn proofread_levels(
+    text: &str,
+    lexicon: &str,
+    extra: &[String],
+    suggest: Option<usize>,
+    levels: [bool; 3],
+) -> Vec<Issue> {
     let known: HashSet<_> = lexicon
         .lines()
         .chain(extra.iter().map(String::as_str))
@@ -61,6 +70,9 @@ pub fn proofread(
     let mut prev = 0;
     let masked = super::review::mask(text);
     for (byte, word) in masked.unicode_word_indices() {
+        if !levels[0] {
+            break;
+        }
         if word.len() > 64 || word.len() < 2 {
             continue;
         }
@@ -90,6 +102,10 @@ pub fn proofread(
     let mut start = 0;
     let mut contextual = vec![];
     for a in super::review::suggestions(&masked) {
+        let style = a.rule.starts_with("Estilo");
+        if !levels[if style { 2 } else { 1 }] {
+            continue;
+        }
         if a.range.start < start || a.range.is_empty() || a.range.len() > 65 {
             continue;
         }
@@ -106,7 +122,7 @@ pub fn proofread(
         let issue = Issue {
             word,
             range: a.range,
-            suggestions: vec![a.replacement],
+            suggestions: if style { vec![] } else { vec![a.replacement] },
             rule: Some(a.rule),
         };
         if !known.contains(&issue.omission().nfc().collect::<String>().to_lowercase()) {
@@ -236,4 +252,14 @@ mod tests {
             assert!(issue.suggestions.iter().any(|s| s == expected), "{issue:?}");
         }
     }
+}
+#[test]
+fn independent_review_levels() {
+    let s = "Subir arriba. Qwertzxy.";
+    let check = |levels| proofread_levels(s, "", &[], None, levels);
+    assert!(check([false; 3]).is_empty());
+    let style = check([false, false, true]);
+    assert_eq!(style.len(), 1);
+    assert!(style[0].suggestions.is_empty());
+    assert!(check([true, false, false]).iter().all(|w| w.rule.is_none()));
 }

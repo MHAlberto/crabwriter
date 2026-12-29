@@ -677,7 +677,7 @@ fn comparing_a_manual_snapshot_is_read_only_and_expires_on_edit()
     let mut app = Writer::new(&ctx, Some(dir.path().into()))?;
     wait(&mut app, &ctx);
     app.substitute("El nin\u{303}o duerme.");
-    app.send(Task::Checkpoint(app.snapshot().doc));
+    app.send(Task::Checkpoint(app.snapshot().doc, String::new()));
     wait(&mut app, &ctx);
     let path = app.versions.first().unwrap().clone();
     assert!(revisions::label(&path).contains("UTC"));
@@ -697,5 +697,107 @@ fn comparing_a_manual_snapshot_is_read_only_and_expires_on_edit()
     app.substitute(" ");
     wait(&mut app, &ctx);
     assert!(app.studio.comparison.is_none());
+    Ok(())
+}
+#[test]
+fn report_snapshots_share_a_session_and_require_latest_ack()
+-> Result<(), Box<dyn std::error::Error>> {
+    let dir = tempfile::tempdir()?;
+    let ctx = Context::default();
+    let mut app = Writer::new(&ctx, Some(dir.path().into()))?;
+    wait(&mut app, &ctx);
+    draw(&mut app, &ctx, vec![Event::Text("una ".into())]);
+    app.action(&ctx, Action::Stats);
+    let first = app.journal.pending.values().next().unwrap().clone();
+    wait(&mut app, &ctx);
+    assert!(app.journal.pending.is_empty());
+    app.dismiss();
+    draw(&mut app, &ctx, vec![Event::Text("más".into())]);
+    app.action(&ctx, Action::Progress);
+    app.acknowledge_activity(first.id, first.detail.sequence);
+    assert_eq!(app.journal.pending[&first.id].written, 2);
+    wait(&mut app, &ctx);
+    assert_eq!(app.records.len(), 1);
+    assert_eq!(app.records[0].written, 2);
+    app.action(&ctx, Action::Books);
+    wait(&mut app, &ctx);
+    assert_eq!(app.body.counts().written, 2);
+    assert_eq!(app.records.len(), 1);
+    Ok(())
+}
+#[test]
+fn blind_mode_escape_sprint_and_spanish_enter() -> Result<(), Box<dyn std::error::Error>> {
+    let dir = tempfile::tempdir()?;
+    let ctx = Context::default();
+    let mut app = Writer::new(&ctx, Some(dir.path().into()))?;
+    wait(&mut app, &ctx);
+    app.view.workspace.dialogue = true;
+    app.action(&ctx, Action::Blind);
+    draw(&mut app, &ctx, vec![Event::Text("—Sí".into())]);
+    draw(&mut app, &ctx, vec![key(Key::Enter)]);
+    draw(&mut app, &ctx, vec![key(Key::Escape)]);
+    assert!(!app.modes.blind);
+    assert_eq!(app.body.text(), "—Sí\n—");
+    app.start_clock(&ctx);
+    app.studio.clock.sprint = true;
+    app.end_clock(true);
+    assert!(app.studio.clock.until.is_none() && !app.studio.clock.rest);
+    assert!(app.studio.clock.summary.contains("Sprint"));
+    Ok(())
+}
+#[test]
+fn book_reader_and_revision_pair_preserve_current_edits() -> Result<(), Box<dyn std::error::Error>>
+{
+    let dir = tempfile::tempdir()?;
+    let ctx = Context::default();
+    let mut a = Writer::new(&ctx, Some(dir.path().into()))?;
+    wait(&mut a, &ctx);
+    a.send(Task::CreateBook("Prueba".into(), String::new(), 2000));
+    wait(&mut a, &ctx);
+    a.send(Task::AddChapter("Inicio".into()));
+    wait(&mut a, &ctx);
+    let b = a.book.clone().unwrap();
+    a.navigate(Task::OpenChapter(b.chapters[0].id));
+    wait(&mut a, &ctx);
+    for (label, text) in [("A", "uno"), ("B", "dos")] {
+        a.send(Task::Checkpoint(Document::parse(text), label.into()));
+        wait(&mut a, &ctx);
+    }
+    let rev = a.versions.clone();
+    a.substitute("nin\u{303}o\n***\nárea");
+    let pos = a.view.cursor;
+    a.send(Task::ComparePair(rev[0].clone(), rev[1].clone()));
+    wait(&mut a, &ctx);
+    let (_, d) = a.studio.comparison.as_ref().unwrap();
+    assert_eq!(d.target.as_ref(), Some(&rev[1]));
+    assert_eq!(d.hunks.len(), 1);
+    a.navigate(Task::ReadBook(b.id));
+    wait(&mut a, &ctx);
+    assert_eq!(a.studio.reading.as_ref().unwrap().1[0].body, a.body.text());
+    assert_eq!(a.view.cursor, pos);
+    assert!(a.last_edit.is_some());
+    a.dismiss();
+    a.action(&ctx, Action::Books);
+    a.send(Task::BookHistory(b.id));
+    wait(&mut a, &ctx);
+    assert!(a.studio.timeline.as_ref().unwrap().len() >= 2);
+    Ok(())
+}
+#[test]
+fn autosave_proceeds_while_background_task_pending() -> Result<(), Box<dyn std::error::Error>> {
+    let dir = tempfile::tempdir()?;
+    let ctx = Context::default();
+    let mut a = Writer::new(&ctx, Some(dir.path().into()))?;
+    wait(&mut a, &ctx);
+    a.substitute("borrador");
+    a.changed = Instant::now() - Duration::from_secs(2);
+    a.busy = 1;
+    a.background = 1;
+    a.drive(&ctx);
+    assert!(a.saving);
+    a.busy -= 1;
+    a.background = 0;
+    wait(&mut a, &ctx);
+    assert!(!a.dirty.pending());
     Ok(())
 }

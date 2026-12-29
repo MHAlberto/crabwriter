@@ -79,6 +79,8 @@ pub struct Counts {
     pub total: usize,
     pub retained: usize,
     pub written: usize,
+    pub removed: usize,
+    pub net: i64,
     pub pasted: usize,
     pub recovered: usize,
 }
@@ -93,18 +95,21 @@ struct Change {
 }
 #[derive(Default)]
 struct Group {
+    titles: Option<(String, String)>,
     edits: Vec<Change>,
     cost: usize,
 }
 #[derive(Default)]
 pub struct Buffer {
     text: String,
+    scalars: usize,
     marks: Vec<Origin>,
     counts: Counts,
     undo: VecDeque<Group>,
     redo: Vec<Group>,
     bytes: usize,
     group: bool,
+    editing: bool,
 }
 impl Buffer {
     pub fn new(text: String) -> Self {
@@ -114,6 +119,7 @@ impl Buffer {
                 total: words(&text),
                 ..Counts::default()
             },
+            scalars: text.chars().count(),
             text,
             marks,
             ..Self::default()
@@ -121,6 +127,9 @@ impl Buffer {
     }
     pub fn text(&self) -> &str {
         &self.text
+    }
+    pub fn last_was_edit(&self) -> bool {
+        self.editing
     }
     pub fn counts(&self) -> Counts {
         self.counts
@@ -165,6 +174,7 @@ impl Buffer {
     fn splice(&mut self, r: Range<usize>, s: &str, marks: &[Origin]) {
         let (total, typed) = self.local(r.clone());
         let start = r.start;
+        self.scalars = self.scalars - self.text[r.clone()].chars().count() + s.chars().count();
         self.text.replace_range(r.clone(), s);
         self.marks.splice(r, marks.iter().copied());
         let (new, retained) = self.local(start..start + s.len());
@@ -175,10 +185,29 @@ impl Buffer {
         if range.start > range.end {
             return false;
         }
-        let r = byte(&self.text, range.start)..byte(&self.text, range.end);
+        // La escritura continua al final no debe recorrer de nuevo todo el libro.
+        let at = |i: usize| {
+            if i >= self.scalars {
+                self.text.len()
+            } else if i > self.scalars / 2 {
+                self.text
+                    .char_indices()
+                    .nth_back(self.scalars - i - 1)
+                    .map_or(self.text.len(), |(p, _)| p)
+            } else {
+                byte(&self.text, i)
+            }
+        };
+        let start = at(range.start);
+        let r = start..if range.is_empty() {
+            start
+        } else {
+            at(range.end)
+        };
         if r.is_empty() && s.is_empty() {
             return false;
         }
+        self.editing = !r.is_empty() || r.end != self.text.len() || origin == Origin::Existing;
         let c = Change {
             start: r.start,
             removed: self.text[r.clone()].into(),
@@ -187,7 +216,10 @@ impl Buffer {
             after: vec![origin; s.len()],
         };
         let old = self.counts.retained;
+        let previous = self.counts.total;
         self.splice(r, s, &c.after);
+        self.counts.net += self.counts.total as i64 - previous as i64;
+        self.counts.removed += previous.saturating_sub(self.counts.total);
         if origin == Origin::Typed && !s.is_empty() {
             self.counts.written += self.counts.retained.saturating_sub(old);
         }
@@ -212,7 +244,36 @@ impl Buffer {
         }
         true
     }
+    pub fn restore(&mut self, text: &str, title: &mut String, new_title: String) {
+        self.boundary();
+        if !self.replace(0..self.text.chars().count(), text, Origin::Existing) {
+            self.redo.clear();
+            self.undo.push_back(Group::default());
+        }
+        self.undo.back_mut().unwrap().titles =
+            Some((std::mem::replace(title, new_title.clone()), new_title));
+        self.boundary();
+    }
+    pub fn history_with_title(&mut self, redo: bool, title: &mut String) -> Option<usize> {
+        let group = if redo {
+            self.redo.last()?
+        } else {
+            self.undo.back()?
+        };
+        if let Some((before, after)) = &group.titles {
+            let (expected, value) = if redo {
+                (before, after)
+            } else {
+                (after, before)
+            };
+            if title == expected {
+                title.clone_from(value);
+            }
+        }
+        self.history(redo)
+    }
     pub fn history(&mut self, redo: bool) -> Option<usize> {
+        let previous = self.counts.total;
         self.boundary();
         let old = self.counts.retained;
         let g = if redo {
@@ -236,8 +297,15 @@ impl Buffer {
             self.bytes -= g.cost;
             self.redo.push(g);
         }
+        self.counts.net += self.counts.total as i64 - previous as i64;
+        self.counts.removed += previous.saturating_sub(self.counts.total);
+        self.editing = true;
         self.counts.recovered += self.counts.retained.saturating_sub(old);
-        Some(scalar(&self.text, pos))
+        Some(if pos == self.text.len() {
+            self.scalars
+        } else {
+            scalar(&self.text, pos)
+        })
     }
 }
 
@@ -245,6 +313,16 @@ impl Buffer {
 mod tests {
     use super::*;
     use proptest::prelude::*;
+    #[test]
+    fn title_and_body_restore_together() {
+        let mut b = Buffer::new("nin\u{303}o".into());
+        let mut title = "Hoy".to_owned();
+        b.restore("Antes", &mut title, "Ayer".into());
+        b.history_with_title(false, &mut title);
+        assert_eq!((title.as_str(), b.text()), ("Hoy", "nin\u{303}o"));
+        b.history_with_title(true, &mut title);
+        assert_eq!((title.as_str(), b.text()), ("Ayer", "Antes"));
+    }
     #[test]
     fn spanish() {
         assert_eq!(words("¿Qué tal? ¡México, nin\u{303}o! — 2026"), 5);
@@ -285,6 +363,7 @@ mod tests {
         assert_eq!(b.counts().retained, 0);
     }
     fn check_counts(b: &Buffer) -> Result<(), TestCaseError> {
+        prop_assert_eq!(b.scalars, b.text.chars().count());
         let typed = b
             .text()
             .unicode_word_indices()
@@ -310,5 +389,28 @@ mod tests {
             while b.history(false).is_some(){ check_counts(&b)?; } prop_assert_eq!(b.text(),initial);
             while b.history(true).is_some(){ check_counts(&b)?; } prop_assert_eq!(b.text(),last);
         }
+    }
+}
+#[test]
+#[ignore = "medición sintética de textos largos"]
+fn long_manuscripts() {
+    for words in [100_000, 500_000] {
+        let input = "nin\u{303}o árbol voz luz día noche tinta mar hoja sol\n".repeat(words / 10);
+        let end = input.chars().count();
+        let start = std::time::Instant::now();
+        let mut b = Buffer::new(input);
+        assert_eq!(b.counts().total, words);
+        let init = start.elapsed();
+        let start = std::time::Instant::now();
+        for _ in 0..10 {
+            b.replace(end..end, "más", Origin::Typed);
+            assert_eq!(b.counts().total, words + 1);
+            b.history(false);
+        }
+        assert_eq!(b.counts().total, words);
+        eprintln!(
+            "{words} palabras, apertura {init:?}, 10 inserciones y deshacer {:?}",
+            start.elapsed()
+        );
     }
 }

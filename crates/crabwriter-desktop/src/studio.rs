@@ -13,7 +13,21 @@ pub(super) struct Studio {
     pub welcome: bool,
     pub tutorial: usize,
     pub found: Option<(String, Vec<Hit>, usize)>,
+    pub insights: Option<std::sync::Arc<insights::Insights>>,
+    pub session_search: String,
+    pub all_dates: bool,
+    pub session_page: usize,
     pub line_view: bool,
+    pub compare_base: Option<PathBuf>,
+    pub side_by_side: bool,
+    pub accepted: std::collections::HashSet<usize>,
+    pub revision_title: String,
+    pub opened: Option<Instant>,
+    pub saved: Option<Instant>,
+    pub timeline: Option<Vec<(Id, PathBuf)>>,
+    pub requested: Option<(Id, PathBuf)>,
+    pub synopsis: Option<(Id, crabwriter_core::Card)>,
+    pub reading: Option<(Id, Vec<Document>)>,
     pub comparison: Option<(Stamp, Box<Comparison>)>,
     pub trash: bool,
     pub label: Option<(Id, Labels)>,
@@ -29,13 +43,18 @@ pub(super) struct Studio {
     pub restoring: bool,
     pub year: i16,
     pub review_stamp: Option<Stamp>,
-    pub hour: i8,
 }
 impl Studio {
     pub fn clear_document(&mut self) {
         self.secret.clear();
         self.repeat.clear();
         self.comparison = None;
+        self.accepted.clear();
+        self.compare_base = None;
+        self.revision_title.clear();
+        self.reading = None;
+        self.timeline = None;
+        self.synopsis = None;
         self.found = None;
         self.voice = None;
         self.note.clear();
@@ -43,7 +62,6 @@ impl Studio {
         self.plan = None;
         self.card = None;
         self.label = None;
-        self.hour = jiff::Zoned::now().hour();
     }
     pub fn load_art(&mut self, ctx: &Context, c: &Catalog) {
         self.cover.clear();
@@ -90,7 +108,7 @@ impl Writer {
         title(ui, "Revisiones");
         caption(
             ui,
-            "Compara la hoja con un guardado anterior. Cada texto conserva 10 revisiones manuales y 30 automáticas.",
+            "Cada texto conserva 10 revisiones manuales y 30 automáticas, además de las favoritas.",
         );
         ui.collapsing("Respaldos automáticos en otra carpeta",|ui|{
             if let Some(dir)=&self.catalog.backup{
@@ -100,6 +118,11 @@ impl Writer {
             caption(ui,"Crea una copia adicional al guardar el documento, o el libro completo si editas un .cw. Actualiza una copia por archivo y sesión. Estas copias quedan sin cifrar. Revisa el espacio disponible.");
             if ui.add_enabled(!self.blocked && self.busy==0, egui::Button::new("Elegir carpeta y respaldar…")).clicked(){self.navigate(Task::Backup(true));}
         });
+        ui.add(
+            TextEdit::singleline(&mut self.studio.revision_title)
+                .hint_text("Nombre opcional · Final alternativo")
+                .char_limit(42),
+        );
         ui.horizontal_wrapped(|ui| {
             ui.add_enabled_ui(
                 self.entry.is_some()
@@ -109,7 +132,11 @@ impl Writer {
                 |ui| {
                     if primary(ui, "Guardar revisión") {
                         self.studio.comparison = None;
-                        self.send(Task::Checkpoint(self.snapshot().doc));
+                        self.studio.timeline = None;
+                        self.send(Task::Checkpoint(
+                            self.snapshot().doc,
+                            self.studio.revision_title.clone(),
+                        ));
                     }
                 },
             );
@@ -121,7 +148,27 @@ impl Writer {
         }
         if let Some((stamp, diff)) = &self.studio.comparison {
             if *stamp == self.stamp() {
-                revisions::show(ui, diff, &mut self.studio.line_view);
+                if let Some(other) = &diff.target {
+                    caption(ui, format!("Segunda versión · {}", revisions::label(other)));
+                }
+                let mut partial = None;
+                if ui
+                    .selectable_label(self.studio.side_by_side, "Comparar en dos columnas")
+                    .clicked()
+                {
+                    self.studio.side_by_side = !self.studio.side_by_side;
+                }
+                if self.studio.side_by_side {
+                    partial = revisions::columns(
+                        ui,
+                        diff,
+                        &mut self.studio.accepted,
+                        !self.modes.read && !self.blocked && self.busy == 0,
+                    );
+                } else {
+                    revisions::show(ui, diff, &mut self.studio.line_view);
+                }
+
                 let mut restore = false;
                 let mut copy = false;
                 ui.horizontal_wrapped(|ui| {
@@ -133,7 +180,23 @@ impl Writer {
                         .clicked();
                     copy = ui.button("Exportar revisión como Markdown…").clicked();
                 });
-                if copy {
+                if let Some(index) = partial {
+                    let h = &diff.hunks[index];
+                    let range = h.current.clone();
+                    let text = h.previous.clone();
+                    for picture in &diff.old.pictures {
+                        if text.contains(&picture.key)
+                            && !self.doc.pictures.iter().any(|p| p.key == picture.key)
+                        {
+                            self.doc.pictures.push(picture.clone());
+                        }
+                    }
+                    let path = diff.revision.clone();
+                    self.set_selection(range);
+                    self.substitute(&text);
+                    self.studio.comparison = None;
+                    self.send(Task::Compare(path, self.snapshot().doc));
+                } else if copy {
                     self.send(Task::Export(
                         Format::Markdown,
                         diff.old.clone(),
@@ -141,27 +204,58 @@ impl Writer {
                     ));
                 } else if restore {
                     let doc = diff.old.clone();
-                    let len = self.body.text().chars().count();
-                    self.set_selection(0..len);
+
                     for picture in doc.pictures {
                         if !self.doc.pictures.iter().any(|p| p.key == picture.key) {
                             self.doc.pictures.push(picture);
                         }
                     }
-                    self.substitute(&doc.body);
-                    if self.doc.title != doc.title {
-                        self.doc.title = doc.title;
-                        self.touch();
-                    }
+                    self.body.restore(&doc.body, &mut self.doc.title, doc.title);
+                    self.touch();
+                    self.set_selection(0..0);
                     self.dismiss();
-                    self.notice =
-                        "Revisión restaurada. Ctrl+Z deshace el cambio del cuerpo.".into();
+                    self.notice = "Revisión restaurada. Ctrl+Z deshace la restauración.".into();
                 }
             } else {
                 caption(ui, "El documento cambió. Elige de nuevo una revisión.");
             }
         }
         section(ui, "Historial del documento");
+        if let Some(path) = &self.studio.compare_base {
+            caption(
+                ui,
+                format!("Desde {} · elige otro guardado.", revisions::label(path)),
+            );
+            if ui.button("Comparar con la hoja actual").clicked() {
+                self.studio.compare_base = None;
+            }
+        } else if let Some((_, diff)) = &self.studio.comparison {
+            ui.horizontal_wrapped(|ui| {
+                if ui.button("Comparar con otra revisión").clicked() {
+                    self.studio.compare_base = Some(diff.revision.clone());
+                }
+            });
+        }
+        if let Some((_, diff)) = &self.studio.comparison {
+            let path = diff.revision.clone();
+            let pinned = path.to_string_lossy().ends_with(".pin.md");
+            if ui
+                .add_enabled(
+                    self.busy == 0,
+                    egui::Button::new(if pinned {
+                        "Quitar de favoritas"
+                    } else {
+                        "Proteger como favorita"
+                    }),
+                )
+                .clicked()
+            {
+                self.studio.compare_base = None;
+                self.studio.comparison = None;
+                self.studio.timeline = None;
+                self.send(Task::PinRevision(path, !pinned));
+            }
+        }
         let selected = self.studio.comparison.as_ref().map(|(_, d)| &d.revision);
         for path in &self.versions {
             let button = egui::Button::new("")
@@ -185,7 +279,11 @@ impl Writer {
                 .inner
                 .clicked()
             {
-                self.send(Task::Compare(path.clone(), self.snapshot().doc));
+                if let Some(base) = self.studio.compare_base.take() {
+                    self.send(Task::ComparePair(base, path.clone()));
+                } else {
+                    self.send(Task::Compare(path.clone(), self.snapshot().doc));
+                }
                 ui.scroll_to_cursor(Some(egui::Align::BOTTOM));
                 break;
             }
@@ -272,11 +370,22 @@ impl Writer {
             });
         });
         ui.collapsing(
-            format!("Fichas y línea del tiempo   ·   {}", b.cards.len()),
+            format!(
+                "Fichas y línea del tiempo   ·   {}",
+                b.cards.iter().filter(|c| c.kind < 7).count()
+            ),
             |ui| {
-                for (kind, name) in ["Personajes", "Escenarios", "Línea del tiempo"]
-                    .iter()
-                    .enumerate()
+                for (kind, name) in [
+                    "Personajes",
+                    "Escenarios",
+                    "Línea del tiempo",
+                    "Objetos",
+                    "Organizaciones",
+                    "Relaciones",
+                    "Diccionario del libro",
+                ]
+                .iter()
+                .enumerate()
                 {
                     section(ui, name);
                     let mut list = b
@@ -305,7 +414,11 @@ impl Writer {
                         .button(match kind {
                             0 => "+ Personaje",
                             1 => "+ Escenario",
-                            _ => "+ Acontecimiento",
+                            2 => "+ Acontecimiento",
+                            3 => "+ Objeto",
+                            4 => "+ Organización",
+                            5 => "+ Relación",
+                            _ => "+ Palabra",
                         })
                         .clicked()
                     {
@@ -321,6 +434,7 @@ impl Writer {
                 }
                 if let Some((id, index, card)) = &mut self.studio.card
                     && *id == b.id
+                    && index.is_none_or(|i| i < b.cards.len())
                 {
                     ui.separator();
                     if card.kind == 2 {
@@ -329,7 +443,25 @@ impl Writer {
                                 .hint_text("Fecha AAAA-MM-DD u orden 001, 002…"),
                         );
                     }
-                    ui.add(TextEdit::singleline(&mut card.name).hint_text("Nombre"));
+                    if card.kind == 5 {
+                        caption(
+                            ui,
+                            "Escribe ambos nombres y describe el vínculo en las notas.",
+                        );
+                    }
+                    if card.kind == 6 {
+                        caption(
+                            ui,
+                            "Las palabras de esta ficha se aceptarán solo en este libro.",
+                        );
+                    }
+                    ui.add(
+                        TextEdit::singleline(&mut card.name).hint_text(if card.kind == 5 {
+                            "Persona A y persona B"
+                        } else {
+                            "Nombre"
+                        }),
+                    );
                     ui.add(
                         TextEdit::multiline(&mut card.detail)
                             .hint_text("Notas de la ficha")
@@ -351,6 +483,15 @@ impl Writer {
                             } else {
                                 next.cards.push(card);
                             }
+                            self.send(Task::UpdateBook(next));
+                            self.studio.card = None;
+                        }
+                        if let Some(i) = index
+                            && self.busy == 0
+                            && ui.button("Quitar ficha").clicked()
+                        {
+                            let mut next = b.clone();
+                            next.cards.remove(i);
                             self.send(Task::UpdateBook(next));
                             self.studio.card = None;
                         }

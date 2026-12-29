@@ -105,6 +105,12 @@ impl eframe::App for Walk {
             "cambios-lineas",
             "tiempo-libro",
             "tiempo-capitulos",
+            "columnas",
+            "lectura-libro",
+            "nocturno",
+            "a-ciegas",
+            "historial-libro",
+            "sprint",
         ];
         if self.step >= names.len() {
             self.app.allow_close = true;
@@ -118,6 +124,12 @@ impl eframe::App for Walk {
                     _ => None,
                 })
             }) {
+                assert!(image.width() >= 320 && image.height() >= 240);
+                let (min, max) = image
+                    .pixels
+                    .iter()
+                    .fold((255u8, 0u8), |(lo, hi), p| (lo.min(p.r()), hi.max(p.r())));
+                assert!(max - min > 48, "captura vacía {}", names[self.step]);
                 let path = format!("artifacts/{}.png", names[self.step]);
                 let bytes: Vec<_> = image.pixels.iter().flat_map(|p| p.to_array()).collect();
                 image::save_buffer(
@@ -419,7 +431,7 @@ impl eframe::App for Walk {
                 }
                 69 => {
                     a.action(&ctx, Action::Versions);
-                    a.send(Task::Checkpoint(a.snapshot().doc));
+                    a.send(Task::Checkpoint(a.snapshot().doc, "Primera versión".into()));
                 }
                 70 => {
                     let path = a
@@ -451,6 +463,29 @@ impl eframe::App for Walk {
                 73 => {
                     a.view.dark = false;
                     a.action(&ctx, Action::Books);
+                }
+                74 => {
+                    a.sheet = Sheet::Versions;
+                    a.studio.side_by_side = true;
+                    a.studio.line_view = false;
+                }
+                75 => {
+                    a.navigate(Task::ReadBook(a.book.as_ref().unwrap().id));
+                }
+                76 => {
+                    a.dismiss();
+                    a.view.dark = true;
+                    a.view.workspace.night = true;
+                }
+                77 => a.action(&ctx, Action::Blind),
+                78 => {
+                    a.action(&ctx, Action::Books);
+                    a.send(Task::BookHistory(a.book.as_ref().unwrap().id));
+                }
+                79 => {
+                    a.start_clock(&ctx);
+                    a.studio.clock.sprint = true;
+                    a.action(&ctx, Action::Time);
                 }
                 _ => (),
             }

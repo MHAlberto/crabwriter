@@ -1,10 +1,22 @@
-# CrabWriter en 28 capturas
+# CrabWriter en 32 capturas
 
 [Volver a la portada](../README.md) · [Descargar](https://mhalberto.github.io/crabwriter/#descargas) · [Proyecto de ejemplo](../examples/Mi%20primer%20libro.cw)
 
-Un recorrido por CrabWriter 0.3 y 0.3.5 en Windows. Las capturas muestran «La casa del viento» en un perfil de prueba. Selecciona cualquier imagen para verla a tamaño completo.
+Un recorrido por CrabWriter 0.3, 0.3.5 y 0.3.6 en Windows. Las capturas muestran «La casa del viento» en un perfil de prueba. Selecciona cualquier imagen para verla a tamaño completo.
 
-## Tiempo de escritura en la 0.3.5
+## Reescritura y lectura en la 0.3.6
+
+El historial reúne las revisiones locales de todos los capítulos. Selecciona una para compararla con el borrador. En la vista de dos columnas puedes recuperar solo el párrafo que prefieras.
+
+| Comparación por bloques | Historial del libro |
+| --- | --- |
+| ![Antes y después del mismo párrafo](screenshots/columnas.png) | ![Revisiones de los capítulos del libro](screenshots/historial-libro.png) |
+
+| Lectura continua | Sprint sin descanso |
+| --- | --- |
+| ![Capítulos seguidos en el orden del proyecto](screenshots/lectura-libro.png) | ![Tiempo restante en el sprint](screenshots/sprint.png) |
+
+## Tiempo de escritura
 
 El reloj de la cabecera abre la sesión de este capítulo. Los tiempos de estas capturas se simularon en el perfil temporal del recorrido.
 

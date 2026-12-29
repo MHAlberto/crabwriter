@@ -1,6 +1,8 @@
 # Ruta de mejoras de CrabWriter
 
-**0.3.5** · Versión estable para Windows, Linux y macOS. Las fases siguientes se ordenan por riesgo para el manuscrito y por frecuencia de uso. No tienen fechas comprometidas.
+**0.3.6** · Versión estable para Windows, Linux y macOS. Las fases siguientes se ordenan por riesgo para el manuscrito y por frecuencia de uso. No tienen fechas comprometidas.
+
+La [versión 0.3.6](adr/0016-sesiones-y-novela.md) incorpora escenas, sinopsis, ayudas opcionales para escribir en español, comparación parcial y tiempos de redacción y edición. Queda por evaluar la precisión de los avisos con distintos estilos narrativos y el seguimiento de escenas cuando cambian de posición.
 
 El [reloj por documento](adr/0014-tiempo.md) ya permite distinguir el tiempo activo del intervalo de concentración. La siguiente comprobación es medir el costo de los repintados con manuscritos extensos y validar los cambios de foco en los tres escritorios.
 
@@ -12,7 +14,7 @@ El [análisis de la 0.3](ESCRITURA-03.md) compara el editor con Writer, Typora, 
 
 1. **Ventana.** En Windows, prueba el título, el menú, Aa, el contador y los controles de ventana desde la misma fila. Arrastra el espacio vacío y haz doble clic para restaurar. La [cabecera](CABECERA.md) reduce el panel de 82 a 48 puntos y reemplaza el marco exterior. Linux y macOS conservan sus controles nativos.
 2. **Concentración.** Activa la ocultación automática en Apariencia y después el foco en Escritura. Espera tres segundos y recupera la cabecera con Tab. La barra de formato se fija con Ctrl+Shift+K. [Comparación con Poe](POE_WRITER.md).
-3. **Protección.** Al actualizar desde los esquemas 0 a 6 se respalda la base antes de la transacción. El cierre espera a que se libere el perfil. Un conflicto permite preservar los cambios en una copia. [Cómo recuperar el perfil](STORAGE.md).
+3. **Protección.** Al actualizar desde los esquemas 0 a 7 se respalda la base antes de la transacción. El cierre espera a que se libere el perfil. Un conflicto permite preservar los cambios en una copia. [Cómo recuperar el perfil](STORAGE.md).
 4. **Libros.** Organiza capítulos, consulta la extensión y elige cuáles exportar. El recuento se reutiliza si la huella del contenido coincide. Todavía se lee el archivo para verificarlo. Una prueba cubre 100 capítulos, un cambio externo de la misma longitud y una exportación parcial tras reordenar.
 5. **Actividad.** Abre el calendario con el contador. Fija metas diaria y semanal en Todo y filtra por fecha, documento o proyecto abierto. La actividad ordinaria se divide a medianoche. Un compromiso se atribuye al día en que termina.
 6. **Distribución.** Cada plataforma tiene instalador, alternativa portátil y descargador de consola con verificación SHA-256. La [web](https://mhalberto.github.io/crabwriter/) muestra los tamaños publicados y capturas reales de la aplicación.

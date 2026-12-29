@@ -16,7 +16,7 @@ pub(super) fn open(root: &Path) -> Result<Database> {
         }
     };
     if let Some(version) = previous.as_deref()
-        && matches!(version, "0" | "1" | "2" | "3" | "4" | "5" | "6")
+        && matches!(version, "0" | "1" | "2" | "3" | "4" | "5" | "6" | "7")
     {
         // El bloqueo exclusivo del perfil se mantiene durante la copia y la reapertura.
         drop(db);
@@ -39,11 +39,11 @@ pub(super) fn initialize(db: &Database) -> Result<Catalog> {
         let mut t = w.open_table(META).map_err(data)?;
         let schema = t.get("schema").map_err(data)?.map(|s| s.value().to_owned());
         match schema.as_deref() {
-            None | Some("0" | "1" | "2" | "3" | "4" | "5" | "6") => {
+            None | Some("0" | "1" | "2" | "3" | "4" | "5" | "6" | "7") => {
                 w.open_table(SESSIONS).map_err(data)?;
-                t.insert("schema", "7").map_err(data)?;
+                t.insert("schema", "8").map_err(data)?;
             }
-            Some("7") => (),
+            Some("8") => (),
             _ => return Err(Error::Invalid("versión de perfil desconocida")),
         }
         match t.get("catalog").map_err(data)? {
@@ -97,7 +97,15 @@ impl Store {
         {
             let mut t = w.open_table(SESSIONS).map_err(data)?;
             let key = r.id.0.to_string();
-            if t.get(key.as_str()).map_err(data)?.is_none() {
+            let prior = t
+                .get(key.as_str())
+                .map_err(data)?
+                .map(|s| serde_json::from_str::<Record>(s.value()))
+                .transpose()
+                .map_err(data)?;
+            if prior.is_none_or(|old| {
+                old.document == r.document && old.detail.sequence < r.detail.sequence
+            }) {
                 let json = serde_json::to_string(r).map_err(data)?;
                 t.insert(key.as_str(), json.as_str()).map_err(data)?;
             }

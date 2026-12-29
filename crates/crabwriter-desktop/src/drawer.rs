@@ -73,6 +73,19 @@ impl Writer {
     pub(super) fn tools(&mut self, ui: &mut Ui) {
         self.row(ui, Time, self.studio.clock.until.is_some());
         self.clock_controls(ui);
+        ui.collapsing("Asistencia al escribir en español", |ui| {
+            let p = &mut self.view.workspace;
+            ui.checkbox(
+                &mut p.dialogue,
+                "Continuar el diálogo con otra raya al pulsar Enter",
+            );
+            ui.checkbox(&mut p.quotes, "Convertir comillas rectas en « »");
+            ui.checkbox(&mut p.spacing, "Separar las palabras después de signos");
+            desk::caption(
+                ui,
+                "Mayús+Enter sale del diálogo. El pegado se conserva tal cual.",
+            );
+        });
         ui.add_enabled_ui(self.entry.is_some() && !self.modes.read && !self.composing, |ui| {
             self.row(ui, PastePicture, false);
             desk::caption(ui,"Copia una captura y pégala en la hoja. Puedes editar su descripción entre los primeros corchetes.");
@@ -95,6 +108,7 @@ impl Writer {
             (Speak, self.studio.voice.is_some()),
             (Notes, self.studio.notes),
             (Draft, m.draft),
+            (Blind, m.blind),
             (Styled, m.styled),
             (Pin, self.view.pinned),
             (Goal, false),

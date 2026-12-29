@@ -1,6 +1,6 @@
 use super::*;
 use crabwriter_application::SpellMode;
-use crabwriter_runtime::{Issue, Job, proofread};
+use crabwriter_runtime::{Issue, Job, proofread_levels};
 use egui::Ui;
 use std::sync::Arc;
 
@@ -46,6 +46,7 @@ impl Writer {
     fn auto_spell(&self) -> bool {
         !self.session.running()
             && !self.modes.draft
+            && !self.modes.blind
             && !self.composing
             && match self.view.spelling {
                 SpellMode::AfterFocus => !self.modes.focus,
@@ -114,7 +115,21 @@ impl Writer {
             return;
         };
         let group = manual.then_some(self.proof.page);
-        let ignored = self.proof.ignored.clone();
+        let mut ignored = self.proof.ignored.clone();
+        let prefs = &self.view.workspace;
+        let levels = [!prefs.no_spelling, !prefs.no_grammar, !prefs.no_style];
+        if let Some(book) = &self.book
+            && self
+                .entry
+                .as_ref()
+                .is_some_and(|e| self.book_documents().contains_key(&e.id))
+        {
+            for card in &book.cards {
+                if matches!(card.kind, 0 | 1 | 3 | 4 | 6) {
+                    ignored.extend(card.name.split_whitespace().map(str::to_owned));
+                }
+            }
+        }
         let text = self.body.text().to_owned();
         let wake = ctx.clone();
         match Job::start(
@@ -124,7 +139,7 @@ impl Writer {
                 (
                     stamp,
                     group,
-                    proofread(&text, &dict.0, &words, group.map(|i| i * 32)),
+                    proofread_levels(&text, &dict.0, &words, group.map(|i| i * 32), levels),
                 )
             },
             move || wake.request_repaint(),
@@ -137,6 +152,22 @@ impl Writer {
         }
     }
     pub(super) fn spell_options(&mut self, ui: &mut Ui) {
+        desk::section(ui, "Qué revisar");
+        let p = &mut self.view.workspace;
+        ui.horizontal_wrapped(|ui| {
+            for (off, label) in [
+                (&mut p.no_spelling, "Ortografía"),
+                (&mut p.no_grammar, "Gramática"),
+                (&mut p.no_style, "Estilo"),
+            ] {
+                let mut enabled = !*off;
+                if ui.checkbox(&mut enabled, label).changed() {
+                    *off = !enabled;
+                    self.proof.invalidate();
+                    self.proof.page = 0;
+                }
+            }
+        });
         desk::section(ui, "Cuándo revisar");
         preferences::options(
             ui,

@@ -6,17 +6,41 @@ use std::collections::HashMap;
 pub(super) struct WritingTime {
     history: HashMap<Id, (Duration, usize)>,
     active: Duration,
+    pub scene: usize,
+    scenes: std::collections::BTreeMap<usize, Duration>,
+    review: Duration,
+    pub editing: bool,
     since: Option<Instant>,
 }
 
 impl WritingTime {
-    fn elapsed(&self, now: Instant, idle: Duration) -> Duration {
+    pub fn editing_time(&self, now: Instant, idle: Duration) -> Duration {
+        if self.editing {
+            self.review + self.elapsed(now, idle).saturating_sub(self.active)
+        } else {
+            self.review
+        }
+    }
+    pub fn elapsed(&self, now: Instant, idle: Duration) -> Duration {
         self.active
             + self.since.map_or(Duration::ZERO, |start| {
                 now.saturating_duration_since(start).min(idle)
             })
     }
+    pub fn scenes(&self, now: Instant, idle: Duration) -> std::collections::BTreeMap<usize, u64> {
+        let mut v = self.scenes.clone();
+        *v.entry(self.scene).or_default() += self.elapsed(now, idle).saturating_sub(self.active);
+        v.into_iter()
+            .filter_map(|(i, t)| (t.as_secs() > 0).then_some((i, t.as_secs())))
+            .collect()
+    }
     fn pause(&mut self, now: Instant, idle: Duration) {
+        if self.since.is_none() {
+            return;
+        }
+        let delta = self.elapsed(now, idle).saturating_sub(self.active);
+        *self.scenes.entry(self.scene).or_default() += delta;
+        self.review = self.editing_time(now, idle);
         self.active = self.elapsed(now, idle);
         self.since = None;
     }
@@ -33,6 +57,9 @@ impl WritingTime {
         let total = self.history.entry(id).or_default();
         total.0 += self.active;
         total.1 += words;
+        self.scenes.clear();
+        self.review = Duration::ZERO;
+        self.editing = false;
         std::mem::take(&mut self.active).as_secs()
     }
     fn totals(&self, id: Id, words: usize, now: Instant, idle: Duration) -> (Duration, usize) {

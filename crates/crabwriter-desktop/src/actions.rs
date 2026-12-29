@@ -40,6 +40,7 @@ pub(super) enum Action {
     Night,
     Read,
     Draft,
+    Blind,
     Styled,
     Review,
     Progress,
@@ -135,6 +136,7 @@ pub(super) const COMMANDS: &[(Action, &str, &str)] = &[
     (Typewriter, "Máquina de escribir", "+T"),
     (Read, "Lectura", "+R"),
     (Draft, "Borrador", "+A"),
+    (Blind, "Escritura a ciegas", "+W"),
     (Night, "Tema oscuro", "+N"),
     (Full, "Pantalla completa", "F11"),
     (Time, "Tiempo de escritura", "T"),
@@ -315,6 +317,7 @@ impl Writer {
         }
     }
     pub(super) fn dismiss(&mut self) {
+        self.studio.reading = None;
         if self.session.phase() == Phase::Configuring
             || self.session.phase() == Phase::ExitConfirmation
         {
@@ -329,6 +332,10 @@ impl Writer {
     pub(super) fn action(&mut self, ctx: &Context, a: Action) {
         if self.session.running() && a != Save && !a.edits_body() {
             return;
+        }
+        self.studio.reading = None;
+        if a != Blind && a != Save {
+            self.modes.blind = false;
         }
         self.studio.lookup = None;
         self.fields.capture = None;
@@ -350,6 +357,9 @@ impl Writer {
                 self.notice = "Espera a que termine la operación para crear el proyecto.".into()
             }
             Save | Copy if self.entry.is_some() && !self.saving && !self.composing => {
+                if a == Copy {
+                    self.finish_record(None);
+                }
                 let snap = self.snapshot();
                 self.send(if a == Copy {
                     Task::SaveAs(snap)
@@ -358,7 +368,7 @@ impl Writer {
                 });
             }
             Undo | Redo if !self.modes.read => {
-                if let Some(i) = self.body.history(a == Redo) {
+                if let Some(i) = self.body.history_with_title(a == Redo, &mut self.doc.title) {
                     self.set_selection(i..i);
                     self.touch();
                 }
@@ -403,11 +413,11 @@ impl Writer {
             Palette => self.sheet = Sheet::Palette,
             Settings => self.sheet = Sheet::Settings,
             Library | Progress | Books | Stats => {
-                if matches!(a, Books | Progress) && self.book.is_some() {
+                if matches!(a, Books | Progress | Stats) && self.book.is_some() {
                     self.recount = true;
                 }
                 if matches!(a, Progress | Stats | Books) {
-                    self.finish_record(None);
+                    self.snapshot_activity();
                 }
                 self.sheet = match a {
                     Library => Sheet::Library,
@@ -446,8 +456,13 @@ impl Writer {
             Night => {
                 self.view.workspace.tint = 0;
                 self.view.dark = !self.view.dark;
+                self.view.workspace.night = false;
             }
             Read => self.modes.read = !self.modes.read,
+            Blind => {
+                self.modes.blind = !self.modes.blind;
+                self.modes.read = false;
+            }
             Draft => self.modes.draft = !self.modes.draft,
             Styled => self.modes.styled = !self.modes.styled,
             _ => (),

@@ -80,6 +80,7 @@ fn activity_is_idempotent() -> Result<()> {
     let dir = tempfile::tempdir()?;
     let s = Store::new(dir.path().into())?;
     let r = Record {
+        detail: Default::default(),
         hour: None,
         id: Id::fresh(),
         document: Id::fresh(),
@@ -708,5 +709,106 @@ fn manual_revision_compares_unicode_words_without_changing_the_saved_text() -> R
     }
     assert_eq!(s.versions()?.len(), 31);
     assert_eq!(s.revision(&path)?, old);
+    Ok(())
+}
+#[test]
+fn schema_seven_preserves_activity_and_retries_are_monotonic() -> Result<()> {
+    let dir = tempfile::tempdir()?;
+    let mut s = Store::new(dir.path().into())?;
+    let page = s.blank()?;
+    let id = Id::fresh();
+    let r = Record {
+        detail: Default::default(),
+        hour: Some(10),
+        id,
+        document: page.entry.id,
+        date: jiff::Zoned::now().date(),
+        seconds: 10,
+        active_seconds: 8,
+        retained: 1,
+        written: 1,
+        pasted: 0,
+        recovered: 0,
+        commitment: None,
+    };
+    let mut old = serde_json::to_value(&r).map_err(data)?;
+    old.as_object_mut().unwrap().remove("detail");
+    let w = s.db.begin_write().map_err(data)?;
+    w.open_table(redb::TableDefinition::<&str, &str>::new("meta"))
+        .map_err(data)?
+        .insert("schema", "7")
+        .map_err(data)?;
+    w.open_table(redb::TableDefinition::<&str, &str>::new("sessions"))
+        .map_err(data)?
+        .insert(id.0.to_string().as_str(), old.to_string().as_str())
+        .map_err(data)?;
+    w.commit().map_err(data)?;
+    drop(s);
+    let s = Store::new(dir.path().into())?;
+    assert!(
+        fs::read_dir(dir.path().join("backups"))?
+            .flatten()
+            .any(|e| e.file_name().to_string_lossy().starts_with("activity-v7-"))
+    );
+    assert_eq!(s.list()?.1[0].detail.sequence, 0);
+    let mut next = r.clone();
+    next.detail.sequence = 2;
+    next.written = 5;
+    s.record(&next)?;
+    s.record(&r)?;
+    s.record(&next)?;
+    let records = s.list()?.1;
+    assert_eq!((records.len(), records[0].written), (1, 5));
+    Ok(())
+}
+#[test]
+fn storage_full_keeps_original_and_recovers_on_restart() -> Result<()> {
+    let dir = tempfile::tempdir()?;
+    let mut s = Store::new(dir.path().into())?;
+    let path = s.resume()?.entry.path;
+    s.save(snapshot("Original"), None)?;
+    SIMULATE_FULL.set(true);
+    assert!(
+        matches!(s.save(snapshot("Edición"),None),Err(Error::Io(e)) if e.kind()==io::ErrorKind::StorageFull)
+    );
+    assert_eq!(read(&path)?, "Original");
+    drop(s);
+    let mut s = Store::new(dir.path().into())?;
+    let p = s.resume()?;
+    assert!(p.recovered);
+    assert_eq!(p.doc.body, "Edición");
+    assert_eq!(read(&path)?, "Original");
+    Ok(())
+}
+#[test]
+fn named_revision_survives_rotation_and_has_scalar_hunks() -> Result<()> {
+    let dir = tempfile::tempdir()?;
+    let mut s = Store::new(dir.path().into())?;
+    s.blank()?;
+    s.save_cw(snapshot("Base"), dir.path().join("prueba.cw"))?;
+    let old = Document::parse("nin\u{303}o\nsí\nfin");
+    s.named_checkpoint(&old, "Final / alternativo")?;
+    let rev = s.versions()?.remove(0);
+    s.pin_revision(&rev, true)?;
+    let pin = s.versions()?.remove(0);
+    for i in 0..13 {
+        s.checkpoint(&Document::parse(&i.to_string()))?;
+    }
+    let history = s.book_history(s.active().unwrap().id)?;
+    assert_eq!(history.len(), 11);
+    assert!(history.iter().any(|(_, p)| p == &pin));
+    let current = Document::parse("nin\u{303}o\nno\nfin");
+    let d = s.compare(&pin, current.clone())?;
+    assert_eq!(d.hunks.len(), 1);
+    let h = &d.hunks[0];
+    let mut b = crabwriter_editor::Buffer::new(current.body);
+    b.replace(
+        h.current.clone(),
+        &h.previous,
+        crabwriter_editor::Origin::Existing,
+    );
+    assert_eq!(b.text(), old.body);
+    s.pin_revision(&pin, false)?;
+    assert_eq!(s.revision(&rev)?, old);
     Ok(())
 }
