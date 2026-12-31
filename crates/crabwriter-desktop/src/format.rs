@@ -8,26 +8,38 @@ impl Writer {
             Dialogue => {
                 let text = self.body.text();
                 let start = byte(text, selection.start);
-                let line_start = text[..start].rfind('\n').map_or(0, |end| end + 1);
-                let line = text[line_start..].split('\n').next().unwrap_or_default();
-                let trimmed = line.trim_start_matches([' ', '\t']);
-                let prefix = scalar(text, line_start + line.len() - trimmed.len());
-                let old = ["--", "-", "—"]
-                    .into_iter()
-                    .find(|mark| {
-                        trimmed
-                            .strip_prefix(mark)
-                            .is_some_and(|rest| *mark == "—" || !rest.starts_with('-'))
-                    })
-                    .map_or("", |mark| {
-                        &trimmed[..trimmed.len()
-                            - trimmed[mark.len()..].trim_start_matches([' ', '\t']).len()]
-                    });
-                let length = old.chars().count();
-                let move_cursor = |pos: usize| prefix + 1 + pos.saturating_sub(prefix + length);
-                self.set_selection(prefix..prefix + length);
+                let end = byte(text, selection.end);
+                // Solo normaliza un guion que se esté escribiendo o que se haya seleccionado.
+                let before = text[..start].rsplit('\n').next().unwrap_or_default();
+                let prefix = before.trim_start_matches([' ', '\t']);
+                let mut at = selection.start;
+                let mut removed = 0;
+                if selection.is_empty()
+                    && matches!(prefix.trim_end_matches([' ', '\t']), "-" | "--")
+                    && !text[start..].starts_with('-')
+                {
+                    removed = prefix.chars().count();
+                    at -= removed;
+                } else if !selection.is_empty() || prefix.is_empty() {
+                    let fragment = if selection.is_empty() {
+                        &text[start..]
+                    } else {
+                        &text[start..end]
+                    };
+                    if !fragment.starts_with("---")
+                        && let Some(mark) = ["--", "-", "—"]
+                            .into_iter()
+                            .find(|s| fragment.starts_with(s))
+                    {
+                        let rest = &fragment[mark.len()..];
+                        removed = mark.chars().count() + rest.len()
+                            - rest.trim_start_matches([' ', '\t']).len();
+                    }
+                }
+                let keep = selection.len().saturating_sub(removed);
+                self.set_selection(at..at + removed);
                 self.substitute("—");
-                self.set_selection(move_cursor(selection.start)..move_cursor(selection.end));
+                self.set_selection(at + 1..at + 1 + keep);
             }
             SpanishQuotes | Question | Exclamation => {
                 let (left, right) = match action {
@@ -35,8 +47,13 @@ impl Writer {
                     Question => ("¿", "?"),
                     _ => ("¡", "!"),
                 };
-                let surround = format!("{left}{}{right}", self.selected());
-                self.substitute(&surround);
+                self.body.boundary();
+                self.body
+                    .replace(selection.end..selection.end, right, Origin::Existing);
+                self.body
+                    .replace(selection.start..selection.start, left, Origin::Existing);
+                self.body.boundary();
+                self.touch();
                 self.set_selection(selection.start + 1..selection.end + 1);
             }
             Dash => self.substitute("—"),

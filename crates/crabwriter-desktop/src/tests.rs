@@ -562,6 +562,83 @@ fn pomodoro_preserves_focus_across_break_and_stop() -> Result<(), Box<dyn std::e
 }
 
 #[test]
+fn dialogue_and_quotes_follow_the_caret() -> Result<(), Box<dyn std::error::Error>> {
+    let dir = tempfile::tempdir()?;
+    let ctx = Context::default();
+    let mut app = Writer::new(&ctx, Some(dir.path().into()))?;
+    wait(&mut app, &ctx);
+    let left = "- cafe\u{301} 🦀: ";
+    let original = format!("{left}fin");
+    draw(&mut app, &ctx, vec![Event::Text(original.clone())]);
+    let at = left.chars().count();
+    for (digit, opening, closing) in [(Key::Num2, "—", ""), (Key::Num4, "«", "»")] {
+        app.set_selection(at..at);
+        draw(&mut app, &ctx, vec![]);
+        let modifiers = Modifiers::COMMAND | Modifiers::SHIFT;
+        draw(
+            &mut app,
+            &ctx,
+            vec![
+                Event::ModifiersChanged(modifiers),
+                Event::Key {
+                    key: digit,
+                    physical_key: Some(digit),
+                    pressed: true,
+                    repeat: false,
+                    modifiers,
+                },
+            ],
+        );
+        assert_eq!(app.body.text(), format!("{left}{opening}{closing}fin"));
+        assert_eq!(app.selection, at + 1..at + 1);
+        draw(
+            &mut app,
+            &ctx,
+            vec![
+                Event::ModifiersChanged(Modifiers::NONE),
+                Event::Text("Sí".into()),
+            ],
+        );
+        assert_eq!(app.body.text(), format!("{left}{opening}Sí{closing}fin"));
+        app.action(&ctx, Action::Undo);
+        app.action(&ctx, Action::Undo);
+        assert_eq!(app.body.text(), original);
+    }
+    app.set_selection(at..at + 3);
+    app.action(&ctx, Action::Dialogue);
+    assert_eq!(app.body.text(), format!("{left}—fin"));
+    assert_eq!(app.selected(), "fin");
+    app.action(&ctx, Action::SpanishQuotes);
+    assert_eq!(app.body.text(), format!("{left}—«fin»"));
+    assert_eq!(app.selected(), "fin");
+    Ok(())
+}
+#[test]
+fn dialogue_does_not_rewrite_an_earlier_prefix() -> Result<(), Box<dyn std::error::Error>> {
+    let dir = tempfile::tempdir()?;
+    let ctx = Context::default();
+    let mut app = Writer::new(&ctx, Some(dir.path().into()))?;
+    wait(&mut app, &ctx);
+    for (source, expected) in [
+        ("", "—"),
+        ("  -- ", "  —"),
+        ("\t-", "\t—"),
+        ("---", "---—"),
+        ("—Hola. ", "—Hola. —"),
+        ("-- Uno\n- Dos: ", "-- Uno\n- Dos: —"),
+    ] {
+        app.body
+            .replace(0..app.body.text().chars().count(), source, Origin::Typed);
+        let at = source.chars().count();
+        app.set_selection(at..at);
+        app.action(&ctx, Action::Dialogue);
+        assert_eq!(app.body.text(), expected);
+        let end = expected.chars().count();
+        assert_eq!(app.selection, end..end);
+    }
+    Ok(())
+}
+#[test]
 fn dialogue_shortcuts_preserve_decomposed_text_and_undo() -> Result<(), Box<dyn std::error::Error>>
 {
     let dir = tempfile::tempdir()?;
@@ -570,11 +647,11 @@ fn dialogue_shortcuts_preserve_decomposed_text_and_undo() -> Result<(), Box<dyn 
     wait(&mut app, &ctx);
     let original = "  -- nin\u{303}o\n- ¿Vienes?\nA-B -- C";
     app.body.replace(0..0, original, Origin::Typed);
-    let selection = 5..10;
+    let selection = 2..10;
     app.set_selection(selection);
     app.action(&ctx, Action::Dialogue);
     assert_eq!(app.body.text(), "  —nin\u{303}o\n- ¿Vienes?\nA-B -- C");
-    app.set_selection(3..8);
+    assert_eq!(app.selected(), "nin\u{303}o");
     app.action(&ctx, Action::SpanishQuotes);
     assert_eq!(app.selected(), "nin\u{303}o");
     assert_eq!(app.body.text(), "  —«nin\u{303}o»\n- ¿Vienes?\nA-B -- C");

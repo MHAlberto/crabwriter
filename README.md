@@ -18,6 +18,12 @@
 
 CrabWriter abre una hoja en blanco o el último capítulo que estabas escribiendo. Funciona sin cuenta, sin conexión y sin telemetría. Puedes guardar un libro completo en un archivo **.cw** o trabajar directamente con Markdown y texto plano.
 
+## Novedades de la 0.4.2
+
+**Ctrl+Mayús+2** inserta una raya en el cursor, incluso en medio del párrafo. **Ctrl+Mayús+4** deja el cursor entre « y ». Con texto seleccionado, la raya va al inicio del fragmento y las comillas lo rodean. En macOS usa ⌘ en lugar de Ctrl.
+
+[Ver todos los atajos de diálogo](#escribir-diálogo-en-español)
+
 ## Novedades de la 0.4.1
 
 Para guardar una copia del documento, abre **Exportar**. Para reunir capítulos, abre **Proyectos**, activa **Organizar**, marca los capítulos que quieras y pulsa **Exportar proyecto**. Si dejas todas las casillas vacías, se incluye el libro completo.
@@ -106,7 +112,7 @@ Fija una fecha de entrega y los días que puedes escribir. El calendario calcula
 
 Abre **Escritura → Diálogo y puntuación en español** o busca los comandos en la paleta. Los atajos usan Ctrl en Windows y Linux y ⌘ en macOS. Puedes reasignarlos en Atajos.
 
-- **Ctrl+Mayús+2** inicia un parlamento con raya. Si la línea empieza por - o --, convierte ese prefijo al pulsar el atajo. La raya se une a la primera palabra.
+- **Ctrl+Mayús+2** inserta la raya en el cursor o al inicio del fragmento seleccionado. En la 0.4.2, si escribes en medio de una frase, el inicio del párrafo queda intacto. Puedes convertir un guion inicial `-` o `--` colocando el cursor junto a él o incluyéndolo al principio de la selección.
 - **Ctrl+Mayús+3** inserta una raya en el cursor. Puedes usarla para las intervenciones del narrador, como en «—¿Vienes? —preguntó Inés».
 - **Ctrl+Mayús+4** rodea la selección con comillas españolas. Si no seleccionas texto, el cursor queda entre « y ».
 - **Ctrl+Mayús+5** y **Ctrl+Mayús+6** insertan los pares ¿? y ¡!. **Ctrl+Mayús+7** inserta … y **Ctrl+Mayús+8** y **Ctrl+Mayús+9** insertan - y --.
@@ -120,7 +126,7 @@ Cada comando se puede deshacer. Los guiones que escribes normalmente conservan s
 3. Pulsa **Ctrl+M** para abrir el menú y **Esc** para volver a la hoja. El autoguardado modifica el archivo abierto. Usa **Ctrl+Shift+S** para trabajar sobre una copia.
 
 > [!IMPORTANT]
-> **Versión 0.4.1.** Antes de actualizar, cierra la aplicación y [respalda el perfil y tus libros](docs/STORAGE.md). La 0.4.0 respalda la base local y migra el perfil al esquema 9. Las versiones anteriores no pueden abrir el perfil migrado. Solo las copias **.cw.age** están cifradas. Los instaladores aún carecen de firma de distribución y notarización.
+> **Versión 0.4.2.** Antes de actualizar, cierra la aplicación y [respalda el perfil y tus libros](docs/STORAGE.md). La 0.4.2 conserva el esquema 9 de la 0.4.0. Las versiones anteriores a la 0.4.0 no pueden abrir el perfil migrado. Solo las copias **.cw.age** están cifradas. Los instaladores aún carecen de firma de distribución y notarización.
 
 <details>
 <summary><strong>Manual de uso y atajos de teclado</strong></summary>

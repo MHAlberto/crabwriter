@@ -1,6 +1,6 @@
 # Ruta de mejoras de CrabWriter
 
-**0.4.1** · Versión estable para Windows, Linux y macOS. Las fases siguientes se ordenan por riesgo para el manuscrito y por frecuencia de uso. No tienen fechas comprometidas.
+**0.4.2** · Versión estable para Windows, Linux y macOS. Las fases siguientes se ordenan por riesgo para el manuscrito y por frecuencia de uso. No tienen fechas comprometidas.
 
 La [versión 0.3.6](adr/0016-sesiones-y-novela.md) incorpora escenas, sinopsis, ayudas opcionales para escribir en español, comparación parcial y tiempos de redacción y edición. Queda por evaluar la precisión de los avisos con distintos estilos narrativos y el seguimiento de escenas cuando cambian de posición.
 

@@ -18,7 +18,7 @@ La voz y el ambiente tienen cada uno una tarea cancelable con una respuesta. La 
 
 ## Puntuación narrativa
 
-La edición aplica signos Unicode al cuerpo con las operaciones de selección, sustitución y deshacer existentes. Abrir parlamento actúa sobre el párrafo actual y conserva la sangría. Los signos por pares conservan el fragmento seleccionado y colocan el cursor entre ambos si la selección está vacía. Los comandos respetan lectura, composición IME, reasignaciones de teclado y la salida F12 del compromiso.
+La edición aplica signos Unicode al cuerpo con las operaciones de selección, sustitución y deshacer existentes. Desde 0.4.2, Abrir parlamento usa el cursor o el inicio de la selección. Solo convierte guiones iniciales junto al cursor o al inicio del fragmento seleccionado. Los signos por pares se insertan de derecha a izquierda en un grupo de deshacer para conservar la procedencia de cada byte del fragmento. Sin selección, el cursor queda entre los signos. Los comandos respetan lectura, composición IME, reasignaciones de teclado y la salida F12 del compromiso.
 
 ## Límites
 

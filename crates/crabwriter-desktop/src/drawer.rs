@@ -94,7 +94,7 @@ impl Writer {
             desk::caption(ui,"Copia una captura y pégala en la hoja. Puedes editar su descripción entre los primeros corchetes.");
         });
         egui::CollapsingHeader::new("Diálogo y puntuación en español").default_open(true).show(ui, |ui| {
-            desk::caption(ui, "Usa Abrir parlamento para insertar una raya al inicio del párrafo o convertir un guion inicial. Selecciona texto para rodearlo con comillas o signos.");
+            desk::caption(ui, "Abrir parlamento pone la raya en el cursor o justo antes de la selección. Las comillas rodean la selección o dejan el cursor entre « y ».");
             ui.add_enabled_ui(self.entry.is_some() && !self.modes.read && !self.composing, |ui| {
                 for a in [Dialogue, Dash, SpanishQuotes, Question, Exclamation, Ellipsis, Hyphen, DoubleHyphen] {
                     self.row(ui, a, false);

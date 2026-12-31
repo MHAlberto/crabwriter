@@ -1,5 +1,11 @@
 # Validación
 
+## 0.4.2 · Diálogo en el cursor
+
+En Windows pasaron 110 pruebas del espacio de trabajo y cinco opcionales (tres de Typst, manuscritos extensos y descarga verificada del instalador estable). Clippy pasó con todas las características. En un perfil temporal, las pruebas simulan Ctrl+Mayús+2 y Ctrl+Mayús+4 entre texto con un acento descompuesto, un emoji y un sufijo. Verifican la selección, la escritura posterior, el texto intacto a ambos lados y el regreso al original con deshacer. También cubren una línea vacía, sangría, guiones iniciales y una segunda raya dentro del mismo párrafo.
+
+El recorrido visual de 95 capturas usa un perfil temporal en Windows. En Escritura, la sección Diálogo y puntuación en español muestra los atajos y la explicación actualizada. La validación automatizada en Linux y macOS se ejecuta en GitHub Actions. La inspección visual en esos dos sistemas queda pendiente.
+
 ## 0.4.1 · Diálogos
 
 En Windows pasaron 108 pruebas de `cargo xtask verify`, las cinco opcionales (tres de Typst, manuscritos extensos y descarga del instalador estable con verificación de huella) y Clippy con todas las características. Se generaron 95 capturas con un perfil temporal. La revisión visual de Exportar confirmó que la página ajustada cabe a 430 × 640. Al 150 % en 1080 × 800, se requiere desplazamiento para ver la parte inferior de la vista previa. El título y el cierre permanecen visibles.

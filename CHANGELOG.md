@@ -1,5 +1,10 @@
 # Historial
 
+## 0.4.2
+
+- Ctrl+Mayús+2 coloca la raya donde estás escribiendo. Con una selección, abre el diálogo justo en ese fragmento.
+- Las comillas y los signos dobles conservan la procedencia del texto seleccionado y se deshacen en un solo paso.
+
 ## 0.4.1
 
 - Exportar muestra el título y el alcance antes de abrir el selector de archivos. Recuerda el formato durante la sesión y agrupa los ajustes de impresión.

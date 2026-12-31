@@ -1,16 +1,16 @@
-## CrabWriter 0.4.1
+## CrabWriter 0.4.2
 
-[Descargas por sistema](https://mhalberto.github.io/crabwriter/#descargas) · [Galería](https://github.com/MHAlberto/crabwriter/blob/v0.4.1/docs/GALERIA.md) · [Respaldo y recuperación](https://github.com/MHAlberto/crabwriter/blob/v0.4.1/docs/STORAGE.md)
+[Descargas por sistema](https://mhalberto.github.io/crabwriter/#descargas) · [Galería](https://github.com/MHAlberto/crabwriter/blob/v0.4.2/docs/GALERIA.md) · [Respaldo y recuperación](https://github.com/MHAlberto/crabwriter/blob/v0.4.2/docs/STORAGE.md)
 
-**Antes de actualizar**, cierra CrabWriter y respalda el perfil y los manuscritos. La versión 0.4.1 conserva el esquema 9 de la 0.4.0. Las versiones anteriores a la 0.4.0 no pueden abrir un perfil migrado.
+**Antes de actualizar**, cierra CrabWriter y respalda el perfil y los manuscritos. La versión 0.4.2 conserva el esquema 9 de la 0.4.0. Las versiones anteriores a la 0.4.0 no pueden abrir un perfil migrado.
 
-![Exportar capítulos](https://raw.githubusercontent.com/MHAlberto/crabwriter/v0.4.1/docs/screenshots/exportar-proyecto.png)
+### Diálogos en el cursor
 
-- **Exportar.** Revisa el título, los capítulos y el formato antes de guardar una copia. Esc vuelve al proyecto con la selección intacta.
-- **PDF y Typst.** Abre los ajustes de página, tipografía y portadilla cuando los necesites. Amplía la vista previa para revisar los detalles. El PDF y la vista previa requieren Typst.
-- **Búsqueda.** Enter avanza y Mayús + Enter retrocede. Reemplazar y seguir solo se activa al seleccionar una coincidencia.
-- **Atajos.** Filtra por acción o combinación. Esc cancela la reasignación sin cerrar el panel.
-- **Ventanas.** Los diálogos comparten encabezado y cierre. El selector de secciones sigue visible en ventanas compactas.
+- **Ctrl+Mayús+2** coloca la raya donde escribes. Puedes iniciar un diálogo o añadir otra intervención sin modificar el comienzo del párrafo.
+- **Ctrl+Mayús+4** coloca el cursor entre « y ». Si seleccionas una frase, las comillas rodean únicamente esa frase.
+- Las comillas y los signos de interrogación y exclamación conservan el texto seleccionado y se deshacen en un solo paso.
+
+En macOS usa ⌘ en lugar de Ctrl. Consulta los comandos en **Escritura → Diálogo y puntuación en español**.
 
 ### Instalación
 
