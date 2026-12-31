@@ -13,6 +13,7 @@ pub(super) struct Tools {
     pub preview: Option<(usize, egui::TextureHandle)>,
     pub request: Option<(Stamp, Option<Id>, Vec<Id>, Print)>,
     pub page: usize,
+    pub enlarged: bool,
     pub board: bool,
     pub rows: crate::board::Board,
     pub filter: String,
@@ -164,24 +165,37 @@ impl Writer {
                     tools.page = page + 1;
                     start = true;
                 }
+                if ui
+                    .button(if tools.enlarged { "Ajustar" } else { "Ampliar" })
+                    .clicked()
+                {
+                    tools.enlarged = !tools.enlarged;
+                }
                 close = ui.button("Ocultar").clicked();
             });
-            let width = ui.available_width().min(590.).min(
-                (ui.ctx().content_rect().height() - 325.).max(255.) * texture.size_vec2().x
-                    / texture.size_vec2().y,
-            );
-            egui::Frame::NONE
-                .fill(egui::Color32::from_gray(120))
-                .inner_margin(1.)
-                .show(ui, |ui| {
-                    ui.add(egui::Image::new(texture).fit_to_exact_size(
-                        texture.size_vec2() * ((width - 2.) / texture.size_vec2().x),
-                    ));
-                });
+            let size = texture.size_vec2();
+            let width = if tools.enlarged {
+                ui.available_width()
+            } else {
+                ui.available_width()
+                    .min((ui.available_height() - 6.).max(96.) * size.x / size.y)
+            };
+            ui.vertical_centered(|ui| {
+                egui::Frame::NONE
+                    .fill(egui::Color32::from_gray(120))
+                    .inner_margin(1.)
+                    .show(ui, |ui| {
+                        ui.add(
+                            egui::Image::new(texture)
+                                .fit_to_exact_size(size * ((width - 2.) / size.x)),
+                        );
+                    });
+            });
         } else if tools.request.as_ref() == Some(&key) && self.busy > 0 {
             ui.spinner();
         }
         if close {
+            tools.enlarged = false;
             tools.preview = None;
             tools.request = None;
         }

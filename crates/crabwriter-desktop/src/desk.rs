@@ -183,7 +183,7 @@ fn icon(ui: &Ui, c: egui::Pos2, kind: Sheet, col: Color32) {
         _ => {}
     }
 }
-const NAV: [(Sheet, Action, &str); 12] = [
+pub(super) const NAV: [(Sheet, Action, &str); 12] = [
     (Sheet::Menu, Action::Menu, "Archivo"),
     (Sheet::Library, Action::Library, "Biblioteca"),
     (Sheet::Books, Action::Books, "Proyectos"),
@@ -230,6 +230,14 @@ impl Writer {
                     .rect_filled(r, 6., if on { ink(ui) } else { shade(ui) });
             }
             icon(ui, pos2(r.left() + 23., r.center().y), kind, color);
+            if response.has_focus() {
+                ui.painter().rect_stroke(
+                    r.shrink(1.),
+                    6.,
+                    Stroke::new(1.5, color),
+                    egui::StrokeKind::Inside,
+                );
+            }
             ui.painter().text(
                 r.left_center() + vec2(46., 0.),
                 Align2::LEFT_CENTER,
@@ -271,6 +279,14 @@ impl Writer {
             area.min.x = rail.right() + if full > 975. { 54. } else { 30. };
         }
         let sheet = self.sheet;
+        if !wide {
+            let menu = ui.scope_builder(egui::UiBuilder::new().max_rect(area), |ui| {
+                ui.add_space(6.);
+                ui.spacing_mut().button_padding = vec2(9., 6.);
+                self.nav(ui, false);
+            });
+            area.min.y = menu.response.rect.bottom() + 8.;
+        }
         if self.studio.transition.is_none_or(|(last, _)| last != sheet) {
             self.studio.transition = Some((sheet, Instant::now()));
         }
@@ -304,13 +320,6 @@ impl Writer {
                         .text_styles
                         .insert(egui::TextStyle::Body, FontId::proportional(15.));
                     ui.add_space(if wide { 24. } else { 6. });
-                    if !wide {
-                        ui.horizontal_wrapped(|ui| {
-                            ui.spacing_mut().item_spacing = vec2(4., 3.);
-                            self.nav(ui, false);
-                        });
-                        ui.add_space(6.);
-                    }
 
                     match self.sheet {
                         Sheet::Menu => {

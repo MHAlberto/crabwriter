@@ -1,5 +1,12 @@
 # Historial
 
+## 0.4.1
+
+- Exportar muestra el título y el alcance antes de abrir el selector de archivos. Recuerda el formato durante la sesión y agrupa los ajustes de impresión.
+- Comandos, Buscar y reemplazar, Tiempo, Compromiso, la confirmación de salida y Exportar comparten encabezado y botón de cierre.
+
+- Atajos permite filtrar por acción o combinación. Esc cancela la reasignación. En Buscar, Enter avanza y Mayús + Enter retrocede. El menú compacto permanece visible al desplazarse.
+
 ## 0.4.0
 
 - **Importar Word**. En Archivo puedes abrir un DOCX y revisar qué se omitirá antes de crear una copia independiente.

@@ -35,6 +35,7 @@
 <h2>Dentro de CrabWriter</h2>
 <fieldset><legend class="sr">Elige una captura de la aplicación</legend>
 <input class="choice" type="radio" name="vista" id="v0" checked><label for="v0"><span aria-hidden="true">01</span>Biblioteca</label>
+<figure><a href="exportar-proyecto.png" aria-label="Ampliar captura de Exportar"><img src="exportar-proyecto.png" width="1080" height="800" alt="Selección de capítulos para exportar en DOCX" loading="lazy"></a><figcaption><strong>Exportar.</strong> Elige los capítulos y el formato antes de guardar la copia.</figcaption></figure>
 <figure><a href="biblioteca.png" aria-label="Ampliar captura de Biblioteca"><img src="biblioteca.png" width="1080" height="800" alt="Biblioteca en CrabWriter" loading="lazy"></a>
 <figcaption><strong>Biblioteca.</strong> Continúa donde te quedaste. Encuentra textos recientes, favoritos y proyectos en la misma vista.</figcaption></figure>
 <input class="choice" type="radio" name="vista" id="v1"><label for="v1"><span aria-hidden="true">02</span>Proyectos</label>
@@ -92,7 +93,7 @@
 <article><h3>Linux</h3><p>Ubuntu 24.04 · x86-64</p>{{linux}} {{lzip}} {{ldown}}</article>
 <article><h3>macOS</h3><p>Apple Silicon e Intel</p>{{mac}} {{dmg}} {{mdown}}</article>
 </div>
-<p class="notice"><strong>Antes de instalar.</strong> Los paquetes aún no tienen firma de distribución ni notarización. Tu sistema podría bloquearlos. Si estás actualizando, cierra CrabWriter y <a href="https://github.com/MHAlberto/crabwriter/blob/main/docs/STORAGE.md">respalda tus archivos y tu perfil</a>. La 0.4.0 migra la base al esquema 9. La versión anterior no puede abrir el perfil actualizado.</p>
+<p class="notice"><strong>Antes de instalar.</strong> Los paquetes aún no tienen firma de distribución ni notarización. Tu sistema podría bloquearlos. Si estás actualizando, cierra CrabWriter y <a href="https://github.com/MHAlberto/crabwriter/blob/main/docs/STORAGE.md">respalda tus archivos y tu perfil</a>. La 0.4.1 conserva el esquema 9 de la 0.4.0. Las versiones anteriores a la 0.4.0 no pueden abrir el perfil actualizado.</p>
 <details><summary>¿Dónde se guardan mis libros?</summary><p>Consulta Biblioteca → Dónde se guarda mi biblioteca. En una instalación personal de Windows, los proyectos nuevos suelen guardarse junto a la app, en DatosCrabWriter. Los archivos abiertos desde otras carpetas siguen allí.</p></details>
 <details><summary>¿Qué archivo elijo?</summary><p>El instalador integra la aplicación en tu equipo. También puedes extraer un ZIP portátil o abrir la imagen de disco en macOS. El descargador es una utilidad de consola opcional. Usa curl para obtener el instalador desde GitHub, comprueba su huella y lo guarda en Descargas o en el directorio de trabajo si no encuentra esa carpeta. Tendrás que abrirlo para instalar.</p></details>
 <details><summary>¿Cómo verifico las descargas?</summary><p>Compara el SHA-256 con el de la lista publicada. Usa Get-FileHash en Windows, sha256sum en Linux o shasum -a 256 en macOS.</p>{{sha}}</details>

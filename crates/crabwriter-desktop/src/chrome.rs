@@ -56,6 +56,11 @@ impl Writer {
                             self.retry_activity();
                         }
                         if !self.error.is_empty() {
+                            ui.strong(if self.blocked {
+                                "Guardado pendiente"
+                            } else {
+                                "Aviso"
+                            });
                             ui.label(&self.error);
                             if self.blocked && ui.button("Guardar como…").clicked() {
                                 self.action(&ctx, Copy);

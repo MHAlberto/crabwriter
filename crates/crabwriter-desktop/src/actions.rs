@@ -203,6 +203,9 @@ impl Writer {
             if self.proof.popup.take().is_some() {
                 return;
             }
+            if self.fields.capture.take().is_some() {
+                return;
+            }
             if self.session.running() {
                 self.stop(ctx, crabwriter_core::Event::Exit);
             } else if self.sheet != Sheet::None {
@@ -317,6 +320,10 @@ impl Writer {
         }
     }
     pub(super) fn dismiss(&mut self) {
+        if self.sheet == Sheet::ExportBook {
+            self.sheet = Sheet::Books;
+            return;
+        }
         self.studio.reading = None;
         if self.session.phase() == Phase::Configuring
             || self.session.phase() == Phase::ExitConfirmation

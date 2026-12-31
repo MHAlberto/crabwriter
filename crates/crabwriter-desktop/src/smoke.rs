@@ -121,6 +121,11 @@ impl eframe::App for Walk {
             "lote",
             "previa-pdf",
             "importar-word",
+            "exportar-proyecto",
+            "exportar-compacto",
+            "exportar-ampliado",
+            "buscar-compacto",
+            "atajos-filtrados",
         ];
         if self.step >= names.len() {
             self.app.allow_close = true;
@@ -580,6 +585,32 @@ impl eframe::App for Walk {
                         Box::new(p),
                         1,
                     ));
+                }
+                90 => {
+                    a.sheet = Sheet::ExportBook;
+                    a.fields.organize = true;
+                    a.fields.selected = vec![a.book.as_ref().unwrap().chapters[0].id];
+                    a.fields.export_format = Some(Format::Docx);
+                }
+                91 => {
+                    a.sheet = Sheet::Export;
+                    a.view.dark = true;
+                    a.fields.export_format = Some(Format::Pdf);
+                    ctx.send_viewport_cmd(ViewportCommand::InnerSize(egui::vec2(430., 640.)));
+                }
+                92 => {
+                    a.sheet = Sheet::Export;
+                    ctx.send_viewport_cmd(ViewportCommand::InnerSize(egui::vec2(1080., 800.)));
+                    ctx.set_zoom_factor(1.5);
+                }
+                93 => {
+                    a.sheet = Sheet::Search;
+                    ctx.set_zoom_factor(1.);
+                    ctx.send_viewport_cmd(ViewportCommand::InnerSize(egui::vec2(430., 640.)));
+                }
+                94 => {
+                    a.action(&ctx, Action::Shortcuts);
+                    a.fields.filter = "guardar".into();
                 }
                 89 => {
                     a.sheet = Sheet::Menu;

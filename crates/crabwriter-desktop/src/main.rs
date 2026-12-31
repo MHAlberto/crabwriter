@@ -106,6 +106,7 @@ enum Sheet {
     Review,
     Versions,
     Export,
+    ExportBook,
 }
 #[derive(Clone, Copy, Default)]
 struct Modes {
@@ -120,6 +121,7 @@ struct Modes {
 }
 #[derive(Default)]
 struct Fields {
+    export_format: Option<Format>,
     word: String,
     meaning: crabwriter_application::Meaning,
     query: String,

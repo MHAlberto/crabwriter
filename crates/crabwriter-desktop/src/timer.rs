@@ -297,26 +297,6 @@ impl Writer {
             ui.spacing_mut().item_spacing.y = 4.;
         }
         ui.spacing_mut().button_padding = egui::vec2(9., 6.);
-        ui.horizontal(|ui| {
-            ui.label(
-                egui::RichText::new("Tiempo de escritura").font(theme::serif(
-                    if ui.available_width() < 320. {
-                        23.
-                    } else {
-                        28.
-                    },
-                )),
-            );
-            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                if ui
-                    .button(egui::RichText::new("×").size(20.))
-                    .on_hover_text("Volver al texto")
-                    .clicked()
-                {
-                    self.dismiss();
-                }
-            });
-        });
         let title = if self.doc.title.trim().is_empty() {
             "Sin título"
         } else {

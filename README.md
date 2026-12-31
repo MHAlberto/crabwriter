@@ -18,6 +18,12 @@
 
 CrabWriter abre una hoja en blanco o el último capítulo que estabas escribiendo. Funciona sin cuenta, sin conexión y sin telemetría. Puedes guardar un libro completo en un archivo **.cw** o trabajar directamente con Markdown y texto plano.
 
+## Novedades de la 0.4.1
+
+Para guardar una copia del documento, abre **Exportar**. Para reunir capítulos, abre **Proyectos**, activa **Organizar**, marca los capítulos que quieras y pulsa **Exportar proyecto**. Si dejas todas las casillas vacías, se incluye el libro completo.
+
+Revisa el título y el alcance, elige el formato y pulsa **Exportar** para indicar un nombre nuevo. **Esc** vuelve al proyecto con la selección intacta. En PDF y Typst, abre **Página, tipografía y portadilla** para ajustar la composición. El PDF y la vista previa requieren Typst instalado.
+
 ## Novedades de la 0.4.0
 
 [![Tablero de escenas del capítulo](docs/screenshots/tablero-escenas.png)](docs/GALERIA.md)
@@ -114,7 +120,7 @@ Cada comando se puede deshacer. Los guiones que escribes normalmente conservan s
 3. Pulsa **Ctrl+M** para abrir el menú y **Esc** para volver a la hoja. El autoguardado modifica el archivo abierto. Usa **Ctrl+Shift+S** para trabajar sobre una copia.
 
 > [!IMPORTANT]
-> **Versión 0.4.0.** Antes de actualizar, cierra la aplicación y [respalda el perfil y tus libros](docs/STORAGE.md). La 0.4.0 respalda la base local y migra el perfil al esquema 9. Las versiones anteriores no pueden abrir el perfil migrado. Solo las copias **.cw.age** están cifradas. Los instaladores aún carecen de firma de distribución y notarización.
+> **Versión 0.4.1.** Antes de actualizar, cierra la aplicación y [respalda el perfil y tus libros](docs/STORAGE.md). La 0.4.0 respalda la base local y migra el perfil al esquema 9. Las versiones anteriores no pueden abrir el perfil migrado. Solo las copias **.cw.age** están cifradas. Los instaladores aún carecen de firma de distribución y notarización.
 
 <details>
 <summary><strong>Manual de uso y atajos de teclado</strong></summary>

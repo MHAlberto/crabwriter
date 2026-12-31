@@ -1,6 +1,9 @@
 use super::*;
 use egui::{Event, Key, Modifiers, RawInput};
 fn draw(app: &mut Writer, ctx: &Context, events: Vec<Event>) {
+    draw_output(app, ctx, events);
+}
+fn draw_output(app: &mut Writer, ctx: &Context, events: Vec<Event>) -> egui::FullOutput {
     let input = RawInput {
         screen_rect: Some(egui::Rect::from_min_size(
             egui::Pos2::ZERO,
@@ -12,6 +15,7 @@ fn draw(app: &mut Writer, ctx: &Context, events: Vec<Event>) {
     };
     let mut output = ctx.run_ui(input, |ui| app.frame(ui));
     output.textures_delta.clear();
+    output
 }
 pub(super) fn wait(app: &mut Writer, ctx: &Context) {
     let start = Instant::now();
@@ -799,6 +803,136 @@ fn autosave_proceeds_while_background_task_pending() -> Result<(), Box<dyn std::
     a.background = 0;
     wait(&mut a, &ctx);
     assert!(!a.dirty.pending());
+    Ok(())
+}
+#[test]
+fn compact_navigation_keeps_each_section_visible() -> Result<(), Box<dyn std::error::Error>> {
+    let dir = tempfile::tempdir()?;
+    let ctx = Context::default();
+    let mut a = Writer::new(&ctx, Some(dir.path().into()))?;
+    wait(&mut a, &ctx);
+    a.view.workspace.reduced_motion = true;
+    for (dark, width, height) in [(false, 430., 640.), (true, 720., 533.)] {
+        a.view.dark = dark;
+        let screen = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(width, height));
+        for (sheet, _, name) in desk::NAV {
+            a.sheet = sheet;
+            let mut output = ctx.run_ui(
+                RawInput {
+                    screen_rect: Some(screen),
+                    focused: true,
+                    ..Default::default()
+                },
+                |ui| a.frame(ui),
+            );
+            output.textures_delta.clear();
+            let marker = format!("Menú    /    {name}");
+            assert!(output.shapes.iter().any(|s| matches!(&s.shape,egui::Shape::Text(t)
+                if t.galley.text()==marker && screen.contains_rect(egui::Rect::from_min_size(t.pos,t.galley.size())))), "{name}");
+        }
+    }
+    Ok(())
+}
+#[test]
+fn shortcuts_escape_cancels_capture_before_leaving() -> Result<(), Box<dyn std::error::Error>> {
+    let dir = tempfile::tempdir()?;
+    let ctx = Context::default();
+    let mut a = Writer::new(&ctx, Some(dir.path().into()))?;
+    wait(&mut a, &ctx);
+    a.action(&ctx, Action::Shortcuts);
+    a.fields.capture = Some(Action::Find);
+    draw(&mut a, &ctx, vec![key(Key::Escape)]);
+    assert!(a.sheet == Sheet::Shortcuts && a.fields.capture.is_none());
+    draw(&mut a, &ctx, vec![key(Key::Escape)]);
+    assert!(a.sheet == Sheet::None);
+    Ok(())
+}
+#[test]
+fn search_enter_moves_without_editing_decomposed_text() -> Result<(), Box<dyn std::error::Error>> {
+    let dir = tempfile::tempdir()?;
+    let ctx = Context::default();
+    let mut a = Writer::new(&ctx, Some(dir.path().into()))?;
+    wait(&mut a, &ctx);
+    let text = "cafe\u{301} y café";
+    draw(&mut a, &ctx, vec![Event::Text(text.into())]);
+    a.set_selection(0..0);
+    a.action(&ctx, Action::Find);
+    a.fields.query = "café".into();
+    draw(&mut a, &ctx, vec![]);
+    draw(&mut a, &ctx, vec![]);
+    for expected in ["cafe\u{301}", "café"] {
+        draw(&mut a, &ctx, vec![key(Key::Enter)]);
+        assert_eq!(a.selected(), expected);
+    }
+    let mut previous = key(Key::Enter);
+    if let Event::Key { modifiers, .. } = &mut previous {
+        *modifiers = Modifiers::SHIFT;
+    }
+    draw(&mut a, &ctx, vec![previous]);
+    assert_eq!(a.selected(), "cafe\u{301}");
+    assert_eq!(a.body.text(), text);
+    Ok(())
+}
+#[test]
+fn cancel_export_keeps_selection_and_returns_to_project() -> Result<(), Box<dyn std::error::Error>>
+{
+    let dir = tempfile::tempdir()?;
+    let ctx = Context::default();
+    let mut a = Writer::new(&ctx, Some(dir.path().into()))?;
+    wait(&mut a, &ctx);
+    a.send(Task::CreateBook("Prueba".into(), String::new(), 0));
+    wait(&mut a, &ctx);
+    for title in ["Uno", "Dos"] {
+        a.send(Task::AddChapter(title.into()));
+        wait(&mut a, &ctx);
+    }
+    let chapter = a.book.as_ref().unwrap().chapters[1].id;
+    a.fields.organize = true;
+    a.fields.selected = vec![chapter];
+    a.sheet = Sheet::ExportBook;
+    draw(&mut a, &ctx, vec![]);
+    for (fmt, label) in [
+        (Format::Pdf, "PDF"),
+        (Format::Typst, "Typst"),
+        (Format::Text, "TXT"),
+        (Format::Markdown, "Markdown"),
+        (Format::Epub, "EPUB"),
+        (Format::Docx, "DOCX"),
+    ] {
+        draw(&mut a, &ctx, vec![]);
+        let output = draw_output(&mut a, &ctx, vec![]);
+        let pos = output
+            .shapes
+            .iter()
+            .find_map(|s| match &s.shape {
+                egui::Shape::Text(t) if t.galley.text() == label => {
+                    Some(t.pos + t.galley.size() * 0.5)
+                }
+                _ => None,
+            })
+            .expect("formato visible");
+        draw(&mut a, &ctx, vec![Event::PointerMoved(pos)]);
+        for pressed in [true, false] {
+            draw(
+                &mut a,
+                &ctx,
+                vec![Event::PointerButton {
+                    pos,
+                    pressed,
+                    button: egui::PointerButton::Primary,
+                    modifiers: Modifiers::NONE,
+                }],
+            );
+        }
+        assert_eq!(a.fields.export_format, Some(fmt));
+        assert!(a.next.is_none());
+        assert!(a.sheet == Sheet::ExportBook);
+    }
+    draw(&mut a, &ctx, vec![key(Key::Escape)]);
+    wait(&mut a, &ctx);
+    assert!(a.sheet == Sheet::Books);
+    assert_eq!(a.fields.selected, vec![chapter]);
+    assert_eq!(a.fields.export_format, Some(Format::Docx));
     Ok(())
 }
 #[test]

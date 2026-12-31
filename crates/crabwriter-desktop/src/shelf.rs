@@ -870,8 +870,8 @@ impl Writer {
             });
         }
 
-        if !b.chapters.is_empty() {
-            ui.collapsing("Exportar proyecto", |ui| self.export_panel(ui, true));
+        if !b.chapters.is_empty() && desk::primary(ui, "Exportar proyecto…") {
+            self.sheet = Sheet::ExportBook;
         }
     }
 }

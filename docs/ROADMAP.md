@@ -1,6 +1,6 @@
 # Ruta de mejoras de CrabWriter
 
-**0.4.0** · Versión estable para Windows, Linux y macOS. Las fases siguientes se ordenan por riesgo para el manuscrito y por frecuencia de uso. No tienen fechas comprometidas.
+**0.4.1** · Versión estable para Windows, Linux y macOS. Las fases siguientes se ordenan por riesgo para el manuscrito y por frecuencia de uso. No tienen fechas comprometidas.
 
 La [versión 0.3.6](adr/0016-sesiones-y-novela.md) incorpora escenas, sinopsis, ayudas opcionales para escribir en español, comparación parcial y tiempos de redacción y edición. Queda por evaluar la precisión de los avisos con distintos estilos narrativos y el seguimiento de escenas cuando cambian de posición.
 
@@ -11,6 +11,17 @@ El [reloj por documento](adr/0014-tiempo.md) ya permite distinguir el tiempo act
 El [análisis de la 0.3](ESCRITURA-03.md) compara el editor con Writer, Typora, LanguageTool y Poe. Las prioridades inmediatas son probar el portapapeles en distintos escritorios, ampliar la validación con lectores de DOCX y EPUB, medir falsos positivos con textos de prueba y validar el aviso de capacidad con imágenes reales.
 
 ## Después de 0.4.0
+
+### Interfaz · 0.4.1 y próximas actualizaciones
+
+- [x] **Simplificar Exportar.** El documento y el proyecto comparten un diálogo con alcance, formato, acción principal y ajustes de página desplegables.
+- [x] **Unificar los diálogos.** Comandos, Buscar y reemplazar, Tiempo, Compromiso, confirmación de salida y Exportar comparten el título, el marco y el cierre.
+- [x] **Navegación y foco.** El menú compacto queda a la vista al desplazarse. El menú lateral identifica el foco de teclado y los avisos distinguen un guardado pendiente.
+- [ ] **Unificar todas las ventanas.** Revisar los diálogos, paneles y menús con el mismo criterio de títulos, márgenes, tipografía, botones, estados de foco y mensajes de error. Mantener posiciones previsibles para volver, cancelar, cerrar y confirmar.
+- [x] **Simplificar las tareas habituales.** Usar etiquetas breves en español de México, evitar controles duplicados y mostrar las opciones avanzadas cuando hagan falta. Conservar los atajos, el uso con teclado y la hoja como pantalla inicial.
+- [ ] **Validar el diseño.** Probar exportar un capítulo y un libro, cambiar de formato y cancelar sin perder la selección. Revisar las demás ventanas con temas claro y oscuro, tamaño compacto y escala ampliada en Windows, Linux y macOS.
+
+### Edición y compatibilidad
 
 Los [formatos de salida](adr/0017-manuscrito-y-exportacion.md) y las [herramientas editoriales](adr/0018-edicion.md) ya forman parte de la aplicación.
 

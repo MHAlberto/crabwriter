@@ -1,5 +1,17 @@
 # Validación
 
+## 0.4.1 · Diálogos
+
+En Windows pasaron 108 pruebas de `cargo xtask verify`, las cinco opcionales (tres de Typst, manuscritos extensos y descarga del instalador estable con verificación de huella) y Clippy con todas las características. Se generaron 95 capturas con un perfil temporal. La revisión visual de Exportar confirmó que la página ajustada cabe a 430 × 640. Al 150 % en 1080 × 800, se requiere desplazamiento para ver la parte inferior de la vista previa. El título y el cierre permanecen visibles.
+
+La prueba `cancel_export_keeps_selection_and_returns_to_project` usa un proyecto temporal de dos capítulos. Simula clics sobre las seis etiquetas de formato, comprueba que cambiar de formato no inicia la exportación y pulsa Esc. Verifica el regreso a Proyectos y la conservación del segundo capítulo y del formato DOCX.
+
+El recorrido visual añade cinco capturas al final de la secuencia de 0.4.0. Revisar en `artifacts` la selección parcial en `exportar-proyecto.png`, el modo oscuro en `exportar-compacto.png`, la escala del 150 % en `exportar-ampliado.png`, la búsqueda en `buscar-compacto.png` y el filtro en `atajos-filtrados.png`. En `previa-pdf.png` comprobar que se distingue la página completa. La prueba automatizada de contraste detecta capturas vacías, pero no detecta controles cortados.
+
+Se comprueba en egui que el selector de cada una de las doce secciones permanece dentro de la pantalla a 430 × 640 y 720 × 533. Enter y Mayús + Enter recorren acentos equivalentes sin modificar el original. Esc cancela la captura de un atajo sin cerrar el panel.
+
+Queda pendiente recorrer el selector de archivos nativo al guardar y cancelar en cada sistema y repetir la inspección visual en Linux y macOS.
+
 ## 0.4.0 · manuscrito y exportación
 
 En Windows, `cargo xtask verify` completó 104 pruebas, la compilación de distribución y la documentación. También pasó Clippy con todas las características. Los perfiles temporales cubren permisos, recuperación, conflictos, reinicio tras borrar el título, búsquedas con caracteres descompuestos, sustitución de una selección por una imagen y reordenamiento de escenas con deshacer. Se probó un .cw con 9 MiB en un capítulo y un intento de guardar otros 7 MiB en el segundo. Se comprobaron el original intacto, el borrador de recuperación y el guardado del segundo capítulo en Markdown.

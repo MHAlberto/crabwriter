@@ -2,7 +2,15 @@
 
 [Volver a la portada](../README.md) · [Descargar](https://mhalberto.github.io/crabwriter/#descargas) · [Proyecto de ejemplo](../examples/Mi%20primer%20libro.cw)
 
-Un recorrido por CrabWriter 0.3, 0.3.5, 0.3.6 y 0.4.0 en Windows. Las capturas muestran «La casa del viento» en un perfil de prueba. Selecciona cualquier imagen para verla a tamaño completo.
+Un recorrido por CrabWriter 0.3, 0.3.5, 0.3.6, 0.4.0 y 0.4.1 en Windows. Las capturas muestran «La casa del viento» en un perfil de prueba. Selecciona cualquier imagen para verla a tamaño completo.
+
+## Exportar en la 0.4.1
+
+| Selección de capítulos | Vista previa de PDF |
+| --- | --- |
+| [![Exportar proyecto](screenshots/exportar-proyecto.png)](screenshots/exportar-proyecto.png) | [![Vista previa](screenshots/previa-pdf.png)](screenshots/previa-pdf.png) |
+| **Atajos filtrados** | **Exportar en modo oscuro** |
+| [![Atajos](screenshots/atajos-filtrados.png)](screenshots/atajos-filtrados.png) | [![Compacto](screenshots/exportar-compacto.png)](screenshots/exportar-compacto.png) |
 
 ## Edición de manuscritos en la 0.4.0
 

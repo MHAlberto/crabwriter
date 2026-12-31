@@ -180,7 +180,10 @@ impl Writer {
                             CCursor::new(self.selection.end),
                         )));
                         state.store(ui.ctx(), body_id);
-                        ui.memory_mut(|m| m.request_focus(body_id));
+                        // Al buscar, actualizar la selección sin enviar la siguiente tecla a la hoja.
+                        if self.sheet != Sheet::Search {
+                            ui.memory_mut(|m| m.request_focus(body_id));
+                        }
                     }
                     let mut source = Origin::Typed;
                     let mut separate = false;

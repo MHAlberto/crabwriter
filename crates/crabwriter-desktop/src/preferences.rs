@@ -248,18 +248,6 @@ impl Writer {
         ui.style_mut()
             .text_styles
             .insert(egui::TextStyle::Body, egui::FontId::proportional(15.));
-        ui.horizontal(|ui| {
-            ui.label(RichText::new("Compromiso").font(theme::serif(29.)));
-            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                if ui
-                    .button(RichText::new("×").size(22.))
-                    .on_hover_text("Cerrar")
-                    .clicked()
-                {
-                    self.dismiss();
-                }
-            });
-        });
         let g = &mut self.goal;
         caption(ui, "Ajusta tus metas. El cero desactiva una meta.");
         ui.horizontal_wrapped(|ui| {
